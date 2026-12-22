@@ -21,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -38,7 +38,7 @@ jobs:
 
       - name: Prepare www and sync Capacitor
         run: |
-          npm install
+          npm install --no-audit --no-fund
           mkdir -p www
           cp -r index.html manifest.json sw.js www/ 2>/dev/null || true
           if [ ! -d "android" ]; then
