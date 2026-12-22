@@ -9,14 +9,14 @@
   <style>
     :root {
       --red: #C81E1E;
-      --red-dark: #991B1B;
+      --red-dark: #8F1313;
       --red-soft: #FEF2F2;
       --bg: #FFFFFF;
-      --surface: #F9FAFB;
+      --surface: #F8FAFC;
       --text: #111827;
       --muted: #6B7280;
       --border: #E5E7EB;
-      --radius: 18px;
+      --radius: 20px;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -24,76 +24,104 @@
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 84px;
+      padding-bottom: 86px;
     }
+    .hidden { display: none !important; }
+
+    /* شاشة تسجيل الدخول */
+    .login-wrap {
+      min-height: 100vh;
+      background: linear-gradient(160deg, var(--red) 0%, var(--red-dark) 52%, #FFFFFF 52%, #FFFFFF 100%);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .login-card {
+      width: 100%; max-width: 420px; background: #fff;
+      border-radius: 26px; padding: 28px 22px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+      border: 1px solid #F3F4F6;
+    }
+    .login-logo {
+      width: 78px; height: 78px; margin: 0 auto 12px;
+      border-radius: 24px; background: var(--red-soft);
+      display: grid; place-items: center; border: 2px solid rgba(200,30,30,0.16);
+    }
+    .login-title { text-align: center; font-size: 1.45rem; font-weight: 900; color: var(--red-dark); margin: 0; }
+    .login-sub { text-align: center; color: var(--muted); font-size: 0.9rem; margin: 6px 0 20px; }
+
+    /* الشريط العلوي */
     .topbar {
       position: sticky; top: 0; z-index: 20;
       background: linear-gradient(135deg, var(--red), var(--red-dark));
-      color: #fff;
-      padding: 16px 18px;
+      color: #fff; padding: 15px 18px;
       display: flex; align-items: center; justify-content: space-between;
-      box-shadow: 0 4px 18px rgba(200, 30, 30, 0.18);
+      box-shadow: 0 6px 20px rgba(200, 30, 30, 0.22);
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-title { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
-    .brand-sub { font-size: 0.78rem; opacity: 0.9; }
+    .brand-title { font-size: 1.15rem; font-weight: 900; line-height: 1.1; }
+    .brand-sub { font-size: 0.78rem; opacity: 0.92; }
     .back-btn {
-      background: rgba(255,255,255,0.18);
-      color: #fff; border: 1px solid rgba(255,255,255,0.3);
-      border-radius: 12px; padding: 7px 12px; font-weight: 700; cursor: pointer;
+      background: #fff; color: var(--red-dark); border: none;
+      border-radius: 12px; padding: 8px 13px; font-weight: 800; cursor: pointer;
     }
-    .container { padding: 16px; max-width: 820px; margin: 0 auto; }
-    .grid-6 {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+
+    .container { padding: 16px; max-width: 860px; margin: 0 auto; }
+
+    /* الأيقونات الست الممتلئة */
+    .grid-6 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .tile-full {
+      position: relative; overflow: hidden;
+      border-radius: var(--radius); padding: 18px 16px;
+      color: #fff; cursor: pointer; min-height: 148px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 10px 24px rgba(143, 19, 19, 0.16);
+      transition: transform 0.14s ease;
     }
-    .tile {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 14px;
-      text-align: center;
-      cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    .tile-full:active { transform: scale(0.97); }
+    .t1 { background: linear-gradient(135deg, #C81E1E, #7F1D1D); }
+    .t2 { background: linear-gradient(135deg, #DC2626, #991B1B); }
+    .t3 { background: linear-gradient(135deg, #B91C1C, #450A0A); }
+    .t4 { background: linear-gradient(135deg, #E11D48, #881337); }
+    .t5 { background: linear-gradient(135deg, #991B1B, #1F2937); }
+    .t6 { background: linear-gradient(135deg, #EF4444, #991B1B); }
+    .tile-top { display: flex; align-items: center; justify-content: space-between; }
+    .tile-badge {
+      background: rgba(255,255,255,0.22); backdrop-filter: blur(4px);
+      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800;
     }
-    .tile:active { transform: scale(0.97); }
-    .tile:hover { border-color: var(--red); background: var(--red-soft); }
-    .tile-icon {
-      width: 54px; height: 54px; margin: 0 auto 10px;
-      border-radius: 16px;
-      background: var(--red-soft); color: var(--red);
-      display: grid; place-items: center;
+    .tile-icon-box {
+      width: 48px; height: 48px; border-radius: 15px;
+      background: rgba(255,255,255,0.2); display: grid; place-items: center; font-size: 1.55rem;
     }
-    .tile-label { font-weight: 800; font-size: 1rem; color: var(--text); }
+    .tile-name { font-size: 1.15rem; font-weight: 900; margin-top: 12px; }
+    .tile-meta { font-size: 0.8rem; opacity: 0.92; margin-top: 3px; }
+
     .card {
       background: #fff; border: 1px solid var(--border);
       border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
-      box-shadow: 0 2px 10px rgba(17,24,39,0.03);
+      box-shadow: 0 3px 12px rgba(17,24,39,0.04);
     }
-    .card h3 { margin: 0 0 12px; font-size: 1rem; color: var(--red-dark); }
+    .card h3 { margin: 0 0 12px; font-size: 1.02rem; color: var(--red-dark); }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
-    label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    label { display: block; font-size: 0.82rem; font-weight: 800; color: var(--muted); margin-bottom: 5px; }
     input, select, textarea {
-      width: 100%; padding: 12px 13px; border-radius: 12px;
+      width: 100%; padding: 12px 13px; border-radius: 13px;
       border: 1.5px solid var(--border); background: var(--surface);
       font-family: inherit; font-size: 0.95rem; color: var(--text); margin-bottom: 10px;
     }
-    input:focus, select:focus, textarea:focus {
-      outline: none; border-color: var(--red); background: #fff;
-    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--red); background: #fff; }
     .btn {
-      background: var(--red); color: #fff; border: none;
-      border-radius: 12px; padding: 12px 16px; font-weight: 800;
-      font-size: 0.95rem; cursor: pointer; width: 100%;
+      background: var(--red); color: #fff; border: none; border-radius: 13px;
+      padding: 12px 16px; font-weight: 800; font-size: 0.95rem; cursor: pointer; width: 100%;
     }
     .btn-outline {
-      background: #fff; color: var(--red); border: 1.5px solid var(--red);
-      border-radius: 12px; padding: 9px 12px; font-weight: 700; cursor: pointer;
+      background: #fff; color: var(--red-dark); border: 1.5px solid var(--red);
+      border-radius: 13px; padding: 10px 13px; font-weight: 800; cursor: pointer; width: 100%;
     }
-    .btn-sm { padding: 6px 10px; font-size: 0.82rem; width: auto; }
+    .btn-sm { padding: 6px 11px; font-size: 0.8rem; width: auto; }
     .pill {
       display: inline-block; padding: 4px 10px; border-radius: 999px;
-      font-size: 0.76rem; font-weight: 700; background: var(--red-soft); color: var(--red-dark);
+      font-size: 0.75rem; font-weight: 800; background: var(--red-soft); color: var(--red-dark);
     }
     .item {
       border-bottom: 1px solid var(--border); padding: 12px 0;
@@ -102,19 +130,21 @@
     .item:last-child { border-bottom: none; }
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .tab {
-      flex: 1; padding: 10px; border-radius: 12px; border: 1.5px solid var(--border);
+      flex: 1; padding: 11px; border-radius: 13px; border: 1.5px solid var(--border);
       background: #fff; font-weight: 800; cursor: pointer;
     }
     .tab.active { background: var(--red); color: #fff; border-color: var(--red); }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .stat { background: var(--red-soft); border-radius: 14px; padding: 12px; text-align: center; }
+    .stat { background: var(--red-soft); border-radius: 15px; padding: 12px; text-align: center; }
     .stat-v { font-size: 1.15rem; font-weight: 900; color: var(--red-dark); }
     .stat-l { font-size: 0.76rem; color: var(--muted); }
+    .voucher-line { background: var(--surface); border: 1px dashed var(--border); border-radius: 13px; padding: 10px; margin-bottom: 8px; }
+
+    /* الشريط السفلي: 3 عناصر فقط */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
       background: #fff; border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(3, 1fr);
-      padding: 8px 6px 12px;
+      display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 6px 12px;
     }
     .nav-btn {
       background: none; border: none; color: var(--muted);
@@ -122,392 +152,312 @@
       font-weight: 800; font-size: 0.82rem; cursor: pointer;
     }
     .nav-btn.active { color: var(--red); }
-    .hidden { display: none; }
-    .voucher-line { background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <svg width="38" height="38" viewBox="0 0 64 64" aria-label="شعار الرومانسية">
-        <rect width="64" height="64" rx="18" fill="#FFFFFF"/>
-        <path d="M32 52C32 52 12 39.2 12 24.5C12 18.2 17 13.5 23 13.5C27.1 13.5 30.4 15.6 32 18.8C33.6 15.6 36.9 13.5 41 13.5C47 13.5 52 18.2 52 24.5C52 39.2 32 52 32 52Z" fill="#C81E1E"/>
-        <circle cx="32" cy="28" r="5" fill="#FFFFFF"/>
-      </svg>
-      <div>
-        <div class="brand-title" id="headerTitle">الرومانسية</div>
-        <div class="brand-sub" id="headerSub">إدارة العمليات والتوزيع</div>
+  <!-- شاشة تسجيل الدخول -->
+  <div id="loginScreen" class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg width="46" height="46" viewBox="0 0 64 64" aria-label="شعار مطعم الرومانسية">
+          <circle cx="32" cy="32" r="28" fill="#C81E1E"/>
+          <path d="M21 17v14c0 3.5 2.2 5.8 5 6.3V48h4V37.3c2.8-.5 5-2.8 5-6.3V17h-3v11h-2V17h-3v11h-2V17h-3z" fill="#fff"/>
+          <path d="M43 17c-2.6 0-4.5 2.8-4.5 7.5 0 3.6 1.2 6.2 2.7 7.1V48h3.6V17H43z" fill="#fff"/>
+        </svg>
       </div>
+      <h1 class="login-title">مطعم الرومانسية</h1>
+      <p class="login-sub">تسجيل الدخول إلى لوحة التشغيل</p>
+      <label>اسم المستخدم أو الفرع</label>
+      <input id="loginUser" value="admin" placeholder="مثال: admin" />
+      <label>رمز الدخول</label>
+      <input id="loginPass" type="password" value="1234" placeholder="••••" />
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px;">
+        <input id="loginRemember" type="checkbox" checked style="width:auto;margin:0;" />
+        <span>حفظ الجلسة على هذا الجهاز</span>
+      </label>
+      <button class="btn" onclick="doLogin()">دخول</button>
     </div>
-    <button class="back-btn hidden" id="backBtn" onclick="goHome()">الرئيسية</button>
-  </header>
+  </div>
 
-  <main class="container">
-    <!-- الرئيسية: 6 أيقونات فقط -->
-    <section id="view-home">
-      <div class="grid-6">
-        <div class="tile" onclick="openModule('delivery')">
-          <div class="tile-icon">🚚</div>
-          <div class="tile-label">التوصيل</div>
-        </div>
-        <div class="tile" onclick="openModule('feeding')">
-          <div class="tile-icon">🍽️</div>
-          <div class="tile-label">التغذية</div>
-        </div>
-        <div class="tile" onclick="openModule('warehouse')">
-          <div class="tile-icon">📦</div>
-          <div class="tile-label">المخازن</div>
-        </div>
-        <div class="tile" onclick="openModule('violations')">
-          <div class="tile-icon">⚠️</div>
-          <div class="tile-label">المخالفات</div>
-        </div>
-        <div class="tile" onclick="openModule('ledger')">
-          <div class="tile-icon">📒</div>
-          <div class="tile-label">الأستاذ العام</div>
-        </div>
-        <div class="tile" onclick="openModule('notes')">
-          <div class="tile-icon">📝</div>
-          <div class="tile-label">الملاحظات</div>
+  <!-- التطبيق الرئيسي -->
+  <div id="appShell" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <svg width="40" height="40" viewBox="0 0 64 64" aria-label="شعار مطعم الرومانسية">
+          <rect width="64" height="64" rx="16" fill="#FFFFFF"/>
+          <circle cx="32" cy="32" r="23" fill="#C81E1E"/>
+          <path d="M21 18v13c0 3.2 2 5.3 4.6 5.8V47h3.6V36.8c2.6-.5 4.6-2.6 4.6-5.8V18h-2.8v10h-1.8V18h-2.8v10h-1.8V18H21z" fill="#fff"/>
+          <path d="M43 18c-2.4 0-4.2 2.6-4.2 6.8 0 3.3 1.1 5.7 2.5 6.5V47h3.4V18H43z" fill="#fff"/>
+        </svg>
+        <div>
+          <div class="brand-title" id="headerTitle">الرومانسية</div>
+          <div class="brand-sub" id="headerSub">إدارة المطعم والتوزيع</div>
         </div>
       </div>
-    </section>
+      <button class="back-btn hidden" id="backBtn" onclick="goHome()">الرئيسية</button>
+    </header>
 
-    <!-- 1. التوصيل -->
-    <section id="view-delivery" class="hidden">
-      <div class="card">
-        <h3>طلب توصيل جديد</h3>
-        <div class="row">
-          <div><label>اسم العميل</label><input id="d_customer" placeholder="مثال: متجر الشفاء" /></div>
-          <div><label>رقم الهاتف</label><input id="d_phone" type="tel" placeholder="77xxxxxxx" /></div>
-        </div>
-        <div class="row">
-          <div><label>المنطقة / الحي</label><input id="d_area" placeholder="شملان / مذبح" /></div>
-          <div><label>المندوب</label><input id="d_driver" placeholder="اسم المندوب" /></div>
-        </div>
-        <div class="row">
-          <div><label>المبلغ (ر.ي)</label><input id="d_amount" type="number" placeholder="0" /></div>
-          <div>
-            <label>الحالة</label>
-            <select id="d_status">
-              <option>قيد التجهيز</option>
-              <option>خرج للتوصيل</option>
-              <option>تم التسليم</option>
-              <option>مؤجل</option>
-            </select>
+    <main class="container">
+      <!-- الرئيسية: 6 أيقونات ممتلئة -->
+      <section id="view-home">
+        <div class="grid-6">
+          <div class="tile-full t1" onclick="openModule('delivery')">
+            <div class="tile-top"><div class="tile-icon-box">🛵</div><span class="tile-badge" id="badge-delivery">0 طلب</span></div>
+            <div><div class="tile-name">التوصيل</div><div class="tile-meta" id="meta-delivery">طلبات الزبائن والمندوبين</div></div>
+          </div>
+          <div class="tile-full t2" onclick="openModule('feeding')">
+            <div class="tile-top"><div class="tile-icon-box">🍽️</div><span class="tile-badge" id="badge-feeding">0 فاتورة</span></div>
+            <div><div class="tile-name">التغذية</div><div class="tile-meta" id="meta-feeding">فواتير وجبات العمال</div></div>
+          </div>
+          <div class="tile-full t3" onclick="openModule('warehouse')">
+            <div class="tile-top"><div class="tile-icon-box">📦</div><span class="tile-badge" id="badge-warehouse">0 صنف</span></div>
+            <div><div class="tile-name">المخازن</div><div class="tile-meta" id="meta-warehouse">المطلوب والواصل من السوق</div></div>
+          </div>
+          <div class="tile-full t4" onclick="openModule('violations')">
+            <div class="tile-top"><div class="tile-icon-box">📋</div><span class="tile-badge" id="badge-violations">0 مخالفة</span></div>
+            <div><div class="tile-name">المخالفات</div><div class="tile-meta" id="meta-violations">جزاءات وتنبيهات العمال</div></div>
+          </div>
+          <div class="tile-full t5" onclick="openModule('ledger')">
+            <div class="tile-top"><div class="tile-icon-box">🧾</div><span class="tile-badge" id="badge-ledger">0 سند</span></div>
+            <div><div class="tile-name">الأستاذ العام</div><div class="tile-meta" id="meta-ledger">سندات صرف متعددة البنود</div></div>
+          </div>
+          <div class="tile-full t6" onclick="openModule('notes')">
+            <div class="tile-top"><div class="tile-icon-box">✍️</div><span class="tile-badge" id="badge-notes">0 ملاحظة</span></div>
+            <div><div class="tile-name">الملاحظات</div><div class="tile-meta" id="meta-notes">يومية المطعم والصوت</div></div>
           </div>
         </div>
-        <label>تفاصيل الطلب</label>
-        <textarea id="d_items" rows="2" placeholder="الأصناف والكميات..."></textarea>
-        <button class="btn" onclick="addDelivery()">حفظ طلب التوصيل</button>
-      </div>
-      <div class="card"><h3>سجل التوصيل</h3><div id="list-delivery"></div></div>
-    </section>
+      </section>
 
-    <!-- 2. التغذية -->
-    <section id="view-feeding" class="hidden">
-      <div class="card">
-        <h3>فاتورة تغذية عامل</h3>
-        <div class="row">
-          <div><label>اسم العامل</label><input id="f_worker" placeholder="اسم العامل" /></div>
-          <div><label>نوع الوجبة / البند</label><input id="f_meal" placeholder="فطور / غداء / عشاء" /></div>
+      <!-- 1. التوصيل -->
+      <section id="view-delivery" class="hidden">
+        <div class="card">
+          <h3>طلب توصيل جديد</h3>
+          <div class="row">
+            <div><label>اسم العميل</label><input id="d_customer" placeholder="مثال: بيت شملان" /></div>
+            <div><label>رقم الهاتف</label><input id="d_phone" type="tel" placeholder="77xxxxxxx" /></div>
+          </div>
+          <div class="row">
+            <div><label>المنطقة / الحي</label><input id="d_area" placeholder="شملان / مذبح" /></div>
+            <div><label>المندوب</label><input id="d_driver" placeholder="اسم المندوب" /></div>
+          </div>
+          <div class="row">
+            <div><label>المبلغ</label><input id="d_amount" type="number" placeholder="0" /></div>
+            <div><label>الحالة</label><select id="d_status"><option>قيد التجهيز</option><option>خرج للتوصيل</option><option>تم التسليم</option><option>مؤجل</option></select></div>
+          </div>
+          <label>الأصناف والطلبات</label>
+          <textarea id="d_items" rows="2" placeholder="وجبات، مشروبات، ملاحظات التغليف..."></textarea>
+          <button class="btn" onclick="addDelivery()">حفظ طلب التوصيل</button>
         </div>
-        <div class="row">
-          <div><label>الكمية</label><input id="f_qty" type="number" value="1" min="1" /></div>
-          <div><label>سعر الوحدة</label><input id="f_price" type="number" placeholder="0" /></div>
-        </div>
-        <button class="btn" onclick="addFeeding()">إصدار فاتورة تغذية</button>
-      </div>
-      <div class="card"><h3>فواتير التغذية</h3><div id="list-feeding"></div></div>
-    </section>
+        <div class="card"><h3>سجل التوصيل</h3><div id="list-delivery"></div></div>
+      </section>
 
-    <!-- 3. المخازن -->
-    <section id="view-warehouse" class="hidden">
-      <div class="tabs">
-        <button class="tab active" id="tab-req" onclick="switchWarehouseTab('requested')">1. البضاعة المطلوبة من السوق</button>
-        <button class="tab" id="tab-arr" onclick="switchWarehouseTab('arrived')">2. البضاعة التي تم وصولها</button>
-      </div>
-      <div class="card">
-        <h3 id="w_formTitle">إضافة بضاعة مطلوبة من السوق</h3>
-        <div class="row">
-          <div><label>اسم الصنف</label><input id="w_item" placeholder="اسم الصنف" /></div>
-          <div><label>الكمية</label><input id="w_qty" type="number" placeholder="0" /></div>
+      <!-- 2. التغذية -->
+      <section id="view-feeding" class="hidden">
+        <div class="card">
+          <h3>فاتورة تغذية عامل</h3>
+          <div class="row">
+            <div><label>اسم العامل</label><input id="f_worker" placeholder="اسم العامل" /></div>
+            <div><label>نوع الوجبة</label><select id="f_meal"><option>فطور</option><option>غداء</option><option>عشاء</option><option>سناك/مشروب</option></select></div>
+          </div>
+          <div class="row">
+            <div><label>الكمية</label><input id="f_qty" type="number" value="1" min="1" /></div>
+            <div><label>سعر الوحدة</label><input id="f_price" type="number" placeholder="0" /></div>
+          </div>
+          <button class="btn" onclick="addFeeding()">إصدار فاتورة تغذية</button>
         </div>
-        <div class="row">
-          <div><label>المورد / السوق</label><input id="w_supplier" placeholder="جهة التوريد" /></div>
-          <div><label>ملاحظة</label><input id="w_note" placeholder="أولوية أو رقم فاتورة" /></div>
-        </div>
-        <button class="btn" onclick="addWarehouse()">حفظ في المخازن</button>
-      </div>
-      <div class="card"><h3 id="w_listTitle">القائمة</h3><div id="list-warehouse"></div></div>
-    </section>
+        <div class="card"><h3>فواتير التغذية</h3><div id="list-feeding"></div></div>
+      </section>
 
-    <!-- 4. المخالفات -->
-    <section id="view-violations" class="hidden">
-      <div class="card">
-        <h3>تسجيل مخالفة عامل</h3>
-        <div class="row">
-          <div><label>اسم العامل</label><input id="v_worker" placeholder="اسم العامل" /></div>
-          <div>
-            <label>نوع المخالفة</label>
-            <select id="v_type">
-              <option>تأخير عن الدوام</option>
-              <option>نقص عهدة / بضاعة</option>
-              <option>مخالفة خط سير</option>
-              <option>تقصير تشغيلي</option>
-            </select>
+      <!-- 3. المخازن -->
+      <section id="view-warehouse" class="hidden">
+        <div class="tabs">
+          <button class="tab active" id="tab-req" onclick="switchWarehouseTab('requested')">1. البضاعة المطلوبة من السوق</button>
+          <button class="tab" id="tab-arr" onclick="switchWarehouseTab('arrived')">2. البضاعة التي تم وصولها</button>
+        </div>
+        <div class="card">
+          <h3 id="w_formTitle">إضافة بضاعة مطلوبة من السوق</h3>
+          <div class="row">
+            <div><label>اسم الصنف</label><input id="w_item" placeholder="زيت، دقيق، لحم، عبوات..." /></div>
+            <div><label>الكمية</label><input id="w_qty" type="number" placeholder="0" /></div>
+          </div>
+          <div class="row">
+            <div><label>المورد / السوق</label><input id="w_supplier" placeholder="جهة التوريد" /></div>
+            <div><label>ملاحظة</label><input id="w_note" placeholder="أولوية أو رقم فاتورة" /></div>
+          </div>
+          <button class="btn" onclick="addWarehouse()">حفظ في المخازن</button>
+        </div>
+        <div class="card"><h3 id="w_listTitle">القائمة</h3><div id="list-warehouse"></div></div>
+      </section>
+
+      <!-- 4. المخالفات -->
+      <section id="view-violations" class="hidden">
+        <div class="card">
+          <h3>تسجيل مخالفة عامل</h3>
+          <div class="row">
+            <div><label>اسم العامل</label><input id="v_worker" placeholder="اسم العامل" /></div>
+            <div><label>نوع المخالفة</label><select id="v_type"><option>تأخير عن الوردية</option><option>نقص عهدة</option><option>مخالفة خط سير</option><option>عدم الالتزام بالنظافة</option></select></div>
+          </div>
+          <div class="row">
+            <div><label>قيمة الخصم</label><input id="v_amount" type="number" placeholder="0" /></div>
+            <div><label>التفاصيل</label><input id="v_note" placeholder="شرح مختصر للواقعة" /></div>
+          </div>
+          <button class="btn" onclick="addViolation()">اعتماد المخالفة</button>
+        </div>
+        <div class="card"><h3>سجل المخالفات</h3><div id="list-violations"></div></div>
+      </section>
+
+      <!-- 5. الأستاذ العام -->
+      <section id="view-ledger" class="hidden">
+        <div class="card">
+          <h3>سند صرف متعدد البنود</h3>
+          <div class="row">
+            <div><label>المستفيد / البيان</label><input id="l_payee" placeholder="مورد / صيانة / كهرباء" /></div>
+            <div><label>طريقة الدفع</label><select id="l_method"><option>نقداً</option><option>تحويل</option><option>عهدة</option></select></div>
+          </div>
+          <div id="voucherLines">
+            <div class="voucher-line row">
+              <input class="vl-desc" placeholder="بند الصرف" />
+              <input class="vl-amt" type="number" placeholder="المبلغ" />
+            </div>
+          </div>
+          <button class="btn-outline btn-sm" style="margin-bottom:10px" onclick="addVoucherLine()">+ إضافة بند آخر</button>
+          <button class="btn" onclick="saveVoucher()">ترحيل سند الصرف</button>
+        </div>
+        <div class="card"><h3>سندات الصرف المرحلة</h3><div id="list-ledger"></div></div>
+      </section>
+
+      <!-- 6. الملاحظات -->
+      <section id="view-notes" class="hidden">
+        <div class="card">
+          <h3>ملاحظة يومية جديدة</h3>
+          <textarea id="n_text" rows="3" placeholder="اكتب ملاحظتك اليومية أو استخدم الإملاء الصوتي..."></textarea>
+          <div class="row">
+            <button class="btn-outline" onclick="startVoice('n_text')">🎤 تسجيل صوتي</button>
+            <button class="btn" onclick="addNote()">حفظ الملاحظة</button>
           </div>
         </div>
-        <div class="row">
-          <div><label>قيمة الخصم / الجزاء</label><input id="v_amount" type="number" placeholder="0" /></div>
-          <div><label>التفاصيل</label><input id="v_note" placeholder="وصف مختصر للمخالفة" /></div>
-        </div>
-        <button class="btn" onclick="addViolation()">اعتماد المخالفة</button>
-      </div>
-      <div class="card"><h3>سجل المخالفات</h3><div id="list-violations"></div></div>
-    </section>
+        <div class="card"><h3>الملاحظات اليومية</h3><div id="list-notes"></div></div>
+      </section>
 
-    <!-- 5. الأستاذ العام (سندات صرف متعددة) -->
-    <section id="view-ledger" class="hidden">
-      <div class="card">
-        <h3>سند صرف متعدد البنود</h3>
-        <div class="row">
-          <div><label>المستفيد / البيان العام</label><input id="l_payee" placeholder="اسم المستفيد أو الجهة" /></div>
-          <div><label>طريقة الدفع</label><select id="l_method"><option>نقداً</option><option>تحويل</option><option>عهدة</option></select></div>
-        </div>
-        <div id="voucherLines">
-          <div class="voucher-line row">
-            <input class="vl-desc" placeholder="بند الصرف" />
-            <input class="vl-amt" type="number" placeholder="المبلغ" />
+      <!-- التقارير -->
+      <section id="view-reports" class="hidden">
+        <div class="stats" id="reportStats"></div>
+        <div class="card"><h3>ملخص العمليات</h3><div id="reportDetails"></div></div>
+      </section>
+
+      <!-- الملف -->
+      <section id="view-profile" class="hidden">
+        <div class="card">
+          <h3>ملف مطعم الرومانسية</h3>
+          <p><strong>المستخدم:</strong> <span id="profileUser">admin</span></p>
+          <p><strong>النسخة:</strong> Debug v1.1 (محلي + جاهز للمزامنة)</p>
+          <div class="row">
+            <button class="btn-outline" onclick="exportData()">تصدير JSON</button>
+            <button class="btn" onclick="logout()">تسجيل الخروج</button>
           </div>
         </div>
-        <button class="btn-outline btn-sm" style="margin-bottom:10px" onclick="addVoucherLine()">+ إضافة بند آخر</button>
-        <button class="btn" onclick="saveVoucher()">ترحيل سند الصرف</button>
-      </div>
-      <div class="card"><h3>سندات الصرف المرحلة</h3><div id="list-ledger"></div></div>
-    </section>
+      </section>
+    </main>
 
-    <!-- 6. الملاحظات -->
-    <section id="view-notes" class="hidden">
-      <div class="card">
-        <h3>ملاحظة يومية جديدة</h3>
-        <label>نص الملاحظة</label>
-        <textarea id="n_text" rows="3" placeholder="اكتب ملاحظتك اليومية أو استخدم الإملاء الصوتي..."></textarea>
-        <div class="row">
-          <button class="btn-outline" onclick="startVoice('n_text')">🎤 تسجيل صوتي</button>
-          <button class="btn" onclick="addNote()">حفظ الملاحظة</button>
-        </div>
-      </div>
-      <div class="card"><h3>الملاحظات اليومية</h3><div id="list-notes"></div></div>
-    </section>
-
-    <!-- تبويب 2: التقارير -->
-    <section id="view-reports" class="hidden">
-      <div class="stats" id="reportStats"></div>
-      <div class="card">
-        <h3>ملخص العمليات</h3>
-        <div id="reportDetails"></div>
-      </div>
-    </section>
-
-    <!-- تبويب 3: الملف -->
-    <section id="view-profile" class="hidden">
-      <div class="card">
-        <h3>ملف الرومانسية</h3>
-        <p><strong>الكيان:</strong> الرومانسية</p>
-        <p><strong>النسخة:</strong> Debug v1.0 (جاهزة للربط السحابي)</p>
-        <button class="btn-outline" onclick="exportData()">تصدير نسخة احتياطية JSON</button>
-      </div>
-    </section>
-  </main>
-
-  <!-- الشريط السفلي: 3 عناصر فقط -->
-  <nav class="bottom-nav">
-    <button class="nav-btn active" id="nav-home" onclick="goHome()">🏠<span>الرئيسية</span></button>
-    <button class="nav-btn" id="nav-reports" onclick="openTab('reports')">📊<span>التقارير</span></button>
-    <button class="nav-btn" id="nav-profile" onclick="openTab('profile')">👤<span>الملف</span></button>
-  </nav>
+    <!-- الشريط السفلي: 3 عناصر فقط -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" id="nav-home" onclick="goHome()">🏠<span>الرئيسية</span></button>
+      <button class="nav-btn" id="nav-reports" onclick="openTab('reports')">📊<span>التقارير</span></button>
+      <button class="nav-btn" id="nav-profile" onclick="openTab('profile')">👤<span>الملف</span></button>
+    </nav>
+  </div>
 
   <script>
-    const DB_KEY = 'romansiah_db_v1';
-    const defaultDB = {
-      delivery: [], feeding: [],
-      warehouse: { requested: [], arrived: [] },
-      violations: [], ledger: [], notes: []
+    const DB_KEY = 'romansiah_db_v2';
+    const AUTH_KEY = 'romansiah_auth_v1';
+    const seedDB = {
+      delivery: [{ id: 1, customer: 'بقالة شملان', phone: '771000111', area: 'شملان', driver: 'كمال', amount: 14500, status: 'خرج للتوصيل', items: '6 وجبات + مشروبات', date: 'اليوم' }],
+      feeding: [{ id: 1, worker: 'سالم', meal: 'غداء', qty: 1, price: 2500, total: 2500, date: 'اليوم' }],
+      warehouse: {
+        requested: [{ id: 1, item: 'زيت طبخ 18L', qty: 5, supplier: 'سوق مذبح', note: 'عاجل', date: 'اليوم' }],
+        arrived: [{ id: 2, item: 'دقيق كيس 50kg', qty: 10, supplier: 'المورد الرئيسي', note: 'مطابق', date: 'اليوم' }]
+      },
+      violations: [{ id: 1, worker: 'عادل', type: 'تأخير عن الوردية', amount: 1500, note: '20 دقيقة', date: 'اليوم' }],
+      ledger: [{ id: 1, payee: 'تشغيل المطبخ', method: 'نقداً', lines: [{ desc: 'غاز', amt: 6000 }, { desc: 'تغليف', amt: 3500 }], total: 9500, date: 'اليوم' }],
+      notes: [{ id: 1, text: 'مراجعة جرد الصباح قبل فتح الصالة.', date: 'اليوم' }]
     };
-    let db = JSON.parse(localStorage.getItem(DB_KEY) || 'null') || defaultDB;
-    let wTab = 'requested';
 
+    let db = JSON.parse(localStorage.getItem(DB_KEY) || 'null') || seedDB;
+    let wTab = 'requested';
     const titles = {
-      home: ['الرومانسية', 'إدارة العمليات والتوزيع'],
-      delivery: ['التوصيل', 'متابعة الطلبات والمندوبين'],
-      feeding: ['التغذية', 'فواتير تغذية العمال'],
+      home: ['الرومانسية', 'إدارة المطعم والتوزيع'],
+      delivery: ['التوصيل', 'طلبات الزبائن والمندوبين'],
+      feeding: ['التغذية', 'فواتير وجبات العمال'],
       warehouse: ['المخازن', 'المطلوب والواصل من السوق'],
-      violations: ['المخالفات', 'سجل مخالفات العمال'],
-      ledger: ['الأستاذ العام', 'سندات الصرف المتعددة'],
+      violations: ['المخالفات', 'جزاءات وتنبيهات العمال'],
+      ledger: ['الأستاذ العام', 'سندات صرف متعددة البنود'],
       notes: ['الملاحظات', 'الملاحظات اليومية'],
       reports: ['التقارير', 'ملخص الأداء والمبالغ'],
-      profile: ['الملف', 'إعدادات التطبيق والنسخ الاحتياطي']
+      profile: ['الملف', 'الحساب والنسخ الاحتياطي']
     };
 
-    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); updateHomeTiles(); }
     const nowStr = () => new Date().toLocaleString('ar-YE', { dateStyle: 'short', timeStyle: 'short' });
+
+    function doLogin() {
+      const user = loginUser.value.trim() || 'admin';
+      if (loginRemember.checked) localStorage.setItem(AUTH_KEY, user);
+      profileUser.textContent = user;
+      loginScreen.classList.add('hidden');
+      appShell.classList.remove('hidden');
+      updateHomeTiles();
+      goHome();
+    }
+    function logout() {
+      localStorage.removeItem(AUTH_KEY);
+      appShell.classList.add('hidden');
+      loginScreen.classList.remove('hidden');
+    }
+
+    function updateHomeTiles() {
+      badge-delivery.textContent = `${db.delivery.length} طلب`;
+      badge-feeding.textContent = `${db.feeding.length} فاتورة`;
+      badge-warehouse.textContent = `${db.warehouse.requested.length + db.warehouse.arrived.length} صنف`;
+      badge-violations.textContent = `${db.violations.length} مخالفة`;
+      badge-ledger.textContent = `${db.ledger.length} سند`;
+      badge-notes.textContent = `${db.notes.length} ملاحظة`;
+      meta-warehouse.textContent = `مطلوب: ${db.warehouse.requested.length} • واصل: ${db.warehouse.arrived.length}`;
+    }
 
     function showView(name) {
       document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
       document.getElementById('view-' + name).classList.remove('hidden');
-      document.getElementById('headerTitle').textContent = titles[name][0];
-      document.getElementById('headerSub').textContent = titles[name][1];
-      document.getElementById('backBtn').classList.toggle('hidden', name === 'home');
+      headerTitle.textContent = titles[name][0];
+      headerSub.textContent = titles[name][1];
+      backBtn.classList.toggle('hidden', name === 'home');
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      if (name === 'home') document.getElementById('nav-home').classList.add('active');
-      if (name === 'reports') { document.getElementById('nav-reports').classList.add('active'); renderReports(); }
-      if (name === 'profile') document.getElementById('nav-profile').classList.add('active');
+      if (name === 'home') nav-home.classList.add('active');
+      if (name === 'reports') { nav-reports.classList.add('active'); renderReports(); }
+      if (name === 'profile') { nav-profile.classList.add('active'); }
     }
-
-    function goHome() { showView('home'); }
+    function goHome() { updateHomeTiles(); showView('home'); }
     function openTab(tab) { showView(tab); }
     function openModule(mod) { showView(mod); renderAll(); }
 
     function addDelivery() {
-      const customer = d_customer.value.trim();
-      if (!customer) return;
-      db.delivery.unshift({
-        id: Date.now(), customer, phone: d_phone.value.trim(), area: d_area.value.trim(),
-        driver: d_driver.value.trim(), amount: Number(d_amount.value || 0),
-        status: d_status.value, items: d_items.value.trim(), date: nowStr()
-      });
-      saveDB();
-      ['d_customer','d_phone','d_area','d_driver','d_amount','d_items'].forEach(id => document.getElementById(id).value = '');
-      renderDelivery();
+      const customer = d_customer.value.trim(); if (!customer) return;
+      db.delivery.unshift({ id: Date.now(), customer, phone: d_phone.value.trim(), area: d_area.value.trim(), driver: d_driver.value.trim(), amount: Number(d_amount.value || 0), status: d_status.value, items: d_items.value.trim(), date: nowStr() });
+      saveDB(); ['d_customer','d_phone','d_area','d_driver','d_amount','d_items'].forEach(id => document.getElementById(id).value = ''); renderDelivery();
     }
-
     function addFeeding() {
-      const worker = f_worker.value.trim();
-      if (!worker) return;
+      const worker = f_worker.value.trim(); if (!worker) return;
       const qty = Number(f_qty.value || 1), price = Number(f_price.value || 0);
-      db.feeding.unshift({ id: Date.now(), worker, meal: f_meal.value.trim() || 'وجبة', qty, price, total: qty * price, date: nowStr() });
-      saveDB(); f_worker.value = f_meal.value = f_price.value = ''; f_qty.value = 1;
-      renderFeeding();
+      db.feeding.unshift({ id: Date.now(), worker, meal: f_meal.value, qty, price, total: qty * price, date: nowStr() });
+      saveDB(); f_worker.value = f_price.value = ''; f_qty.value = 1; renderFeeding();
     }
-
     function switchWarehouseTab(tab) {
-      wTab = tab;
-      tab-req.classList.toggle('active', tab === 'requested');
-      tab-arr.classList.toggle('active', tab === 'arrived');
-      w_formTitle.textContent = tab === 'requested' ? 'إضافة بضاعة مطلوبة من السوق' : 'إضافة بضاعة تم وصولها من السوق';
-      renderWarehouse();
+      wTab = tab; tab-req.classList.toggle('active', tab === 'requested'); tab-arr.classList.toggle('active', tab === 'arrived');
+      w_formTitle.textContent = tab === 'requested' ? 'إضافة بضاعة مطلوبة من السوق' : 'إضافة بضاعة تم وصولها من السوق'; renderWarehouse();
     }
-
     function addWarehouse() {
-      const item = w_item.value.trim();
-      if (!item) return;
+      const item = w_item.value.trim(); if (!item) return;
       db.warehouse[wTab].unshift({ id: Date.now(), item, qty: Number(w_qty.value || 0), supplier: w_supplier.value.trim(), note: w_note.value.trim(), date: nowStr() });
-      saveDB(); w_item.value = w_qty.value = w_supplier.value = w_note.value = '';
-      renderWarehouse();
+      saveDB(); w_item.value = w_qty.value = w_supplier.value = w_note.value = ''; renderWarehouse();
     }
-
     function moveToArrived(id) {
-      const idx = db.warehouse.requested.findIndex(x => x.id === id);
-      if (idx === -1) return;
-      const [row] = db.warehouse.requested.splice(idx, 1);
-      row.date = nowStr();
-      db.warehouse.arrived.unshift(row);
-      saveDB(); renderWarehouse();
-    }
-
-    function addViolation() {
-      const worker = v_worker.value.trim();
-      if (!worker) return;
-      db.violations.unshift({ id: Date.now(), worker, type: v_type.value, amount: Number(v_amount.value || 0), note: v_note.value.trim(), date: nowStr() });
-      saveDB(); v_worker.value = v_amount.value = v_note.value = '';
-      renderViolations();
-    }
-
-    function addVoucherLine() {
-      const div = document.createElement('div');
-      div.className = 'voucher-line row';
-      div.innerHTML = '<input class="vl-desc" placeholder="بند الصرف" /><input class="vl-amt" type="number" placeholder="المبلغ" />';
-      voucherLines.appendChild(div);
-    }
-
-    function saveVoucher() {
-      const payee = l_payee.value.trim() || 'صرف عام';
-      const lines = [...document.querySelectorAll('.voucher-line')].map(el => ({
-        desc: el.querySelector('.vl-desc').value.trim(),
-        amt: Number(el.querySelector('.vl-amt').value || 0)
-      })).filter(x => x.desc || x.amt);
-      if (!lines.length) return;
-      const total = lines.reduce((s, x) => s + x.amt, 0);
-      db.ledger.unshift({ id: Date.now(), payee, method: l_method.value, lines, total, date: nowStr() });
-      saveDB(); l_payee.value = '';
-      voucherLines.innerHTML = '<div class="voucher-line row"><input class="vl-desc" placeholder="بند الصرف" /><input class="vl-amt" type="number" placeholder="المبلغ" /></div>';
-      renderLedger();
-    }
-
-    function addNote() {
-      const text = n_text.value.trim();
-      if (!text) return;
-      db.notes.unshift({ id: Date.now(), text, date: nowStr() });
-      saveDB(); n_text.value = ''; renderNotes();
-    }
-
-    function startVoice(targetId) {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return alert('الإملاء الصوتي غير مدعوم في هذا الجهاز.');
-      const rec = new SR();
-      rec.lang = 'ar';
-      rec.onresult = e => { document.getElementById(targetId).value += (document.getElementById(targetId).value ? ' ' : '') + e.results[0][0].transcript; };
-      rec.start();
-    }
-
-    function renderDelivery() {
-      list-delivery.innerHTML = db.delivery.map(d => `<div class="item"><div><strong>${d.customer}</strong> <span class="pill">${d.status}</span><div style="color:#6b7280;font-size:.85rem">${d.area || ''} • ${d.driver || ''} • ${d.date}</div><div>${d.items || ''}</div></div><strong>${d.amount}</strong></div>`).join('') || 'لا توجد طلبات.';
-    }
-    function renderFeeding() {
-      list-feeding.innerHTML = db.feeding.map(f => `<div class="item"><div><strong>${f.worker}</strong> — ${f.meal} (${f.qty} × ${f.price})<div style="color:#6b7280;font-size:.85rem">${f.date}</div></div><strong>${f.total}</strong></div>`).join('') || 'لا توجد فواتير.';
-    }
-    function renderWarehouse() {
-      const list = db.warehouse[wTab];
-      w_listTitle.textContent = wTab === 'requested' ? 'البضاعة المطلوبة من السوق' : 'البضاعة التي تم وصولها من السوق';
-      list-warehouse.innerHTML = list.map(w => `<div class="item"><div><strong>${w.item}</strong> (${w.qty})<div style="color:#6b7280;font-size:.85rem">${w.supplier || ''} • ${w.date}</div></div>${wTab === 'requested' ? `<button class="btn btn-sm" onclick="moveToArrived(${w.id})">تم الوصول</button>` : '<span class="pill">واصل</span>'}</div>`).join('') || 'القائمة فارغة.';
-    }
-    function renderViolations() {
-      list-violations.innerHTML = db.violations.map(v => `<div class="item"><div><strong>${v.worker}</strong> <span class="pill">${v.type}</span><div style="color:#6b7280;font-size:.85rem">${v.note || ''} • ${v.date}</div></div><strong>-${v.amount}</strong></div>`).join('') || 'لا توجد مخالفات.';
-    }
-    function renderLedger() {
-      list-ledger.innerHTML = db.ledger.map(l => `<div class="item"><div><strong>${l.payee}</strong> <span class="pill">${l.method}</span><div style="color:#6b7280;font-size:.85rem">${l.lines.map(x => `${x.desc}: ${x.amt}`).join(' | ')}</div></div><strong>${l.total}</strong></div>`).join('') || 'لا توجد سندات.';
-    }
-    function renderNotes() {
-      list-notes.innerHTML = db.notes.map(n => `<div class="item"><div>${n.text}<div style="color:#6b7280;font-size:.82rem">${n.date}</div></div></div>`).join('') || 'لا توجد ملاحظات.';
-    }
-    function renderAll() { renderDelivery(); renderFeeding(); renderWarehouse(); renderViolations(); renderLedger(); renderNotes(); }
-
-    function renderReports() {
-      const sum = (arr, key) => arr.reduce((s, x) => s + Number(x[key] || 0), 0);
-      const dSum = sum(db.delivery, 'amount'), fSum = sum(db.feeding, 'total'), lSum = sum(db.ledger, 'total'), vSum = sum(db.violations, 'amount');
-      reportStats.innerHTML = `
-        <div class="stat"><div class="stat-v">${db.delivery.length}</div><div class="stat-l">طلبات التوصيل</div></div>
-        <div class="stat"><div class="stat-v">${fSum}</div><div class="stat-l">إجمالي التغذية</div></div>
-        <div class="stat"><div class="stat-v">${lSum}</div><div class="stat-l">سندات الصرف</div></div>
-      `;
-      reportDetails.innerHTML = `
-        <div class="item"><span>مبالغ التوصيل</span><strong>${dSum}</strong></div>
-        <div class="item"><span>فواتير التغذية</span><strong>${fSum}</strong></div>
-        <div class="item"><span>المخالفات المسجلة</span><strong>${vSum}</strong></div>
-        <div class="item"><span>المطلوب / الواصل للمخازن</span><strong>${db.warehouse.requested.length} / ${db.warehouse.arrived.length}</strong></div>
-      `;
-    }
-
-    function exportData() {
-      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'romansiah-backup.json';
-      a.click();
-    }
-
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  </script>
-</body>
-</html>
+      const i = db.warehouse.requested.findIndex(x => x.id === id
