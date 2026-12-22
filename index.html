@@ -3,850 +3,511 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#d4af37" />
-  <title>الرومانسية — نظام إدارة المطعم</title>
-  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#C81E1E" />
+  <link rel="manifest" href="manifest.json" />
+  <title>الرومانسية</title>
   <style>
     :root {
-      --bg: #12100e;
-      --card: #1b1815;
-      --card-2: #24201b;
-      --border: #332c22;
-      --gold: #d4af37;
-      --gold-dim: #b59227;
-      --text: #f5f0e6;
-      --muted: #a69b8a;
-      --danger: #e05252;
-      --success: #38b06d;
-      --info: #4b9ce2;
+      --red: #C81E1E;
+      --red-dark: #991B1B;
+      --red-soft: #FEF2F2;
+      --bg: #FFFFFF;
+      --surface: #F9FAFB;
+      --text: #111827;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --radius: 18px;
     }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      padding-bottom: 76px;
+      padding-bottom: 84px;
     }
-    .hidden { display: none !important; }
-    header {
+    .topbar {
       position: sticky; top: 0; z-index: 20;
-      background: rgba(18, 16, 14, 0.95);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      background: linear-gradient(135deg, var(--red), var(--red-dark));
+      color: #fff;
+      padding: 16px 18px;
       display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 4px 18px rgba(200, 30, 30, 0.18);
     }
-    header h1 { margin: 0; font-size: 18px; color: var(--gold); }
-    .container { max-width: 960px; margin: 0 auto; padding: 14px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-title { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
+    .brand-sub { font-size: 0.78rem; opacity: 0.9; }
+    .back-btn {
+      background: rgba(255,255,255,0.18);
+      color: #fff; border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 12px; padding: 7px 12px; font-weight: 700; cursor: pointer;
+    }
+    .container { padding: 16px; max-width: 820px; margin: 0 auto; }
+    .grid-6 {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+    }
+    .tile {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .tile:active { transform: scale(0.97); }
+    .tile:hover { border-color: var(--red); background: var(--red-soft); }
+    .tile-icon {
+      width: 54px; height: 54px; margin: 0 auto 10px;
+      border-radius: 16px;
+      background: var(--red-soft); color: var(--red);
+      display: grid; place-items: center;
+    }
+    .tile-label { font-weight: 800; font-size: 1rem; color: var(--text); }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
+      background: #fff; border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(17,24,39,0.03);
+    }
+    .card h3 { margin: 0 0 12px; font-size: 1rem; color: var(--red-dark); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    input, select, textarea {
+      width: 100%; padding: 12px 13px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: var(--surface);
+      font-family: inherit; font-size: 0.95rem; color: var(--text); margin-bottom: 10px;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--red); background: #fff;
     }
     .btn {
-      background: var(--gold); color: #12100e; border: none;
-      border-radius: 10px; padding: 9px 14px; font-weight: 700;
-      cursor: pointer; font-size: 14px;
+      background: var(--red); color: #fff; border: none;
+      border-radius: 12px; padding: 12px 16px; font-weight: 800;
+      font-size: 0.95rem; cursor: pointer; width: 100%;
     }
-    .btn:active { opacity: 0.85; }
     .btn-outline {
-      background: transparent; color: var(--gold);
-      border: 1px solid var(--gold);
+      background: #fff; color: var(--red); border: 1.5px solid var(--red);
+      border-radius: 12px; padding: 9px 12px; font-weight: 700; cursor: pointer;
     }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
-    input, select, textarea {
-      width: 100%; background: var(--card-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 10px;
-      padding: 9px 11px; font-size: 14px; outline: none;
+    .btn-sm { padding: 6px 10px; font-size: 0.82rem; width: auto; }
+    .pill {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700; background: var(--red-soft); color: var(--red-dark);
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--gold); }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    .grid { display: grid; gap: 10px; }
-    .grid-2 { grid-template-columns: repeat(2, 1fr); }
-    .grid-3 { grid-template-columns: repeat(3, 1fr); }
-    @media (max-width: 600px) { .grid-3 { grid-template-columns: 1fr; } }
-    .tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+    .item {
+      border-bottom: 1px solid var(--border); padding: 12px 0;
+      display: flex; justify-content: space-between; gap: 10px; align-items: flex-start;
+    }
+    .item:last-child { border-bottom: none; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .tab {
-      background: var(--card-2); color: var(--muted);
-      border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 12px; cursor: pointer; white-space: nowrap; font-size: 13px;
+      flex: 1; padding: 10px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: #fff; font-weight: 800; cursor: pointer;
     }
-    .tab.active { background: var(--gold); color: #12100e; font-weight: 700; border-color: var(--gold); }
-    .kpi {
-      background: var(--card-2); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px; text-align: center;
-    }
-    .kpi .val { font-size: 20px; font-weight: 800; color: var(--gold); margin-top: 4px; }
-    .kpi .lbl { font-size: 12px; color: var(--muted); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: right; }
-    th { color: var(--gold); font-weight: 600; }
-    .table-wrap { overflow-x: auto; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .between { justify-content: space-between; }
-    .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; background: var(--card-2); border: 1px solid var(--border); color: var(--gold);
-    }
+    .tab.active { background: var(--red); color: #fff; border-color: var(--red); }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--red-soft); border-radius: 14px; padding: 12px; text-align: center; }
+    .stat-v { font-size: 1.15rem; font-weight: 900; color: var(--red-dark); }
+    .stat-l { font-size: 0.76rem; color: var(--muted); }
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
-      background: rgba(18, 16, 14, 0.98);
-      border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      height: 64px;
+      background: #fff; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      padding: 8px 6px 12px;
     }
     .nav-btn {
       background: none; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 11px; gap: 3px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-weight: 800; font-size: 0.82rem; cursor: pointer;
     }
-    .nav-btn.active { color: var(--gold); font-weight: 700; }
-    .nav-btn span.ico { font-size: 20px; }
-    .login-wrap {
-      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
-    }
-    .login-card { width: 100%; max-width: 380px; }
-    .toast {
-      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
-      background: var(--gold); color: #12100e; padding: 8px 16px;
-      border-radius: 10px; font-weight: 700; font-size: 13px; z-index: 100;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
-    }
-    .voice-status { font-size: 12px; color: var(--gold); margin-top: 6px; }
-    .dropdown {
-      background: var(--card-2); border: 1px solid var(--border);
-      border-radius: 8px; max-height: 160px; overflow-y: auto; margin-top: 4px;
-    }
-    .dropdown div {
-      padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--border); font-size: 13px;
-    }
-    .dropdown div:hover { background: #2f2920; color: var(--gold); }
-    @media print {
-      header, .bottom-nav, .no-print { display: none !important; }
-      body { background: #fff; color: #000; padding: 0; }
-      .card { border: 1px solid #ccc; background: #fff; }
-      th, td { border-color: #ccc; color: #000; }
-    }
+    .nav-btn.active { color: var(--red); }
+    .hidden { display: none; }
+    .voucher-line { background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
   </style>
 </head>
 <body>
-
-<div id="toast" class="toast hidden"></div>
-
-<!-- شاشة تسجيل الدخول -->
-<div id="loginScreen" class="login-wrap">
-  <div class="card login-card">
-    <h2 style="text-align:center;color:var(--gold);margin-top:0;">الرومانسية</h2>
-    <p style="text-align:center;color:var(--muted);font-size:13px;margin-top:-6px;">نظام إدارة المطعم والمخازن والأستاذ العام</p>
-    <div style="margin-bottom:10px;">
-      <label>اسم المستخدم</label>
-      <input id="loginUser" type="text" value="admin" placeholder="admin" />
+  <header class="topbar">
+    <div class="brand">
+      <svg width="38" height="38" viewBox="0 0 64 64" aria-label="شعار الرومانسية">
+        <rect width="64" height="64" rx="18" fill="#FFFFFF"/>
+        <path d="M32 52C32 52 12 39.2 12 24.5C12 18.2 17 13.5 23 13.5C27.1 13.5 30.4 15.6 32 18.8C33.6 15.6 36.9 13.5 41 13.5C47 13.5 52 18.2 52 24.5C52 39.2 32 52 32 52Z" fill="#C81E1E"/>
+        <circle cx="32" cy="28" r="5" fill="#FFFFFF"/>
+      </svg>
+      <div>
+        <div class="brand-title" id="headerTitle">الرومانسية</div>
+        <div class="brand-sub" id="headerSub">إدارة العمليات والتوزيع</div>
+      </div>
     </div>
-    <div style="margin-bottom:14px;">
-      <label>كلمة المرور</label>
-      <input id="loginPass" type="password" value="1234" placeholder="1234" />
-    </div>
-    <button class="btn" style="width:100%;" onclick="doLogin()">دخول</button>
-    <p style="text-align:center;color:var(--muted);font-size:11px;margin-top:10px;">الافتراضي: admin / 1234</p>
-  </div>
-</div>
-
-<!-- التطبيق الرئيسي -->
-<div id="app" class="hidden">
-  <header>
-    <div class="row">
-      <button class="btn btn-outline btn-sm no-print" onclick="goBack()">رجوع</button>
-      <h1 id="pageTitle">الرومانسية</h1>
-    </div>
-    <div class="row">
-      <button class="btn btn-outline btn-sm no-print" onclick="navigate('reports')">التقارير</button>
-      <button class="btn btn-outline btn-sm no-print" onclick="logout()">خروج</button>
-    </div>
+    <button class="back-btn hidden" id="backBtn" onclick="goHome()">الرئيسية</button>
   </header>
 
-  <div class="container">
-    <!-- الرئيسية -->
-    <section id="view-home" class="view">
-      <div class="grid grid-3" style="margin-bottom:12px;">
-        <div class="kpi"><div class="lbl">إجمالي الأصناف</div><div class="val" id="kpiItems">0</div></div>
-        <div class="kpi"><div class="lbl">طلبات السوق اليوم</div><div class="val" id="kpiOrdersToday">0</div></div>
-        <div class="kpi"><div class="lbl">إجمالي المنصرف (ريال)</div><div class="val" id="kpiExpenses">0</div></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--gold);">اختصارات سريعة</h3>
-        <div class="grid grid-2">
-          <button class="btn" onclick="navigate('warehouse')">المخازن وطلب السوق</button>
-          <button class="btn" onclick="navigate('ledger')">الأستاذ العام وسند الصرف</button>
-          <button class="btn btn-outline" onclick="navigate('delivery')">التوصيل</button>
-          <button class="btn btn-outline" onclick="navigate('nutrition')">التغذية</button>
-          <button class="btn btn-outline" onclick="navigate('violations')">المخالفات</button>
-          <button class="btn btn-outline" onclick="navigate('reports')">التقارير</button>
+  <main class="container">
+    <!-- الرئيسية: 6 أيقونات فقط -->
+    <section id="view-home">
+      <div class="grid-6">
+        <div class="tile" onclick="openModule('delivery')">
+          <div class="tile-icon">🚚</div>
+          <div class="tile-label">التوصيل</div>
+        </div>
+        <div class="tile" onclick="openModule('feeding')">
+          <div class="tile-icon">🍽️</div>
+          <div class="tile-label">التغذية</div>
+        </div>
+        <div class="tile" onclick="openModule('warehouse')">
+          <div class="tile-icon">📦</div>
+          <div class="tile-label">المخازن</div>
+        </div>
+        <div class="tile" onclick="openModule('violations')">
+          <div class="tile-icon">⚠️</div>
+          <div class="tile-label">المخالفات</div>
+        </div>
+        <div class="tile" onclick="openModule('ledger')">
+          <div class="tile-icon">📒</div>
+          <div class="tile-label">الأستاذ العام</div>
+        </div>
+        <div class="tile" onclick="openModule('notes')">
+          <div class="tile-icon">📝</div>
+          <div class="tile-label">الملاحظات</div>
         </div>
       </div>
     </section>
 
-    <!-- المخازن -->
-    <section id="view-warehouse" class="view hidden">
-      <div class="tabs">
-        <button class="tab active" data-wtab="market" onclick="setWTab('market')">البضاعة المطلوبة (طلب السوق)</button>
-        <button class="tab" data-wtab="arrived" onclick="setWTab('arrived')">البضاعة الواصلة</button>
-        <button class="tab" data-wtab="purchase" onclick="setWTab('purchase')">فاتورة شراء</button>
-        <button class="tab" data-wtab="items" onclick="setWTab('items')">بيانات الأصناف</button>
-      </div>
-
-      <!-- طلب السوق: قائمة موحدة لكل قسم لليوم كامل -->
-      <div id="wtab-market" class="wtab">
-        <div class="card">
-          <div class="row between" style="margin-bottom:10px;">
-            <h3 style="margin:0;color:var(--gold);">طلب السوق الموحد لكل قسم</h3>
-            <input id="marketDate" type="date" style="width:auto;" onchange="renderMarket()" />
-          </div>
-          <div class="grid grid-2" style="margin-bottom:10px;">
-            <div>
-              <label>اختر القسم</label>
-              <select id="marketCat" onchange="onMarketCatChange()">
-                <option value="خضروات">قسم الخضروات</option>
-                <option value="فواكه">قسم الفواكه</option>
-                <option value="مواد جافة">قسم المواد الجافة</option>
-              </select>
-            </div>
-            <div>
-              <label>بحث عن صنف (مقيّد بالقسم المختار فقط)</label>
-              <input id="marketSearch" type="text" placeholder="اكتب اسم الصنف..." oninput="renderMarketDropdown()" />
-              <div id="marketDropdown" class="dropdown hidden"></div>
-            </div>
-          </div>
-          <div class="grid grid-3" style="margin-bottom:10px;">
-            <div>
-              <label>الكمية</label>
-              <input id="marketQty" type="number" step="0.01" placeholder="مثال: 5" />
-            </div>
-            <div>
-              <label>الوحدة (1 كيلو = 1000 جرام)</label>
-              <select id="marketUnit">
-                <option value="كيلو">كيلو</option>
-                <option value="جرام">جرام</option>
-              </select>
-            </div>
-            <div style="display:flex;align-items:end;">
-              <button class="btn" style="width:100%;" onclick="addMarketItem()">إضافة لقائمة القسم اليوم</button>
-            </div>
-          </div>
-
-          <!-- الإدخال الصوتي لطلب السوق -->
-          <div class="card" style="background:var(--card-2);margin-top:8px;">
-            <div class="row between">
-              <strong style="color:var(--gold);font-size:13px;">الإدخال الصوتي الذكي (ar-SA)</strong>
-              <button class="btn btn-sm" onclick="startVoiceOrder()">🎤 تحدث بالطلب</button>
-            </div>
-            <div id="voiceOrderStatus" class="voice-status"></div>
-            <div class="row" style="margin-top:8px;">
-              <input id="voiceOrderText" type="text" placeholder="أو اكتب هنا مثل: المطلوب 5 كيلو طماط، 2 كيلو بطاط" style="flex:1;" />
-              <button class="btn btn-outline btn-sm" onclick="parseAndAddOrderText()">تفريغ وإضافة</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="marketLists"></div>
-      </div>
-
-      <!-- البضاعة الواصلة -->
-      <div id="wtab-arrived" class="wtab hidden">
-        <div class="card">
-          <h3 style="margin-top:0;color:var(--gold);">البضاعة الواصلة ومقارنتها بالمطلوب</h3>
-          <div class="row" style="margin-bottom:10px;">
-            <input id="arrivedDate" type="date" style="width:auto;" onchange="renderArrived()" />
-          </div>
-          <div id="arrivedContent"></div>
-        </div>
-      </div>
-
-      <!-- فاتورة شراء -->
-      <div id="wtab-purchase" class="wtab hidden">
-        <div class="card">
-          <h3 style="margin-top:0;color:var(--gold);">فاتورة شراء</h3>
-          <div class="grid grid-3" style="margin-bottom:10px;">
-            <div>
-              <label>التاريخ</label>
-              <input id="purDate" type="date" />
-            </div>
-            <div>
-              <label>الصنف</label>
-              <select id="purItem"></select>
-            </div>
-            <div>
-              <label>المبلغ الإجمالي (ريال)</label>
-              <input id="purTotal" type="number" step="0.01" placeholder="0" />
-            </div>
-          </div>
-          <div class="grid grid-3" style="margin-bottom:10px;">
-            <div>
-              <label>الكمية</label>
-              <input id="purQty" type="number" step="0.01" placeholder="1" />
-            </div>
-            <div>
-              <label>الوحدة</label>
-              <select id="purUnit">
-                <option value="كيلو">كيلو</option>
-                <option value="جرام">جرام</option>
-              </select>
-            </div>
-            <div style="display:flex;align-items:end;">
-              <button class="btn" style="width:100%;" onclick="addPurchase()">حفظ الفاتورة</button>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <h4 style="margin-top:0;color:var(--gold);">سجل فواتير الشراء</h4>
-          <div class="table-wrap" id="purchaseList"></div>
-        </div>
-      </div>
-
-      <!-- بيانات الأصناف -->
-      <div id="wtab-items" class="wtab hidden">
-        <div class="card">
-          <div class="row between" style="margin-bottom:10px;">
-            <h3 style="margin:0;color:var(--gold);">قاعدة الأصناف (جرام / كيلو)</h3>
-            <button class="btn btn-outline btn-sm" onclick="resetDefaultItems()">إعادة ضبط الأصناف الافتراضية</button>
-          </div>
-          <div class="grid grid-3" style="margin-bottom:10px;">
-            <input id="newItemName" type="text" placeholder="اسم الصنف" />
-            <select id="newItemCat">
-              <option value="خضروات">خضروات</option>
-              <option value="فواكه">فواكه</option>
-              <option value="مواد جافة">مواد جافة</option>
-            </select>
-            <button class="btn" onclick="addItem()">إضافة صنف</button>
-          </div>
-          <div class="table-wrap" id="itemsTable"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- الأستاذ العام وسند الصرف المتعدد -->
-    <section id="view-ledger" class="view hidden">
+    <!-- 1. التوصيل -->
+    <section id="view-delivery" class="hidden">
       <div class="card">
-        <h3 style="margin-top:0;color:var(--gold);">سند صرف متعدد</h3>
-        <div class="row between" style="margin-bottom:10px;">
-          <strong style="font-size:13px;color:var(--gold);">إدخال سند الصرف بالصوت (ar-SA)</strong>
-          <button class="btn btn-sm" onclick="startVoiceVoucher()">🎤 تحدث بالسند</button>
-        </div>
-        <div id="voiceVoucherStatus" class="voice-status"></div>
-        <div class="row" style="margin:8px 0;">
-          <input id="voiceVoucherText" type="text" placeholder="مثال: صرف 5000 ريال كهرباء، 3000 ريال غاز، 2000 صيانة" style="flex:1;" />
-          <button class="btn btn-outline btn-sm" onclick="parseAndAddVoucherText()">تفريغ البنود</button>
-        </div>
-
-        <div class="grid grid-3" style="margin-bottom:8px;">
-          <input id="vAcc" type="text" placeholder="الحساب / البيان (مثل: كهرباء)" />
-          <input id="vAmount" type="number" step="0.01" placeholder="المبلغ (ريال)" />
-          <button class="btn" onclick="addVoucherDraftLine()">إضافة بند</button>
-        </div>
-        <div id="voucherDraftList" class="table-wrap" style="margin-bottom:10px;"></div>
-        <div class="row between">
-          <strong>الإجمالي: <span id="voucherDraftTotal" style="color:var(--gold);">0</span> ريال</strong>
-          <button class="btn btn-success" onclick="saveVoucher()">اعتماد وترحيل السند</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="row between">
-          <h3 style="margin:0;color:var(--gold);">دفتر الأستاذ العام</h3>
-          <button class="btn btn-outline btn-sm no-print" onclick="window.print()">طباعة</button>
-        </div>
-        <div class="table-wrap" id="ledgerTable" style="margin-top:10px;"></div>
-      </div>
-    </section>
-
-    <!-- التوصيل -->
-    <section id="view-delivery" class="view hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--gold);">التوصيل</h3>
-        <div class="grid grid-3" style="margin-bottom:10px;">
-          <input id="delNote" type="text" placeholder="البيان / العميل" />
-          <input id="delAmount" type="number" placeholder="المبلغ" />
-          <button class="btn" onclick="addSimpleRecord('delivery','delNote','delAmount')">حفظ</button>
-        </div>
-        <div id="deliveryList" class="table-wrap"></div>
-      </div>
-    </section>
-
-    <!-- التغذية -->
-    <section id="view-nutrition" class="view hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--gold);">التغذية</h3>
-        <div class="grid grid-3" style="margin-bottom:10px;">
-          <input id="nutNote" type="text" placeholder="البيان" />
-          <input id="nutAmount" type="number" placeholder="المبلغ" />
-          <button class="btn" onclick="addSimpleRecord('nutrition','nutNote','nutAmount')">حفظ</button>
-        </div>
-        <div id="nutritionList" class="table-wrap"></div>
-      </div>
-    </section>
-
-    <!-- المخالفات -->
-    <section id="view-violations" class="view hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--gold);">المخالفات</h3>
-        <div class="grid grid-3" style="margin-bottom:10px;">
-          <input id="vioNote" type="text" placeholder="اسم الموظف / السبب" />
-          <input id="vioAmount" type="number" placeholder="المبلغ" />
-          <button class="btn" onclick="addSimpleRecord('violations','vioNote','vioAmount')">حفظ</button>
-        </div>
-        <div id="violationsList" class="table-wrap"></div>
-      </div>
-    </section>
-
-    <!-- التقارير -->
-    <section id="view-reports" class="view hidden">
-      <div class="card">
-        <div class="row between">
-          <h3 style="margin:0;color:var(--gold);">التقارير والنسخ الاحتياطي</h3>
-          <button class="btn btn-sm" onclick="window.print()">طباعة</button>
-        </div>
-        <div id="reportsSummary" style="margin:12px 0;"></div>
+        <h3>طلب توصيل جديد</h3>
         <div class="row">
-          <button class="btn btn-outline btn-sm" onclick="exportJSON()">تصدير نسخة احتياطية JSON</button>
-          <button class="btn btn-outline btn-sm" onclick="exportLedgerCSV()">تصدير الأستاذ العام CSV</button>
+          <div><label>اسم العميل</label><input id="d_customer" placeholder="مثال: متجر الشفاء" /></div>
+          <div><label>رقم الهاتف</label><input id="d_phone" type="tel" placeholder="77xxxxxxx" /></div>
         </div>
-      </div>
-    </section>
-
-    <!-- الإعدادات -->
-    <section id="view-settings" class="view hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--gold);">الإعدادات</h3>
-        <div class="grid grid-2" style="margin-bottom:12px;">
+        <div class="row">
+          <div><label>المنطقة / الحي</label><input id="d_area" placeholder="شملان / مذبح" /></div>
+          <div><label>المندوب</label><input id="d_driver" placeholder="اسم المندوب" /></div>
+        </div>
+        <div class="row">
+          <div><label>المبلغ (ر.ي)</label><input id="d_amount" type="number" placeholder="0" /></div>
           <div>
-            <label>كلمة المرور الجديدة</label>
-            <input id="newPass" type="password" placeholder="أدخل كلمة مرور جديدة" />
+            <label>الحالة</label>
+            <select id="d_status">
+              <option>قيد التجهيز</option>
+              <option>خرج للتوصيل</option>
+              <option>تم التسليم</option>
+              <option>مؤجل</option>
+            </select>
           </div>
-          <div style="display:flex;align-items:end;">
-            <button class="btn" style="width:100%;" onclick="changePassword()">تحديث كلمة المرور</button>
+        </div>
+        <label>تفاصيل الطلب</label>
+        <textarea id="d_items" rows="2" placeholder="الأصناف والكميات..."></textarea>
+        <button class="btn" onclick="addDelivery()">حفظ طلب التوصيل</button>
+      </div>
+      <div class="card"><h3>سجل التوصيل</h3><div id="list-delivery"></div></div>
+    </section>
+
+    <!-- 2. التغذية -->
+    <section id="view-feeding" class="hidden">
+      <div class="card">
+        <h3>فاتورة تغذية عامل</h3>
+        <div class="row">
+          <div><label>اسم العامل</label><input id="f_worker" placeholder="اسم العامل" /></div>
+          <div><label>نوع الوجبة / البند</label><input id="f_meal" placeholder="فطور / غداء / عشاء" /></div>
+        </div>
+        <div class="row">
+          <div><label>الكمية</label><input id="f_qty" type="number" value="1" min="1" /></div>
+          <div><label>سعر الوحدة</label><input id="f_price" type="number" placeholder="0" /></div>
+        </div>
+        <button class="btn" onclick="addFeeding()">إصدار فاتورة تغذية</button>
+      </div>
+      <div class="card"><h3>فواتير التغذية</h3><div id="list-feeding"></div></div>
+    </section>
+
+    <!-- 3. المخازن -->
+    <section id="view-warehouse" class="hidden">
+      <div class="tabs">
+        <button class="tab active" id="tab-req" onclick="switchWarehouseTab('requested')">1. البضاعة المطلوبة من السوق</button>
+        <button class="tab" id="tab-arr" onclick="switchWarehouseTab('arrived')">2. البضاعة التي تم وصولها</button>
+      </div>
+      <div class="card">
+        <h3 id="w_formTitle">إضافة بضاعة مطلوبة من السوق</h3>
+        <div class="row">
+          <div><label>اسم الصنف</label><input id="w_item" placeholder="اسم الصنف" /></div>
+          <div><label>الكمية</label><input id="w_qty" type="number" placeholder="0" /></div>
+        </div>
+        <div class="row">
+          <div><label>المورد / السوق</label><input id="w_supplier" placeholder="جهة التوريد" /></div>
+          <div><label>ملاحظة</label><input id="w_note" placeholder="أولوية أو رقم فاتورة" /></div>
+        </div>
+        <button class="btn" onclick="addWarehouse()">حفظ في المخازن</button>
+      </div>
+      <div class="card"><h3 id="w_listTitle">القائمة</h3><div id="list-warehouse"></div></div>
+    </section>
+
+    <!-- 4. المخالفات -->
+    <section id="view-violations" class="hidden">
+      <div class="card">
+        <h3>تسجيل مخالفة عامل</h3>
+        <div class="row">
+          <div><label>اسم العامل</label><input id="v_worker" placeholder="اسم العامل" /></div>
+          <div>
+            <label>نوع المخالفة</label>
+            <select id="v_type">
+              <option>تأخير عن الدوام</option>
+              <option>نقص عهدة / بضاعة</option>
+              <option>مخالفة خط سير</option>
+              <option>تقصير تشغيلي</option>
+            </select>
           </div>
         </div>
         <div class="row">
-          <button class="btn btn-outline btn-sm" onclick="exportJSON()">نسخ احتياطي JSON</button>
-          <button class="btn btn-danger btn-sm" onclick="clearAllData()">مسح كافة البيانات</button>
+          <div><label>قيمة الخصم / الجزاء</label><input id="v_amount" type="number" placeholder="0" /></div>
+          <div><label>التفاصيل</label><input id="v_note" placeholder="وصف مختصر للمخالفة" /></div>
+        </div>
+        <button class="btn" onclick="addViolation()">اعتماد المخالفة</button>
+      </div>
+      <div class="card"><h3>سجل المخالفات</h3><div id="list-violations"></div></div>
+    </section>
+
+    <!-- 5. الأستاذ العام (سندات صرف متعددة) -->
+    <section id="view-ledger" class="hidden">
+      <div class="card">
+        <h3>سند صرف متعدد البنود</h3>
+        <div class="row">
+          <div><label>المستفيد / البيان العام</label><input id="l_payee" placeholder="اسم المستفيد أو الجهة" /></div>
+          <div><label>طريقة الدفع</label><select id="l_method"><option>نقداً</option><option>تحويل</option><option>عهدة</option></select></div>
+        </div>
+        <div id="voucherLines">
+          <div class="voucher-line row">
+            <input class="vl-desc" placeholder="بند الصرف" />
+            <input class="vl-amt" type="number" placeholder="المبلغ" />
+          </div>
+        </div>
+        <button class="btn-outline btn-sm" style="margin-bottom:10px" onclick="addVoucherLine()">+ إضافة بند آخر</button>
+        <button class="btn" onclick="saveVoucher()">ترحيل سند الصرف</button>
+      </div>
+      <div class="card"><h3>سندات الصرف المرحلة</h3><div id="list-ledger"></div></div>
+    </section>
+
+    <!-- 6. الملاحظات -->
+    <section id="view-notes" class="hidden">
+      <div class="card">
+        <h3>ملاحظة يومية جديدة</h3>
+        <label>نص الملاحظة</label>
+        <textarea id="n_text" rows="3" placeholder="اكتب ملاحظتك اليومية أو استخدم الإملاء الصوتي..."></textarea>
+        <div class="row">
+          <button class="btn-outline" onclick="startVoice('n_text')">🎤 تسجيل صوتي</button>
+          <button class="btn" onclick="addNote()">حفظ الملاحظة</button>
         </div>
       </div>
+      <div class="card"><h3>الملاحظات اليومية</h3><div id="list-notes"></div></div>
     </section>
-  </div>
 
-  <!-- شريط التنقل السفلي (4 أيقونات فقط) -->
-  <nav class="bottom-nav no-print">
-    <button class="nav-btn active" data-view="home" onclick="navigate('home')"><span class="ico">🏠</span><span>الرئيسية</span></button>
-    <button class="nav-btn" data-view="warehouse" onclick="navigate('warehouse')"><span class="ico">📦</span><span>المخازن</span></button>
-    <button class="nav-btn" data-view="ledger" onclick="navigate('ledger')"><span class="ico">📒</span><span>الأستاذ العام</span></button>
-    <button class="nav-btn" data-view="settings" onclick="navigate('settings')"><span class="ico">⚙️</span><span>الإعدادات</span></button>
+    <!-- تبويب 2: التقارير -->
+    <section id="view-reports" class="hidden">
+      <div class="stats" id="reportStats"></div>
+      <div class="card">
+        <h3>ملخص العمليات</h3>
+        <div id="reportDetails"></div>
+      </div>
+    </section>
+
+    <!-- تبويب 3: الملف -->
+    <section id="view-profile" class="hidden">
+      <div class="card">
+        <h3>ملف الرومانسية</h3>
+        <p><strong>الكيان:</strong> الرومانسية</p>
+        <p><strong>النسخة:</strong> Debug v1.0 (جاهزة للربط السحابي)</p>
+        <button class="btn-outline" onclick="exportData()">تصدير نسخة احتياطية JSON</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- الشريط السفلي: 3 عناصر فقط -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-home" onclick="goHome()">🏠<span>الرئيسية</span></button>
+    <button class="nav-btn" id="nav-reports" onclick="openTab('reports')">📊<span>التقارير</span></button>
+    <button class="nav-btn" id="nav-profile" onclick="openTab('profile')">👤<span>الملف</span></button>
   </nav>
-</div>
 
-<script>
-const DB_KEY = 'romansiah_db_v2';
-const SESSION_KEY = 'romansiah_session';
-const DEFAULT_ITEMS = [
-  ...['طماط','بطاط','بصل أبيض','ثوم يابس','بصل طويل','بَيْعة','كبزرة','ثوم أخضر','نعناع','كوسة','جزر','خيار','كوبش','خس'].map(n => ({name:n, cat:'خضروات'})),
-  ...['رمان','تفاح','برتقال','عنبا فلفل','فراولة'].map(n => ({name:n, cat:'فواكه'})),
-  ...['سكر','أرز الديوان','أرز الربان','زيت','صلصة'].map(n => ({name:n, cat:'مواد جافة'}))
-];
+  <script>
+    const DB_KEY = 'romansiah_db_v1';
+    const defaultDB = {
+      delivery: [], feeding: [],
+      warehouse: { requested: [], arrived: [] },
+      violations: [], ledger: [], notes: []
+    };
+    let db = JSON.parse(localStorage.getItem(DB_KEY) || 'null') || defaultDB;
+    let wTab = 'requested';
 
-function todayStr() { return new Date().toISOString().slice(0,10); }
-function toGrams(qty, unit) { return unit === 'كيلو' ? qty * 1000 : qty; }
-function fmtGrams(g) {
-  if (g >= 1000) return `${+(g/1000).toFixed(3)} كيلو (${Math.round(g)} جرام)`;
-  return `${Math.round(g)} جرام`;
-}
+    const titles = {
+      home: ['الرومانسية', 'إدارة العمليات والتوزيع'],
+      delivery: ['التوصيل', 'متابعة الطلبات والمندوبين'],
+      feeding: ['التغذية', 'فواتير تغذية العمال'],
+      warehouse: ['المخازن', 'المطلوب والواصل من السوق'],
+      violations: ['المخالفات', 'سجل مخالفات العمال'],
+      ledger: ['الأستاذ العام', 'سندات الصرف المتعددة'],
+      notes: ['الملاحظات', 'الملاحظات اليومية'],
+      reports: ['التقارير', 'ملخص الأداء والمبالغ'],
+      profile: ['الملف', 'إعدادات التطبيق والنسخ الاحتياطي']
+    };
 
-function loadDB() {
-  let raw = localStorage.getItem(DB_KEY);
-  if (raw) return JSON.parse(raw);
-  const db = {
-    auth: { user: 'admin', pass: '1234' },
-    items: DEFAULT_ITEMS.map((x,i) => ({ id: i+1, name: x.name, cat: x.cat })),
-    marketOrders: {}, // { 'YYYY-MM-DD': { 'خضروات': [{name, grams}], ... } }
-    arrived: {},
-    purchases: JSON.parse(localStorage.getItem('purchases') || '[]'),
-    vouchers: [],
-    delivery: [],
-    nutrition: [],
-    violations: []
-  };
-  localStorage.setItem(DB_KEY, JSON.stringify(db));
-  return db;
-}
+    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    const nowStr = () => new Date().toLocaleString('ar-YE', { dateStyle: 'short', timeStyle: 'short' });
 
-let DB = loadDB();
-let navHistory = ['home'];
-let voucherDraft = [];
-
-function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
-function toast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.remove('hidden');
-  setTimeout(() => el.classList.add('hidden'), 2400);
-}
-
-function doLogin() {
-  const u = document.getElementById('loginUser').value.trim();
-  const p = document.getElementById('loginPass').value;
-  if (u === DB.auth.user && p === DB.auth.pass) {
-    localStorage.setItem(SESSION_KEY, '1');
-    document.getElementById('loginScreen').classList.add('hidden');
-    document.getElementById('app').classList.remove('hidden');
-    initApp();
-  } else toast('بيانات الدخول غير صحيحة');
-}
-function logout() {
-  localStorage.removeItem(SESSION_KEY);
-  location.reload();
-}
-function changePassword() {
-  const np = document.getElementById('newPass').value.trim();
-  if (!np) return toast('أدخل كلمة المرور الجديدة');
-  DB.auth.pass = np; saveDB();
-  document.getElementById('newPass').value = '';
-  toast('تم تحديث كلمة المرور');
-}
-
-function navigate(view) {
-  document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-  document.getElementById('view-' + view).classList.remove('hidden');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  if (navHistory[navHistory.length-1] !== view) navHistory.push(view);
-  const titles = {home:'الرومانسية',warehouse:'المخازن',ledger:'الأستاذ العام',delivery:'التوصيل',nutrition:'التغذية',violations:'المخالفات',reports:'التقارير',settings:'الإعدادات'};
-  document.getElementById('pageTitle').textContent = titles[view] || 'الرومانسية';
-  if (view === 'home') renderHome();
-  if (view === 'warehouse') { renderMarket(); renderItems(); renderPurchases(); renderArrived(); }
-  if (view === 'ledger') { renderVoucherDraft(); renderLedger(); }
-  if (view === 'delivery') renderSimple('delivery','deliveryList');
-  if (view === 'nutrition') renderSimple('nutrition','nutritionList');
-  if (view === 'violations') renderSimple('violations','violationsList');
-  if (view === 'reports') renderReports();
-}
-function goBack() {
-  if (navHistory.length > 1) { navHistory.pop(); navigate(navHistory.pop()); }
-}
-
-function setWTab(t) {
-  document.querySelectorAll('.wtab').forEach(e => e.classList.add('hidden'));
-  document.getElementById('wtab-' + t).classList.remove('hidden');
-  document.querySelectorAll('[data-wtab]').forEach(b => b.classList.toggle('active', b.dataset.wtab === t));
-}
-
-function renderHome() {
-  document.getElementById('kpiItems').textContent = DB.items.length;
-  const d = todayStr();
-  const day = DB.marketOrders[d] || {};
-  const count = Object.values(day).reduce((s, arr) => s + arr.length, 0);
-  document.getElementById('kpiOrdersToday').textContent = count;
-  const exp = DB.vouchers.reduce((s,v) => s + Number(v.total||0), 0) + DB.purchases.reduce((s,p) => s + Number(p.total||0), 0);
-  document.getElementById('kpiExpenses').textContent = exp.toFixed(0);
-}
-
-// طلب السوق: بحث مقيد بالقسم فقط
-function onMarketCatChange() {
-  document.getElementById('marketSearch').value = '';
-  document.getElementById('marketDropdown').classList.add('hidden');
-}
-function renderMarketDropdown() {
-  const cat = document.getElementById('marketCat').value;
-  const q = document.getElementById('marketSearch').value.trim();
-  const dd = document.getElementById('marketDropdown');
-  const matches = DB.items.filter(it => it.cat === cat && (!q || it.name.includes(q)));
-  if (!matches.length) { dd.classList.add('hidden'); return; }
-  dd.innerHTML = matches.map(it => `<div onclick="pickMarketItem('${it.name}')">${it.name}</div>`).join('');
-  dd.classList.remove('hidden');
-}
-function pickMarketItem(name) {
-  document.getElementById('marketSearch').value = name;
-  document.getElementById('marketDropdown').classList.add('hidden');
-}
-function addMarketItem(nameOverride, qtyOverride, unitOverride) {
-  const date = document.getElementById('marketDate').value || todayStr();
-  const cat = document.getElementById('marketCat').value;
-  const name = (nameOverride || document.getElementById('marketSearch').value).trim();
-  const qty = parseFloat(qtyOverride ?? document.getElementById('marketQty').value);
-  const unit = unitOverride || document.getElementById('marketUnit').value;
-  if (!name || isNaN(qty) || qty <= 0) return toast('أدخل الصنف والكمية الصحيحة');
-  if (!DB.items.some(it => it.cat === cat && it.name === name)) {
-    return toast('هذا الصنف غير موجود ضمن قسم ' + cat);
-  }
-  const grams = toGrams(qty, unit);
-  if (!DB.marketOrders[date]) DB.marketOrders[date] = {};
-  if (!DB.marketOrders[date][cat]) DB.marketOrders[date][cat] = [];
-  const existing = DB.marketOrders[date][cat].find(x => x.name === name);
-  if (existing) existing.grams += grams;
-  else DB.marketOrders[date][cat].push({ name, grams });
-  saveDB();
-  if (!nameOverride) {
-    document.getElementById('marketSearch').value = '';
-    document.getElementById('marketQty').value = '';
-  }
-  renderMarket();
-  toast('تمت الإضافة لقائمة ' + cat + ' لليوم');
-}
-function delMarketItem(date, cat, idx) {
-  DB.marketOrders[date][cat].splice(idx, 1);
-  saveDB(); renderMarket();
-}
-function renderMarket() {
-  const date = document.getElementById('marketDate').value || todayStr();
-  const day = DB.marketOrders[date] || {};
-  const cats = ['خضروات','فواكه','مواد جافة'];
-  document.getElementById('marketLists').innerHTML = cats.map(cat => {
-    const list = day[cat] || [];
-    const rows = list.length ? list.map((it,i) => `<tr><td>${it.name}</td><td>${fmtGrams(it.grams)}</td><td><button class="btn btn-danger btn-sm" onclick="delMarketItem('${date}','${cat}',${i})">حذف</button></td></tr>`).join('') : `<tr><td colspan="3" style="color:var(--muted);">لا توجد أصناف مسجلة اليوم</td></tr>`;
-    return `<div class="card"><h4 style="margin-top:0;color:var(--gold);">القائمة الموحدة — قسم ${cat} (${date})</h4><div class="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية المجمّعة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
-  }).join('');
-}
-
-// البضاعة الواصلة ومقارنتها
-function renderArrived() {
-  const date = document.getElementById('arrivedDate').value || todayStr();
-  const day = DB.marketOrders[date] || {};
-  const arr = DB.arrived[date] || {};
-  const cats = ['خضروات','فواكه','مواد جافة'];
-  let html = '';
-  cats.forEach(cat => {
-    const list = day[cat] || [];
-    if (!list.length) return;
-    html += `<h4 style="color:var(--gold);">${cat}</h4><table><thead><tr><th>الصنف</th><th>المطلوب</th><th>الواصل (جرام)</th><th>الحالة</th></tr></thead><tbody>`;
-    list.forEach(it => {
-      const key = cat + ':' + it.name;
-      const got = Number(arr[key] || 0);
-      const diff = got - it.grams;
-      const status = got === 0 ? 'لم يصل' : (diff === 0 ? 'مطابق' : (diff > 0 ? 'زيادة ' + Math.round(diff) + ' جم' : 'نقص ' + Math.round(-diff) + ' جم'));
-      html += `<tr><td>${it.name}</td><td>${fmtGrams(it.grams)}</td><td><input type="number" value="${got}" style="width:100px;" onchange="setArrived('${date}','${key}',this.value)" /></td><td>${status}</td></tr>`;
-    });
-    html += '</tbody></table>';
-  });
-  document.getElementById('arrivedContent').innerHTML = html || '<p style="color:var(--muted);">لا توجد طلبات سوق لهذا اليوم</p>';
-}
-function setArrived(date, key, val) {
-  if (!DB.arrived[date]) DB.arrived[date] = {};
-  DB.arrived[date][key] = Number(val || 0);
-  saveDB(); renderArrived();
-}
-
-// فواتير الشراء
-function addPurchase() {
-  const date = document.getElementById('purDate').value || todayStr();
-  const item = document.getElementById('purItem').value;
-  const qty = Number(document.getElementById('purQty').value || 0);
-  const unit = document.getElementById('purUnit').value;
-  const total = Number(document.getElementById('purTotal').value || 0);
-  if (!item || total <= 0) return toast('أدخل الصنف والمبلغ');
-  DB.purchases.unshift({ date, item, qty, unit, total });
-  saveDB(); renderPurchases();
-  document.getElementById('purTotal').value = '';
-  toast('تم حفظ فاتورة الشراء');
-}
-function renderPurchases() {
-  const sel = document.getElementById('purItem');
-  if (sel) sel.innerHTML = DB.items.map(it => `<option value="${it.name}">${it.name} (${it.cat})</option>`).join('');
-  const el = document.getElementById('purchaseList');
-  if (!el) return;
-  el.innerHTML = `<table><thead><tr><th>التاريخ</th><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${
-    DB.purchases.map(p => `<tr><td>${p.date}</td><td>${p.item}</td><td>${p.qty} ${p.unit}</td><td>${p.total}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted);">لا توجد فواتير</td></tr>'
-  }</tbody></table>`;
-}
-
-// الأصناف
-function addItem() {
-  const name = document.getElementById('newItemName').value.trim();
-  const cat = document.getElementById('newItemCat').value;
-  if (!name) return toast('أدخل اسم الصنف');
-  DB.items.push({ id: Date.now(), name, cat });
-  saveDB(); renderItems(); renderPurchases();
-  document.getElementById('newItemName').value = '';
-  toast('تمت إضافة الصنف');
-}
-function resetDefaultItems() {
-  DB.items = DEFAULT_ITEMS.map((x,i) => ({ id: i+1, name: x.name, cat: x.cat }));
-  saveDB(); renderItems(); renderPurchases();
-  toast('تمت إعادة ضبط الأصناف');
-}
-function renderItems() {
-  const el = document.getElementById('itemsTable');
-  if (!el) return;
-  el.innerHTML = `<table><thead><tr><th>#</th><th>الصنف</th><th>القسم</th><th>الوحدات</th></tr></thead><tbody>${
-    DB.items.map((it,i) => `<tr><td>${i+1}</td><td>${it.name}</td><td>${it.cat}</td><td>جرام / كيلو</td></tr>`).join('')
-  }</tbody></table>`;
-}
-
-// الصوت لطلب السوق
-function startVoiceOrder() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const st = document.getElementById('voiceOrderStatus');
-  if (!SR) { st.textContent = 'المتصفح لا يدعم الصوت، استخدم الحقل النصي أدناه'; return; }
-  const rec = new SR(); rec.lang = 'ar-SA'; rec.interimResults = false;
-  st.textContent = 'جارٍ الاستماع...';
-  rec.onresult = (e) => {
-    const txt = e.results[0][0].transcript;
-    document.getElementById('voiceOrderText').value = txt;
-    st.textContent = 'تم الالتقاط: ' + txt;
-    parseAndAddOrderText();
-  };
-  rec.onerror = () => { st.textContent = 'تعذر التقاط الصوت، تأكد من إذن الميكروفون'; };
-  rec.start();
-}
-function parseAndAddOrderText() {
-  const txt = document.getElementById('voiceOrderText').value.trim();
-  if (!txt) return;
-  const cat = document.getElementById('marketCat').value;
-  const parts = txt.split(/[,،]| ثم | و /);
-  let added = 0;
-  parts.forEach(p => {
-    const clean = p.replace(/المطلوب|أريد|ابغى|اشتي/g,'').trim();
-    const m = clean.match(/(\d+(?:\.\d+)?)\s*(كيلو|جرام|جم)?\s*(.+)/);
-    if (m) {
-      const qty = parseFloat(m[1]);
-      const unit = (m[2] && (m[2].includes('جرام') || m[2]==='جم')) ? 'جرام' : 'كيلو';
-      const itemText = m[3].trim();
-      const found = DB.items.find(it => it.cat === cat && (itemText.includes(it.name) || it.name.includes(itemText)));
-      if (found) { addMarketItem(found.name, qty, unit); added++; }
+    function showView(name) {
+      document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('view-' + name).classList.remove('hidden');
+      document.getElementById('headerTitle').textContent = titles[name][0];
+      document.getElementById('headerSub').textContent = titles[name][1];
+      document.getElementById('backBtn').classList.toggle('hidden', name === 'home');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (name === 'home') document.getElementById('nav-home').classList.add('active');
+      if (name === 'reports') { document.getElementById('nav-reports').classList.add('active'); renderReports(); }
+      if (name === 'profile') document.getElementById('nav-profile').classList.add('active');
     }
-  });
-  if (added) toast(`تمت إضافة ${added} صنف/أصناف`);
-  else toast('لم يُعثر على أصناف مطابقة ضمن قسم ' + cat);
-}
 
-// الأستاذ العام وسند الصرف المتعدد
-function addVoucherDraftLine() {
-  const acc = document.getElementById('vAcc').value.trim();
-  const amount = Number(document.getElementById('vAmount').value || 0);
-  if (!acc || amount <= 0) return toast('أدخل الحساب والمبلغ');
-  voucherDraft.push({ acc, amount });
-  document.getElementById('vAcc').value = '';
-  document.getElementById('vAmount').value = '';
-  renderVoucherDraft();
-}
-function renderVoucherDraft() {
-  const total = voucherDraft.reduce((s,l) => s + l.amount, 0);
-  document.getElementById('voucherDraftTotal').textContent = total.toFixed(2);
-  document.getElementById('voucherDraftList').innerHTML = voucherDraft.length ?
-    `<table><thead><tr><th>الحساب / البيان</th><th>المبلغ</th><th></th></tr></thead><tbody>${
-      voucherDraft.map((l,i) => `<tr><td>${l.acc}</td><td>${l.amount}</td><td><button class="btn btn-danger btn-sm" onclick="voucherDraft.splice(${i},1);renderVoucherDraft();">حذف</button></td></tr>`).join('')
-    }</tbody></table>` : '';
-}
-function saveVoucher() {
-  if (!voucherDraft.length) return toast('أضف بنداً واحداً على الأقل');
-  const id = 'PV-' + new Date().getFullYear() + '-' + String(DB.vouchers.length + 1).padStart(4,'0');
-  const total = voucherDraft.reduce((s,l) => s + l.amount, 0);
-  DB.vouchers.unshift({ id, date: todayStr(), lines: [...voucherDraft], total });
-  voucherDraft = [];
-  saveDB(); renderVoucherDraft(); renderLedger();
-  toast('تم اعتماد وترحيل السند ' + id);
-}
-function startVoiceVoucher() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const st = document.getElementById('voiceVoucherStatus');
-  if (!SR) { st.textContent = 'المتصفح لا يدعم الصوت، استخدم الحقل النصي أدناه'; return; }
-  const rec = new SR(); rec.lang = 'ar-SA'; rec.interimResults = false;
-  st.textContent = 'جارٍ الاستماع...';
-  rec.onresult = (e) => {
-    const txt = e.results[0][0].transcript;
-    document.getElementById('voiceVoucherText').value = txt;
-    st.textContent = 'تم الالتقاط: ' + txt;
-    parseAndAddVoucherText();
-  };
-  rec.onerror = () => { st.textContent = 'تعذر التقاط الصوت'; };
-  rec.start();
-}
-function parseAndAddVoucherText() {
-  const txt = document.getElementById('voiceVoucherText').value.trim();
-  if (!txt) return;
-  const parts = txt.split(/[,،]| و /);
-  let added = 0;
-  parts.forEach(p => {
-    const clean = p.replace(/صرف|ريال|يمني|سعودي/g,'').trim();
-    const m = clean.match(/(\d+(?:\.\d+)?)\s*(.+)/);
-    if (m) {
-      voucherDraft.push({ amount: parseFloat(m[1]), acc: m[2].trim() });
-      added++;
+    function goHome() { showView('home'); }
+    function openTab(tab) { showView(tab); }
+    function openModule(mod) { showView(mod); renderAll(); }
+
+    function addDelivery() {
+      const customer = d_customer.value.trim();
+      if (!customer) return;
+      db.delivery.unshift({
+        id: Date.now(), customer, phone: d_phone.value.trim(), area: d_area.value.trim(),
+        driver: d_driver.value.trim(), amount: Number(d_amount.value || 0),
+        status: d_status.value, items: d_items.value.trim(), date: nowStr()
+      });
+      saveDB();
+      ['d_customer','d_phone','d_area','d_driver','d_amount','d_items'].forEach(id => document.getElementById(id).value = '');
+      renderDelivery();
     }
-  });
-  renderVoucherDraft();
-  if (added) toast(`تم تفريغ ${added} بنود`);
-}
-function renderLedger() {
-  const rows = [];
-  DB.vouchers.forEach(v => v.lines.forEach(l => rows.push({ date: v.date, ref: v.id, type: 'سند صرف', acc: l.acc, amount: l.amount })));
-  DB.purchases.forEach((p,i) => rows.push({ date: p.date, ref: 'PUR-'+(i+1), type: 'فاتورة شراء', acc: p.item, amount: p.total }));
-  document.getElementById('ledgerTable').innerHTML = `<table><thead><tr><th>التاريخ</th><th>المرجع</th><th>النوع</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${
-    rows.map(r => `<tr><td>${r.date}</td><td>${r.ref}</td><td>${r.type}</td><td>${r.acc}</td><td>${r.amount}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);">لا توجد حركات</td></tr>'
-  }</tbody></table>`;
-}
 
-// التوصيل / التغذية / المخالفات
-function addSimpleRecord(key, noteId, amtId) {
-  const note = document.getElementById(noteId).value.trim();
-  const amount = Number(document.getElementById(amtId).value || 0);
-  if (!note) return toast('أدخل البيان');
-  DB[key].unshift({ date: todayStr(), note, amount });
-  saveDB();
-  document.getElementById(noteId).value = '';
-  document.getElementById(amtId).value = '';
-  renderSimple(key, key + 'List');
-}
-function renderSimple(key, elId) {
-  const el = document.getElementById(elId);
-  if (!el) return;
-  el.innerHTML = `<table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${
-    DB[key].map(x => `<tr><td>${x.date}</td><td>${x.note}</td><td>${x.amount}</td></tr>`).join('') || '<tr><td colspan="3" style="color:var(--muted);">لا توجد سجلات</td></tr>'
-  }</tbody></table>`;
-}
+    function addFeeding() {
+      const worker = f_worker.value.trim();
+      if (!worker) return;
+      const qty = Number(f_qty.value || 1), price = Number(f_price.value || 0);
+      db.feeding.unshift({ id: Date.now(), worker, meal: f_meal.value.trim() || 'وجبة', qty, price, total: qty * price, date: nowStr() });
+      saveDB(); f_worker.value = f_meal.value = f_price.value = ''; f_qty.value = 1;
+      renderFeeding();
+    }
 
-// التقارير والنسخ الاحتياطي
-function renderReports() {
-  const purTotal = DB.purchases.reduce((s,p) => s + Number(p.total||0), 0);
-  const vTotal = DB.vouchers.reduce((s,v) => s + Number(v.total||0), 0);
-  document.getElementById('reportsSummary').innerHTML = `
-    <div class="grid grid-3">
-      <div class="kpi"><div class="lbl">فواتير الشراء</div><div class="val">${purTotal.toFixed(0)}</div></div>
-      <div class="kpi"><div class="lbl">سندات الصرف</div><div class="val">${vTotal.toFixed(0)}</div></div>
-      <div class="kpi"><div class="lbl">الإجمالي الكلي</div><div class="val">${(purTotal+vTotal).toFixed(0)}</div></div>
-    </div>`;
-}
-function exportJSON() {
-  const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'romansiah-backup.json'; a.click();
-}
-function exportLedgerCSV() {
-  let csv = 'التاريخ,المرجع,النوع,البيان,المبلغ\n';
-  DB.vouchers.forEach(v => v.lines.forEach(l => csv += `${v.date},${v.id},سند صرف,${l.acc},${l.amount}\n`));
-  const blob = new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'romansiah-ledger.csv'; a.click();
-}
-function clearAllData() {
-  if (!confirm('هل أنت متأكد من مسح كافة البيانات؟')) return;
-  localStorage.removeItem(DB_KEY);
-  DB = loadDB();
-  navigate('home');
-  toast('تم مسح البيانات وإعادة التهيئة');
-}
+    function switchWarehouseTab(tab) {
+      wTab = tab;
+      tab-req.classList.toggle('active', tab === 'requested');
+      tab-arr.classList.toggle('active', tab === 'arrived');
+      w_formTitle.textContent = tab === 'requested' ? 'إضافة بضاعة مطلوبة من السوق' : 'إضافة بضاعة تم وصولها من السوق';
+      renderWarehouse();
+    }
 
-function initApp() {
-  document.getElementById('marketDate').value = todayStr();
-  document.getElementById('arrivedDate').value = todayStr();
-  document.getElementById('purDate').value = todayStr();
-  navigate('home');
-}
+    function addWarehouse() {
+      const item = w_item.value.trim();
+      if (!item) return;
+      db.warehouse[wTab].unshift({ id: Date.now(), item, qty: Number(w_qty.value || 0), supplier: w_supplier.value.trim(), note: w_note.value.trim(), date: nowStr() });
+      saveDB(); w_item.value = w_qty.value = w_supplier.value = w_note.value = '';
+      renderWarehouse();
+    }
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
-if (localStorage.getItem(SESSION_KEY) === '1') {
-  document.getElementById('loginScreen').classList.add('hidden');
-  document.getElementById('app').classList.remove('hidden');
-  initApp();
-}
-</script>
+    function moveToArrived(id) {
+      const idx = db.warehouse.requested.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const [row] = db.warehouse.requested.splice(idx, 1);
+      row.date = nowStr();
+      db.warehouse.arrived.unshift(row);
+      saveDB(); renderWarehouse();
+    }
+
+    function addViolation() {
+      const worker = v_worker.value.trim();
+      if (!worker) return;
+      db.violations.unshift({ id: Date.now(), worker, type: v_type.value, amount: Number(v_amount.value || 0), note: v_note.value.trim(), date: nowStr() });
+      saveDB(); v_worker.value = v_amount.value = v_note.value = '';
+      renderViolations();
+    }
+
+    function addVoucherLine() {
+      const div = document.createElement('div');
+      div.className = 'voucher-line row';
+      div.innerHTML = '<input class="vl-desc" placeholder="بند الصرف" /><input class="vl-amt" type="number" placeholder="المبلغ" />';
+      voucherLines.appendChild(div);
+    }
+
+    function saveVoucher() {
+      const payee = l_payee.value.trim() || 'صرف عام';
+      const lines = [...document.querySelectorAll('.voucher-line')].map(el => ({
+        desc: el.querySelector('.vl-desc').value.trim(),
+        amt: Number(el.querySelector('.vl-amt').value || 0)
+      })).filter(x => x.desc || x.amt);
+      if (!lines.length) return;
+      const total = lines.reduce((s, x) => s + x.amt, 0);
+      db.ledger.unshift({ id: Date.now(), payee, method: l_method.value, lines, total, date: nowStr() });
+      saveDB(); l_payee.value = '';
+      voucherLines.innerHTML = '<div class="voucher-line row"><input class="vl-desc" placeholder="بند الصرف" /><input class="vl-amt" type="number" placeholder="المبلغ" /></div>';
+      renderLedger();
+    }
+
+    function addNote() {
+      const text = n_text.value.trim();
+      if (!text) return;
+      db.notes.unshift({ id: Date.now(), text, date: nowStr() });
+      saveDB(); n_text.value = ''; renderNotes();
+    }
+
+    function startVoice(targetId) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert('الإملاء الصوتي غير مدعوم في هذا الجهاز.');
+      const rec = new SR();
+      rec.lang = 'ar';
+      rec.onresult = e => { document.getElementById(targetId).value += (document.getElementById(targetId).value ? ' ' : '') + e.results[0][0].transcript; };
+      rec.start();
+    }
+
+    function renderDelivery() {
+      list-delivery.innerHTML = db.delivery.map(d => `<div class="item"><div><strong>${d.customer}</strong> <span class="pill">${d.status}</span><div style="color:#6b7280;font-size:.85rem">${d.area || ''} • ${d.driver || ''} • ${d.date}</div><div>${d.items || ''}</div></div><strong>${d.amount}</strong></div>`).join('') || 'لا توجد طلبات.';
+    }
+    function renderFeeding() {
+      list-feeding.innerHTML = db.feeding.map(f => `<div class="item"><div><strong>${f.worker}</strong> — ${f.meal} (${f.qty} × ${f.price})<div style="color:#6b7280;font-size:.85rem">${f.date}</div></div><strong>${f.total}</strong></div>`).join('') || 'لا توجد فواتير.';
+    }
+    function renderWarehouse() {
+      const list = db.warehouse[wTab];
+      w_listTitle.textContent = wTab === 'requested' ? 'البضاعة المطلوبة من السوق' : 'البضاعة التي تم وصولها من السوق';
+      list-warehouse.innerHTML = list.map(w => `<div class="item"><div><strong>${w.item}</strong> (${w.qty})<div style="color:#6b7280;font-size:.85rem">${w.supplier || ''} • ${w.date}</div></div>${wTab === 'requested' ? `<button class="btn btn-sm" onclick="moveToArrived(${w.id})">تم الوصول</button>` : '<span class="pill">واصل</span>'}</div>`).join('') || 'القائمة فارغة.';
+    }
+    function renderViolations() {
+      list-violations.innerHTML = db.violations.map(v => `<div class="item"><div><strong>${v.worker}</strong> <span class="pill">${v.type}</span><div style="color:#6b7280;font-size:.85rem">${v.note || ''} • ${v.date}</div></div><strong>-${v.amount}</strong></div>`).join('') || 'لا توجد مخالفات.';
+    }
+    function renderLedger() {
+      list-ledger.innerHTML = db.ledger.map(l => `<div class="item"><div><strong>${l.payee}</strong> <span class="pill">${l.method}</span><div style="color:#6b7280;font-size:.85rem">${l.lines.map(x => `${x.desc}: ${x.amt}`).join(' | ')}</div></div><strong>${l.total}</strong></div>`).join('') || 'لا توجد سندات.';
+    }
+    function renderNotes() {
+      list-notes.innerHTML = db.notes.map(n => `<div class="item"><div>${n.text}<div style="color:#6b7280;font-size:.82rem">${n.date}</div></div></div>`).join('') || 'لا توجد ملاحظات.';
+    }
+    function renderAll() { renderDelivery(); renderFeeding(); renderWarehouse(); renderViolations(); renderLedger(); renderNotes(); }
+
+    function renderReports() {
+      const sum = (arr, key) => arr.reduce((s, x) => s + Number(x[key] || 0), 0);
+      const dSum = sum(db.delivery, 'amount'), fSum = sum(db.feeding, 'total'), lSum = sum(db.ledger, 'total'), vSum = sum(db.violations, 'amount');
+      reportStats.innerHTML = `
+        <div class="stat"><div class="stat-v">${db.delivery.length}</div><div class="stat-l">طلبات التوصيل</div></div>
+        <div class="stat"><div class="stat-v">${fSum}</div><div class="stat-l">إجمالي التغذية</div></div>
+        <div class="stat"><div class="stat-v">${lSum}</div><div class="stat-l">سندات الصرف</div></div>
+      `;
+      reportDetails.innerHTML = `
+        <div class="item"><span>مبالغ التوصيل</span><strong>${dSum}</strong></div>
+        <div class="item"><span>فواتير التغذية</span><strong>${fSum}</strong></div>
+        <div class="item"><span>المخالفات المسجلة</span><strong>${vSum}</strong></div>
+        <div class="item"><span>المطلوب / الواصل للمخازن</span><strong>${db.warehouse.requested.length} / ${db.warehouse.arrived.length}</strong></div>
+      `;
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'romansiah-backup.json';
+      a.click();
+    }
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  </script>
 </body>
 </html>
