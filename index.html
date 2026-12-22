@@ -350,7 +350,7 @@
         <div class="card">
           <h3>ملف مطعم الرومانسية</h3>
           <p><strong>المستخدم:</strong> <span id="profileUser">admin</span></p>
-          <p><strong>النسخة:</strong> Debug v1.1 (محلي + جاهز للمزامنة)</p>
+          <p><strong>النسخة:</strong> Debug v1.2 (محلي + جاهز للمزامنة)</p>
           <div class="row">
             <button class="btn-outline" onclick="exportData()">تصدير JSON</button>
             <button class="btn" onclick="logout()">تسجيل الخروج</button>
@@ -370,6 +370,8 @@
   <script>
     const DB_KEY = 'romansiah_db_v2';
     const AUTH_KEY = 'romansiah_auth_v1';
+    const $ = (id) => document.getElementById(id);
+
     const seedDB = {
       delivery: [{ id: 1, customer: 'بقالة شملان', phone: '771000111', area: 'شملان', driver: 'كمال', amount: 14500, status: 'خرج للتوصيل', items: '6 وجبات + مشروبات', date: 'اليوم' }],
       feeding: [{ id: 1, worker: 'سالم', meal: 'غداء', qty: 1, price: 2500, total: 2500, date: 'اليوم' }],
@@ -382,82 +384,15 @@
       notes: [{ id: 1, text: 'مراجعة جرد الصباح قبل فتح الصالة.', date: 'اليوم' }]
     };
 
-    let db = JSON.parse(localStorage.getItem(DB_KEY) || 'null') || seedDB;
+    let db;
+    try {
+      db = JSON.parse(localStorage.getItem(DB_KEY) || 'null') || seedDB;
+    } catch (_) {
+      db = seedDB;
+    }
     let wTab = 'requested';
+
     const titles = {
       home: ['الرومانسية', 'إدارة المطعم والتوزيع'],
       delivery: ['التوصيل', 'طلبات الزبائن والمندوبين'],
-      feeding: ['التغذية', 'فواتير وجبات العمال'],
-      warehouse: ['المخازن', 'المطلوب والواصل من السوق'],
-      violations: ['المخالفات', 'جزاءات وتنبيهات العمال'],
-      ledger: ['الأستاذ العام', 'سندات صرف متعددة البنود'],
-      notes: ['الملاحظات', 'الملاحظات اليومية'],
-      reports: ['التقارير', 'ملخص الأداء والمبالغ'],
-      profile: ['الملف', 'الحساب والنسخ الاحتياطي']
-    };
-
-    function saveDB() { localStorage.setItem(DB_KEY, JSON.stringify(db)); updateHomeTiles(); }
-    const nowStr = () => new Date().toLocaleString('ar-YE', { dateStyle: 'short', timeStyle: 'short' });
-
-    function doLogin() {
-      const user = loginUser.value.trim() || 'admin';
-      if (loginRemember.checked) localStorage.setItem(AUTH_KEY, user);
-      profileUser.textContent = user;
-      loginScreen.classList.add('hidden');
-      appShell.classList.remove('hidden');
-      updateHomeTiles();
-      goHome();
-    }
-    function logout() {
-      localStorage.removeItem(AUTH_KEY);
-      appShell.classList.add('hidden');
-      loginScreen.classList.remove('hidden');
-    }
-
-    function updateHomeTiles() {
-      badge-delivery.textContent = `${db.delivery.length} طلب`;
-      badge-feeding.textContent = `${db.feeding.length} فاتورة`;
-      badge-warehouse.textContent = `${db.warehouse.requested.length + db.warehouse.arrived.length} صنف`;
-      badge-violations.textContent = `${db.violations.length} مخالفة`;
-      badge-ledger.textContent = `${db.ledger.length} سند`;
-      badge-notes.textContent = `${db.notes.length} ملاحظة`;
-      meta-warehouse.textContent = `مطلوب: ${db.warehouse.requested.length} • واصل: ${db.warehouse.arrived.length}`;
-    }
-
-    function showView(name) {
-      document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
-      document.getElementById('view-' + name).classList.remove('hidden');
-      headerTitle.textContent = titles[name][0];
-      headerSub.textContent = titles[name][1];
-      backBtn.classList.toggle('hidden', name === 'home');
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      if (name === 'home') nav-home.classList.add('active');
-      if (name === 'reports') { nav-reports.classList.add('active'); renderReports(); }
-      if (name === 'profile') { nav-profile.classList.add('active'); }
-    }
-    function goHome() { updateHomeTiles(); showView('home'); }
-    function openTab(tab) { showView(tab); }
-    function openModule(mod) { showView(mod); renderAll(); }
-
-    function addDelivery() {
-      const customer = d_customer.value.trim(); if (!customer) return;
-      db.delivery.unshift({ id: Date.now(), customer, phone: d_phone.value.trim(), area: d_area.value.trim(), driver: d_driver.value.trim(), amount: Number(d_amount.value || 0), status: d_status.value, items: d_items.value.trim(), date: nowStr() });
-      saveDB(); ['d_customer','d_phone','d_area','d_driver','d_amount','d_items'].forEach(id => document.getElementById(id).value = ''); renderDelivery();
-    }
-    function addFeeding() {
-      const worker = f_worker.value.trim(); if (!worker) return;
-      const qty = Number(f_qty.value || 1), price = Number(f_price.value || 0);
-      db.feeding.unshift({ id: Date.now(), worker, meal: f_meal.value, qty, price, total: qty * price, date: nowStr() });
-      saveDB(); f_worker.value = f_price.value = ''; f_qty.value = 1; renderFeeding();
-    }
-    function switchWarehouseTab(tab) {
-      wTab = tab; tab-req.classList.toggle('active', tab === 'requested'); tab-arr.classList.toggle('active', tab === 'arrived');
-      w_formTitle.textContent = tab === 'requested' ? 'إضافة بضاعة مطلوبة من السوق' : 'إضافة بضاعة تم وصولها من السوق'; renderWarehouse();
-    }
-    function addWarehouse() {
-      const item = w_item.value.trim(); if (!item) return;
-      db.warehouse[wTab].unshift({ id: Date.now(), item, qty: Number(w_qty.value || 0), supplier: w_supplier.value.trim(), note: w_note.value.trim(), date: nowStr() });
-      saveDB(); w_item.value = w_qty.value = w_supplier.value = w_note.value = ''; renderWarehouse();
-    }
-    function moveToArrived(id) {
-      const i = db.warehouse.requested.findIndex(x => x.id === id
+      feeding:
