@@ -395,4 +395,152 @@
     const titles = {
       home: ['الرومانسية', 'إدارة المطعم والتوزيع'],
       delivery: ['التوصيل', 'طلبات الزبائن والمندوبين'],
-      feeding:
+      feeding: ['التغذية', 'فواتير وجبات العمال'],
+      warehouse: ['المخازن', 'المطلوب والواصل من السوق'],
+      violations: ['المخالفات', 'جزاءات وتنبيهات العمال'],
+      ledger: ['الأستاذ العام', 'سندات صرف متعددة البنود'],
+      notes: ['الملاحظات', 'الملاحظات اليومية'],
+      reports: ['التقارير', 'ملخص الأداء والمبالغ'],
+      profile: ['الملف', 'الحساب والنسخ الاحتياطي']
+    };
+
+    function saveDB() {
+      try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
+      updateHomeTiles();
+    }
+    const nowStr = () => new Date().toLocaleString('ar-YE', { dateStyle: 'short', timeStyle: 'short' });
+
+    function doLogin() {
+      const user = ($('loginUser').value || '').trim() || 'admin';
+      try {
+        if ($('loginRemember').checked) localStorage.setItem(AUTH_KEY, user);
+        else localStorage.removeItem(AUTH_KEY);
+      } catch (_) {}
+      $('profileUser').textContent = user;
+      $('loginScreen').classList.add('hidden');
+      $('appShell').classList.remove('hidden');
+      updateHomeTiles();
+      goHome();
+    }
+
+    function logout() {
+      try { localStorage.removeItem(AUTH_KEY); } catch (_) {}
+      $('appShell').classList.add('hidden');
+      $('loginScreen').classList.remove('hidden');
+    }
+
+    function updateHomeTiles() {
+      $('badge-delivery').textContent = `${db.delivery.length} طلب`;
+      $('badge-feeding').textContent = `${db.feeding.length} فاتورة`;
+      $('badge-warehouse').textContent = `${db.warehouse.requested.length + db.warehouse.arrived.length} صنف`;
+      $('badge-violations').textContent = `${db.violations.length} مخالفة`;
+      $('badge-ledger').textContent = `${db.ledger.length} سند`;
+      $('badge-notes').textContent = `${db.notes.length} ملاحظة`;
+      $('meta-warehouse').textContent = `مطلوب: ${db.warehouse.requested.length} • واصل: ${db.warehouse.arrived.length}`;
+    }
+
+    function showView(name) {
+      document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+      $('view-' + name).classList.remove('hidden');
+      $('headerTitle').textContent = titles[name][0];
+      $('headerSub').textContent = titles[name][1];
+      $('backBtn').classList.toggle('hidden', name === 'home');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (name === 'home') $('nav-home').classList.add('active');
+      if (name === 'reports') { $('nav-reports').classList.add('active'); renderReports(); }
+      if (name === 'profile') { $('nav-profile').classList.add('active'); }
+    }
+    function goHome() { updateHomeTiles(); showView('home'); }
+    function openTab(tab) { showView(tab); }
+    function openModule(mod) { showView(mod); renderAll(); }
+
+    function addDelivery() {
+      const customer = $('d_customer').value.trim(); if (!customer) return;
+      db.delivery.unshift({ id: Date.now(), customer, phone: $('d_phone').value.trim(), area: $('d_area').value.trim(), driver: $('d_driver').value.trim(), amount: Number($('d_amount').value || 0), status: $('d_status').value, items: $('d_items').value.trim(), date: nowStr() });
+      saveDB(); ['d_customer','d_phone','d_area','d_driver','d_amount','d_items'].forEach(id => $(id).value = ''); renderDelivery();
+    }
+    function addFeeding() {
+      const worker = $('f_worker').value.trim(); if (!worker) return;
+      const qty = Number($('f_qty').value || 1), price = Number($('f_price').value || 0);
+      db.feeding.unshift({ id: Date.now(), worker, meal: $('f_meal').value, qty, price, total: qty * price, date: nowStr() });
+      saveDB(); $('f_worker').value = $('f_price').value = ''; $('f_qty').value = 1; renderFeeding();
+    }
+    function switchWarehouseTab(tab) {
+      wTab = tab;
+      $('tab-req').classList.toggle('active', tab === 'requested');
+      $('tab-arr').classList.toggle('active', tab === 'arrived');
+      $('w_formTitle').textContent = tab === 'requested' ? 'إضافة بضاعة مطلوبة من السوق' : 'إضافة بضاعة تم وصولها من السوق';
+      renderWarehouse();
+    }
+    function addWarehouse() {
+      const item = $('w_item').value.trim(); if (!item) return;
+      db.warehouse[wTab].unshift({ id: Date.now(), item, qty: Number($('w_qty').value || 0), supplier: $('w_supplier').value.trim(), note: $('w_note').value.trim(), date: nowStr() });
+      saveDB(); $('w_item').value = $('w_qty').value = $('w_supplier').value = $('w_note').value = ''; renderWarehouse();
+    }
+    function moveToArrived(id) {
+      const i = db.warehouse.requested.findIndex(x => x.id === id); if (i === -1) return;
+      const [row] = db.warehouse.requested.splice(i, 1); row.date = nowStr(); db.warehouse.arrived.unshift(row); saveDB(); renderWarehouse();
+    }
+    function addViolation() {
+      const worker = $('v_worker').value.trim(); if (!worker) return;
+      db.violations.unshift({ id: Date.now(), worker, type: $('v_type').value, amount: Number($('v_amount').value || 0), note: $('v_note').value.trim(), date: nowStr() });
+      saveDB(); $('v_worker').value = $('v_amount').value = $('v_note').value = ''; renderViolations();
+    }
+    function addVoucherLine() {
+      const div = document.createElement('div'); div.className = 'voucher-line row';
+      div.innerHTML = '<input class="vl-desc" placeholder="بند الصرف" /><input class="vl-amt" type="number" placeholder="المبلغ" />';
+      $('voucherLines').appendChild(div);
+    }
+    function saveVoucher() {
+      const payee = $('l_payee').value.trim() || 'صرف عام';
+      const lines = [...document.querySelectorAll('.voucher-line')].map(el => ({ desc: el.querySelector('.vl-desc').value.trim(), amt: Number(el.querySelector('.vl-amt').value || 0) })).filter(x => x.desc || x.amt);
+      if (!lines.length) return;
+      db.ledger.unshift({ id: Date.now(), payee, method: $('l_method').value, lines, total: lines.reduce((s, x) => s + x.amt, 0), date: nowStr() });
+      saveDB(); $('l_payee').value = '';
+      $('voucherLines').innerHTML = '<div class="voucher-line row"><input class="vl-desc" placeholder="بند الصرف" /><input class="vl-amt" type="number" placeholder="المبلغ" /></div>';
+      renderLedger();
+    }
+    function addNote() {
+      const text = $('n_text').value.trim(); if (!text) return;
+      db.notes.unshift({ id: Date.now(), text, date: nowStr() }); saveDB(); $('n_text').value = ''; renderNotes();
+    }
+    function startVoice(id) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert('الإملاء الصوتي غير مدعوم في هذا الجهاز.');
+      const rec = new SR(); rec.lang = 'ar';
+      rec.onresult = e => { const el = $(id); el.value += (el.value ? ' ' : '') + e.results[0][0].transcript; };
+      rec.start();
+    }
+
+    function renderDelivery() { $('list-delivery').innerHTML = db.delivery.map(d => `<div class="item"><div><strong>${d.customer}</strong> <span class="pill">${d.status}</span><div style="color:#6b7280;font-size:.85rem">${d.area || ''} • ${d.driver || ''} • ${d.date}</div><div>${d.items || ''}</div></div><strong>${d.amount}</strong></div>`).join('') || 'لا توجد طلبات.'; }
+    function renderFeeding() { $('list-feeding').innerHTML = db.feeding.map(f => `<div class="item"><div><strong>${f.worker}</strong> — ${f.meal} (${f.qty} × ${f.price})<div style="color:#6b7280;font-size:.85rem">${f.date}</div></div><strong>${f.total}</strong></div>`).join('') || 'لا توجد فواتير.'; }
+    function renderWarehouse() {
+      const list = db.warehouse[wTab];
+      $('w_listTitle').textContent = wTab === 'requested' ? 'البضاعة المطلوبة من السوق' : 'البضاعة التي تم وصولها من السوق';
+      $('list-warehouse').innerHTML = list.map(w => `<div class="item"><div><strong>${w.item}</strong> (${w.qty})<div style="color:#6b7280;font-size:.85rem">${w.supplier || ''} • ${w.date}</div></div>${wTab === 'requested' ? `<button class="btn btn-sm" onclick="moveToArrived(${w.id})">تم الوصول</button>` : '<span class="pill">واصل</span>'}</div>`).join('') || 'القائمة فارغة.';
+    }
+    function renderViolations() { $('list-violations').innerHTML = db.violations.map(v => `<div class="item"><div><strong>${v.worker}</strong> <span class="pill">${v.type}</span><div style="color:#6b7280;font-size:.85rem">${v.note || ''} • ${v.date}</div></div><strong>-${v.amount}</strong></div>`).join('') || 'لا توجد مخالفات.'; }
+    function renderLedger() { $('list-ledger').innerHTML = db.ledger.map(l => `<div class="item"><div><strong>${l.payee}</strong> <span class="pill">${l.method}</span><div style="color:#6b7280;font-size:.85rem">${l.lines.map(x => `${x.desc}: ${x.amt}`).join(' | ')}</div></div><strong>${l.total}</strong></div>`).join('') || 'لا توجد سندات.'; }
+    function renderNotes() { $('list-notes').innerHTML = db.notes.map(n => `<div class="item"><div>${n.text}<div style="color:#6b7280;font-size:.82rem">${n.date}</div></div></div>`).join('') || 'لا توجد ملاحظات.'; }
+    function renderAll() { renderDelivery(); renderFeeding(); renderWarehouse(); renderViolations(); renderLedger(); renderNotes(); }
+    function renderReports() {
+      const sum = (arr, k) => arr.reduce((s, x) => s + Number(x[k] || 0), 0);
+      const dSum = sum(db.delivery, 'amount'), fSum = sum(db.feeding, 'total'), lSum = sum(db.ledger, 'total'), vSum = sum(db.violations, 'amount');
+      $('reportStats').innerHTML = `<div class="stat"><div class="stat-v">${db.delivery.length}</div><div class="stat-l">التوصيل</div></div><div class="stat"><div class="stat-v">${fSum}</div><div class="stat-l">التغذية</div></div><div class="stat"><div class="stat-v">${lSum}</div><div class="stat-l">الصرف</div></div>`;
+      $('reportDetails').innerHTML = `<div class="item"><span>مبالغ التوصيل</span><strong>${dSum}</strong></div><div class="item"><span>فواتير التغذية</span><strong>${fSum}</strong></div><div class="item"><span>المخالفات</span><strong>${vSum}</strong></div><div class="item"><span>المخازن (مطلوب / واصل)</span><strong>${db.warehouse.requested.length} / ${db.warehouse.arrived.length}</strong></div>`;
+    }
+    function exportData() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'romansiah-backup.json'; a.click();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedUser = localStorage.getItem(AUTH_KEY);
+        if (savedUser) { $('loginUser').value = savedUser; doLogin(); }
+      } catch (_) {}
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  </script>
+</body>
+</html>
