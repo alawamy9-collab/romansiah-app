@@ -3,20 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#C81E1E" />
+  <meta name="theme-color" content="#B91C1C" />
   <link rel="manifest" href="manifest.json" />
   <title>الرومانسية</title>
   <style>
     :root {
       --red: #C81E1E;
-      --red-dark: #8F1313;
+      --red-dark: #7F1D1D;
       --red-soft: #FEF2F2;
-      --bg: #FFFFFF;
-      --surface: #F8FAFC;
-      --text: #111827;
-      --muted: #6B7280;
-      --border: #E5E7EB;
-      --radius: 20px;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --radius: 22px;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -24,162 +25,210 @@
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 88px;
+      padding-bottom: 105px;
     }
     .hidden { display: none !important; }
 
-    /* تسجيل الدخول */
+    /* إشعار عائم */
+    .toast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 999; background: #0F172A; color: #fff;
+      padding: 12px 20px; border-radius: 999px; font-weight: 800; font-size: 0.9rem;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.12);
+      transition: opacity 0.25s ease;
+    }
+
+    /* واجهة تسجيل الدخول العصرية */
     .login-wrap {
       min-height: 100vh;
-      background: linear-gradient(160deg, var(--red) 0%, var(--red-dark) 52%, #FFFFFF 52%, #FFFFFF 100%);
+      background: radial-gradient(circle at top right, #EF4444 0%, #B91C1C 38%, #7F1D1D 70%, #450A0A 100%);
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     .login-card {
-      width: 100%; max-width: 420px; background: #fff;
-      border-radius: 26px; padding: 28px 22px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+      width: 100%; max-width: 420px;
+      background: rgba(255,255,255,0.97);
+      border-radius: 30px; padding: 30px 24px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.28);
     }
     .login-logo {
-      width: 78px; height: 78px; margin: 0 auto 12px;
-      border-radius: 24px; background: var(--red-soft);
-      display: grid; place-items: center; border: 2px solid rgba(200,30,30,0.16);
+      width: 82px; height: 82px; margin: 0 auto 14px;
+      border-radius: 26px; background: linear-gradient(135deg, #FEF2F2, #FEE2E2);
+      display: grid; place-items: center;
+      box-shadow: 0 8px 20px rgba(200,30,30,0.18);
     }
-    .login-title { text-align: center; font-size: 1.45rem; font-weight: 900; color: var(--red-dark); margin: 0; }
-    .login-sub { text-align: center; color: var(--muted); font-size: 0.9rem; margin: 6px 0 20px; }
+    .login-title { text-align: center; font-size: 1.55rem; font-weight: 900; color: var(--red-dark); margin: 0; }
+    .login-sub { text-align: center; color: var(--muted); font-size: 0.9rem; margin: 6px 0 22px; }
 
     /* الشريط العلوي */
     .topbar {
-      position: sticky; top: 0; z-index: 20;
-      background: linear-gradient(135deg, var(--red), var(--red-dark));
-      color: #fff; padding: 15px 18px;
+      position: sticky; top: 0; z-index: 30;
+      background: linear-gradient(135deg, #C81E1E, #7F1D1D);
+      color: #fff; padding: 14px 18px;
       display: flex; align-items: center; justify-content: space-between;
-      box-shadow: 0 6px 20px rgba(200, 30, 30, 0.22);
+      border-bottom-left-radius: 22px; border-bottom-right-radius: 22px;
+      box-shadow: 0 8px 24px rgba(127, 29, 29, 0.25);
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-title { font-size: 1.15rem; font-weight: 900; line-height: 1.1; }
-    .brand-sub { font-size: 0.78rem; opacity: 0.92; }
+    .brand-sub { font-size: 0.78rem; opacity: 0.9; }
     .back-btn {
-      background: #fff; color: var(--red-dark); border: none;
-      border-radius: 12px; padding: 8px 13px; font-weight: 800; cursor: pointer;
+      background: rgba(255,255,255,0.18); color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 13px; padding: 8px 13px; font-weight: 800; cursor: pointer;
     }
-    .container { padding: 16px; max-width: 900px; margin: 0 auto; }
 
-    /* البطاقات الست الممتلئة */
+    .container { padding: 16px; max-width: 920px; margin: 0 auto; }
+
+    /* البطاقات الست العصرية */
     .grid-6 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
-    .tile-full {
-      border-radius: var(--radius); padding: 18px 16px; color: #fff; cursor: pointer;
-      min-height: 148px; display: flex; flex-direction: column; justify-content: space-between;
-      box-shadow: 0 10px 24px rgba(143, 19, 19, 0.16); transition: transform 0.14s ease;
+    .tile {
+      position: relative; overflow: hidden;
+      border-radius: 24px; padding: 18px 15px; color: #fff; cursor: pointer;
+      min-height: 150px; display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 12px 26px rgba(127, 29, 29, 0.16);
+      transition: transform 0.14s ease;
     }
-    .tile-full:active { transform: scale(0.97); }
-    .t1 { background: linear-gradient(135deg, #C81E1E, #7F1D1D); }
-    .t2 { background: linear-gradient(135deg, #DC2626, #991B1B); }
-    .t3 { background: linear-gradient(135deg, #B91C1C, #450A0A); }
-    .t4 { background: linear-gradient(135deg, #E11D48, #881337); }
-    .t5 { background: linear-gradient(135deg, #991B1B, #1F2937); }
-    .t6 { background: linear-gradient(135deg, #EF4444, #991B1B); }
+    .tile:active { transform: scale(0.96); }
+    .t1 { background: linear-gradient(145deg, #DC2626, #7F1D1D); }
+    .t2 { background: linear-gradient(145deg, #EA580C, #991B1B); }
+    .t3 { background: linear-gradient(145deg, #B91C1C, #450A0A); }
+    .t4 { background: linear-gradient(145deg, #E11D48, #881337); }
+    .t5 { background: linear-gradient(145deg, #1E293B, #991B1B); }
+    .t6 { background: linear-gradient(145deg, #EF4444, #991B1B); }
     .tile-top { display: flex; align-items: center; justify-content: space-between; }
-    .tile-badge { background: rgba(255,255,255,0.22); padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 800; }
-    .tile-icon-box { width: 48px; height: 48px; border-radius: 15px; background: rgba(255,255,255,0.2); display: grid; place-items: center; font-size: 1.55rem; }
-    .tile-name { font-size: 1.15rem; font-weight: 900; margin-top: 12px; }
-    .tile-meta { font-size: 0.8rem; opacity: 0.92; margin-top: 3px; }
+    .tile-icon {
+      width: 50px; height: 50px; border-radius: 16px;
+      background: rgba(255,255,255,0.2); backdrop-filter: blur(4px);
+      display: grid; place-items: center;
+    }
+    .tile-badge { background: rgba(255,255,255,0.22); padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; }
+    .tile-name { font-size: 1.12rem; font-weight: 900; }
+    .tile-meta { font-size: 0.78rem; opacity: 0.92; margin-top: 2px; }
+
+    /* تقارير مختصرة أسفل الرئيسية */
+    .quick-reports { margin-top: 22px; }
+    .qr-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .qr-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 18px;
+      padding: 13px; box-shadow: var(--shadow);
+    }
+    .qr-title { font-size: 0.8rem; color: var(--muted); font-weight: 700; }
+    .qr-val { font-size: 1.15rem; font-weight: 900; color: var(--red-dark); margin-top: 4px; }
 
     .card {
-      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 16px; margin-bottom: 14px; box-shadow: 0 3px 12px rgba(17,24,39,0.04);
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow);
     }
-    .card h3 { margin: 0 0 12px; font-size: 1.02rem; color: var(--red-dark); }
+    .card h3 { margin: 0 0 12px; font-size: 1rem; color: var(--red-dark); }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .row-3 { display: grid; grid-template-columns: 1.4fr 0.8fr auto; gap: 8px; align-items: center; }
-    @media (max-width: 600px) { .row, .row-3 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
     label { display: block; font-size: 0.82rem; font-weight: 800; color: var(--muted); margin-bottom: 5px; }
     input, select, textarea {
-      width: 100%; padding: 11px 13px; border-radius: 13px;
-      border: 1.5px solid var(--border); background: var(--surface);
+      width: 100%; padding: 12px 13px; border-radius: 14px;
+      border: 1.5px solid var(--border); background: #F8FAFC;
       font-family: inherit; font-size: 0.94rem; color: var(--text); margin-bottom: 10px;
     }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--red); background: #fff; }
     .voice-wrap { display: flex; gap: 6px; align-items: flex-start; }
     .voice-btn {
-      background: var(--red-soft); color: var(--red-dark); border: 1.5px solid rgba(200,30,30,0.3);
-      border-radius: 12px; padding: 10px 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+      background: var(--red-soft); color: var(--red-dark); border: 1.5px solid rgba(200,30,30,0.28);
+      border-radius: 13px; padding: 11px 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
     .btn {
-      background: var(--red); color: #fff; border: none; border-radius: 13px;
-      padding: 12px 15px; font-weight: 800; font-size: 0.94rem; cursor: pointer; width: 100%;
+      background: linear-gradient(135deg, #DC2626, #991B1B); color: #fff;
+      border: none; border-radius: 14px; padding: 13px 16px;
+      font-weight: 800; font-size: 0.95rem; cursor: pointer; width: 100%;
     }
     .btn-outline {
       background: #fff; color: var(--red-dark); border: 1.5px solid var(--red);
-      border-radius: 13px; padding: 10px 13px; font-weight: 800; cursor: pointer; width: 100%;
+      border-radius: 14px; padding: 10px 14px; font-weight: 800; cursor: pointer; width: 100%;
     }
     .btn-sm { padding: 6px 11px; font-size: 0.8rem; width: auto; }
-    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; background: var(--red-soft); color: var(--red-dark); }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 800; background: var(--red-soft); color: var(--red-dark); }
+    .pill-pending { background: #FEF3C7; color: #92400E; }
+    .pill-paid { background: #DCFCE7; color: #166534; }
     .item { border-bottom: 1px solid var(--border); padding: 12px 0; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
     .item:last-child { border-bottom: none; }
+    .qty-box { display: inline-flex; align-items: center; gap: 8px; background: #F1F5F9; padding: 4px 8px; border-radius: 12px; }
+    .qty-btn { width: 28px; height: 28px; border-radius: 9px; border: none; background: var(--red); color: #fff; font-weight: 900; cursor: pointer; }
+    .search-results { background: #fff; border: 1px solid var(--border); border-radius: 14px; max-height: 180px; overflow-y: auto; margin-top: -6px; margin-bottom: 10px; }
+    .search-row { padding: 10px 12px; border-bottom: 1px solid #F1F5F9; display: flex; justify-content: space-between; cursor: pointer; }
+    .search-row:hover { background: var(--red-soft); }
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-    .tab { flex: 1; padding: 11px; border-radius: 13px; border: 1.5px solid var(--border); background: #fff; font-weight: 800; cursor: pointer; }
+    .tab { flex: 1; padding: 11px; border-radius: 14px; border: 1.5px solid var(--border); background: #fff; font-weight: 800; cursor: pointer; }
     .tab.active { background: var(--red); color: #fff; border-color: var(--red); }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .stat { background: var(--red-soft); border-radius: 15px; padding: 12px; text-align: center; }
-    .stat-v { font-size: 1.15rem; font-weight: 900; color: var(--red-dark); }
-    .stat-l { font-size: 0.76rem; color: var(--muted); }
-    .line-box { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 10px; margin-bottom: 8px; }
-    .media-preview { max-width: 100%; max-height: 190px; border-radius: 12px; margin-top: 8px; display: block; }
-    .error-msg { color: var(--red-dark); background: var(--red-soft); padding: 9px 12px; border-radius: 11px; font-weight: 800; font-size: 0.85rem; margin-bottom: 10px; }
+    .media-preview { max-width: 100%; max-height: 180px; border-radius: 12px; margin-top: 8px; display: block; }
+    .perm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 12px; }
+    .perm-item { display: flex; align-items: center; gap: 5px; font-size: 0.8rem; background: #F8FAFC; padding: 7px 9px; border-radius: 10px; }
+    .menu-list .menu-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-weight: 800;
+    }
+    .menu-list .menu-row:last-child { border-bottom: none; }
 
-    /* فاتورة حرارية */
-    #thermalPrintArea { display: none; }
+    /* الطباعة الحرارية و PDF */
+    #printArea { display: none; }
     @media print {
-      body > *:not(#thermalPrintArea) { display: none !important; }
-      #thermalPrintArea {
-        display: block !important; width: 80mm; margin: 0 auto; padding: 6px;
-        font-family: "Courier New", Tahoma, monospace; color: #000; font-size: 12px;
-      }
-      #thermalPrintArea h2, #thermalPrintArea p { margin: 4px 0; text-align: center; }
-      #thermalPrintArea table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-      #thermalPrintArea th, #thermalPrintArea td { border-bottom: 1px dashed #000; padding: 4px 2px; text-align: right; }
+      body > *:not(#printArea) { display: none !important; }
+      #printArea { display: block !important; width: 80mm; margin: 0 auto; padding: 8px; font-family: Tahoma, Arial, sans-serif; color: #000; font-size: 12px; }
+      #printArea.pdf-wide { width: 100% !important; max-width: 780px; }
+      #printArea h2, #printArea p { margin: 4px 0; text-align: center; }
+      #printArea table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+      #printArea th, #printArea td { border: 1px solid #333; padding: 5px; text-align: right; }
     }
 
-    /* الشريط السفلي: 3 عناصر فقط */
-    .bottom-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
-      background: #fff; border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 6px 12px;
+    /* الشريط السفلي العائم العصري */
+    .bottom-nav-wrap {
+      position: fixed; bottom: 12px; left: 16px; right: 16px; z-index: 40;
+      display: flex; justify-content: center;
     }
-    .nav-btn { background: none; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; font-size: 0.82rem; cursor: pointer; }
-    .nav-btn.active { color: var(--red); }
+    .bottom-nav {
+      width: 100%; max-width: 440px;
+      background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px);
+      border-radius: 26px; padding: 8px 10px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.35);
+    }
+    .nav-btn {
+      background: none; border: none; color: #CBD5E1;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 8px 4px; border-radius: 20px; font-weight: 800; font-size: 0.78rem; cursor: pointer;
+    }
+    .nav-btn.active { background: linear-gradient(135deg, #DC2626, #991B1B); color: #fff; }
   </style>
 </head>
 <body>
-  <!-- تسجيل الدخول -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- شاشة تسجيل الدخول -->
   <div id="loginScreen" class="login-wrap">
     <div class="login-card">
       <div class="login-logo">
-        <svg width="46" height="46" viewBox="0 0 64 64">
+        <svg width="48" height="48" viewBox="0 0 64 64">
           <circle cx="32" cy="32" r="28" fill="#C81E1E"/>
           <path d="M21 17v14c0 3.5 2.2 5.8 5 6.3V48h4V37.3c2.8-.5 5-2.8 5-6.3V17h-3v11h-2V17h-3v11h-2V17h-3z" fill="#fff"/>
           <path d="M43 17c-2.6 0-4.5 2.8-4.5 7.5 0 3.6 1.2 6.2 2.7 7.1V48h3.6V17H43z" fill="#fff"/>
         </svg>
       </div>
       <h1 class="login-title">مطعم الرومانسية</h1>
-      <p class="login-sub">تسجيل الدخول إلى لوحة التشغيل</p>
+      <p class="login-sub">نظام الإدارة والتشغيل الذكي</p>
       <label>اسم المستخدم</label>
       <input id="loginUser" value="admin" />
-      <label>رمز الدخول</label>
+      <label>كلمة المرور</label>
       <input id="loginPass" type="password" value="1234" />
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px;">
         <input id="loginRemember" type="checkbox" checked style="width:auto;margin:0;" />
-        <span>حفظ الجلسة على هذا الجهاز</span>
+        <span>تذكر الدخول</span>
       </label>
       <button class="btn" onclick="doLogin()">دخول</button>
     </div>
   </div>
 
-  <!-- التطبيق -->
+  <!-- التطبيق الرئيسي -->
   <div id="appShell" class="hidden">
     <header class="topbar">
       <div class="brand">
-        <svg width="40" height="40" viewBox="0 0 64 64">
+        <svg width="38" height="38" viewBox="0 0 64 64">
           <rect width="64" height="64" rx="16" fill="#FFFFFF"/>
           <circle cx="32" cy="32" r="23" fill="#C81E1E"/>
           <path d="M21 18v13c0 3.2 2 5.3 4.6 5.8V47h3.6V36.8c2.6-.5 4.6-2.6 4.6-5.8V18h-2.8v10h-1.8V18h-2.8v10h-1.8V18H21z" fill="#fff"/>
@@ -187,163 +236,123 @@
         </svg>
         <div>
           <div class="brand-title" id="headerTitle">الرومانسية</div>
-          <div class="brand-sub" id="headerSub">إدارة المطعم والتوزيع</div>
+          <div class="brand-sub" id="headerSub">أهلاً يارومانسي</div>
         </div>
       </div>
       <button class="back-btn hidden" id="backBtn" onclick="goHome()">الرئيسية</button>
     </header>
 
     <main class="container">
-      <!-- الرئيسية: 6 أيقونات ممتلئة -->
+      <!-- الرئيسية -->
       <section id="view-home">
-        <div class="grid-6">
-          <div class="tile-full t1" onclick="openModule('delivery')">
-            <div class="tile-top"><div class="tile-icon-box">🛵</div><span class="tile-badge" id="badge-delivery">0 فاتورة</span></div>
-            <div><div class="tile-name">التوصيل</div><div class="tile-meta">فواتير العملاء وطباعة حرارية</div></div>
-          </div>
-          <div class="tile-full t2" onclick="openModule('feeding')">
-            <div class="tile-top"><div class="tile-icon-box">🍽️</div><span class="tile-badge" id="badge-feeding">0 فاتورة</span></div>
-            <div><div class="tile-name">التغذية</div><div class="tile-meta">وجبات العمال بأسعار ثابتة</div></div>
-          </div>
-          <div class="tile-full t3" onclick="openModule('warehouse')">
-            <div class="tile-top"><div class="tile-icon-box">📦</div><span class="tile-badge" id="badge-warehouse">3 أقسام</span></div>
-            <div><div class="tile-name">المخازن</div><div class="tile-meta">خضروات • فواكه • مواد جافة</div></div>
-          </div>
-          <div class="tile-full t4" onclick="openModule('violations')">
-            <div class="tile-top"><div class="tile-icon-box">📋</div><span class="tile-badge" id="badge-violations">0 مخالفة</span></div>
-            <div><div class="tile-name">المخالفات</div><div class="tile-meta">جزاءات العمال + وسائط</div></div>
-          </div>
-          <div class="tile-full t5" onclick="openModule('ledger')">
-            <div class="tile-top"><div class="tile-icon-box">🧾</div><span class="tile-badge" id="badge-ledger">0 بيان</span></div>
-            <div><div class="tile-name">الأستاذ العام</div><div class="tile-meta">سند صرف يومي متعدد البنود</div></div>
-          </div>
-          <div class="tile-full t6" onclick="openModule('notes')">
-            <div class="tile-top"><div class="tile-icon-box">✍️</div><span class="tile-badge" id="badge-notes">0 ملاحظة</span></div>
-            <div><div class="tile-name">الملاحظات</div><div class="tile-meta">يومية المطعم والصوت</div></div>
-          </div>
+        <div class="grid-6" id="homeGrid"></div>
+        <!-- تقارير مختصرة عند السحب للأسفل تحت الأيقونات -->
+        <div class="quick-reports">
+          <h3 style="margin:0 0 10px;color:var(--red-dark);font-size:1rem;">تقارير مختصرة لليوم</h3>
+          <div class="qr-grid" id="quickReportsGrid"></div>
         </div>
       </section>
 
       <!-- 1. التوصيل -->
       <section id="view-delivery" class="hidden">
-        <div class="card">
-          <h3>بيانات العميل وإنشاء فاتورة توصيل</h3>
-          <div id="d_err" class="error-msg hidden"></div>
+        <div id="d_step1" class="card">
+          <h3>بيانات العميل</h3>
           <div class="row">
-            <div>
-              <label>رقم العميل (إجباري)</label>
-              <div class="voice-wrap">
-                <input id="d_phone" type="tel" placeholder="77xxxxxxx" oninput="autofillCustomer()" />
-                <button class="voice-btn" onclick="startVoice('d_phone')">🎤</button>
-              </div>
-            </div>
-            <div>
-              <label>اسم العميل (اختياري)</label>
-              <div class="voice-wrap">
-                <input id="d_name" placeholder="يُحفظ تلقائياً مع الرقم" />
-                <button class="voice-btn" onclick="startVoice('d_name')">🎤</button>
-              </div>
-            </div>
+            <div><label>رقم العميل (إجباري)</label><div class="voice-wrap"><input id="d_phone" type="tel" oninput="autofillCustomer()" placeholder="77xxxxxxx" /><button class="voice-btn" onclick="startVoice('d_phone')">🎤</button></div></div>
+            <div><label>اسم العميل (اختياري)</label><div class="voice-wrap"><input id="d_name" placeholder="اسم العميل" /><button class="voice-btn" onclick="startVoice('d_name')">🎤</button></div></div>
           </div>
           <div class="row">
-            <div>
-              <label>عنوان العميل (إجباري)</label>
-              <div class="voice-wrap">
-                <input id="d_address" placeholder="الحي / الشارع / أقرب معلم" />
-                <button class="voice-btn" onclick="startVoice('d_address')">🎤</button>
-              </div>
-            </div>
-            <div>
-              <label>موقع العميل من جوجل (اختياري)</label>
-              <input id="d_map" placeholder="https://maps.google.com/?q=..." />
-            </div>
+            <div><label>عنوان العميل (إجباري)</label><div class="voice-wrap"><input id="d_address" placeholder="العنوان" /><button class="voice-btn" onclick="startVoice('d_address')">🎤</button></div></div>
+            <div><label>موقع جوجل (اختياري)</label><input id="d_map" placeholder="https://maps.google.com/..." /></div>
           </div>
-          <div class="row">
-            <div><label>صنف التوصيل (سعر ثابت)</label><select id="d_item"></select></div>
-            <div><label>الكمية</label><input id="d_qty" type="number" min="1" value="1" /></div>
-          </div>
-          <button class="btn-outline btn-sm" style="margin-bottom:10px" onclick="addDeliveryLine()">+ إضافة صنف للفاتورة</button>
-          <div id="d_linesBox"></div>
-          <button class="btn" onclick="createDeliveryInvoice()">إنشاء فاتورة التوصيل</button>
+          <button class="btn" onclick="openDeliveryInvoiceBuilder()">إنشاء فاتورة</button>
         </div>
 
-        <div class="card">
-          <h3>إدارة أسعار أصناف التوصيل الثابتة</h3>
-          <div class="row">
-            <div><label>اسم الصنف</label><input id="price_d_name" placeholder="مثال: وجبة عائلية" /></div>
-            <div><label>السعر الثابت</label><input id="price_d_val" type="number" placeholder="0" /></div>
+        <div id="d_step2" class="card hidden">
+          <h3>إضافة أصناف فاتورة التوصيل</h3>
+          <label>ابحث عن الصنف</label>
+          <input id="d_search" placeholder="اكتب جزءاً من اسم الصنف..." oninput="searchItems('delivery')" />
+          <div id="d_searchResults" class="search-results hidden"></div>
+          <div id="d_cart"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn-outline" onclick="backToDeliveryStep1()">تعديل بيانات العميل</button>
+            <button class="btn" onclick="saveDeliveryInvoice()">حفظ الفاتورة</button>
           </div>
-          <button class="btn-outline btn-sm" onclick="saveFixedPrice('delivery')">حفظ / تحديث السعر الثابت</button>
         </div>
 
-        <div class="card"><h3>فواتير التوصيل</h3><div id="list-delivery"></div></div>
+        <div id="d_step3" class="card hidden">
+          <h3>معاينة الفاتورة المحفوظة</h3>
+          <div id="d_savedPreview"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="printSavedInvoice('delivery')">🖨️ طباعة واعتماد في الحسابات</button>
+            <button class="btn-outline" onclick="resetDeliveryFlow()">فاتورة جديدة</button>
+          </div>
+        </div>
+
+        <div class="card"><h3>سجل فواتير التوصيل</h3><div id="list-delivery"></div></div>
       </section>
 
       <!-- 2. التغذية -->
       <section id="view-feeding" class="hidden">
-        <div class="card">
-          <h3>إنشاء فاتورة تغذية عامل</h3>
+        <div id="f_step1" class="card">
+          <h3>بيانات تغذية العامل</h3>
           <div class="row">
-            <div>
-              <label>اسم العامل</label>
-              <div class="voice-wrap">
-                <input id="f_worker" placeholder="اسم العامل" />
-                <button class="voice-btn" onclick="startVoice('f_worker')">🎤</button>
-              </div>
-            </div>
+            <div><label>اسم العامل</label><div class="voice-wrap"><input id="f_worker" placeholder="اسم العامل" /><button class="voice-btn" onclick="startVoice('f_worker')">🎤</button></div></div>
             <div><label>نوع الوجبة</label><select id="f_meal"><option>فطور</option><option>غداء</option><option>عشاء</option><option>سناك</option></select></div>
           </div>
-          <div class="row">
-            <div><label>صنف التغذية (سعر ثابت)</label><select id="f_item"></select></div>
-            <div><label>الكمية</label><input id="f_qty" type="number" min="1" value="1" /></div>
-          </div>
-          <button class="btn" onclick="createFeedingInvoice()">إنشاء فاتورة تغذية</button>
+          <button class="btn" onclick="openFeedingInvoiceBuilder()">إنشاء فاتورة</button>
         </div>
 
-        <div class="card">
-          <h3>إدارة أسعار أصناف التغذية الثابتة</h3>
-          <div class="row">
-            <div><label>اسم الصنف</label><input id="price_f_name" placeholder="مثال: صحن غداء عمال" /></div>
-            <div><label>السعر الثابت</label><input id="price_f_val" type="number" placeholder="0" /></div>
+        <div id="f_step2" class="card hidden">
+          <h3>إضافة أصناف فاتورة التغذية</h3>
+          <label>ابحث عن الصنف</label>
+          <input id="f_search" placeholder="اكتب جزءاً من اسم الصنف..." oninput="searchItems('feeding')" />
+          <div id="f_searchResults" class="search-results hidden"></div>
+          <div id="f_cart"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn-outline" onclick="backToFeedingStep1()">رجوع</button>
+            <button class="btn" onclick="saveFeedingInvoice()">حفظ الفاتورة</button>
           </div>
-          <button class="btn-outline btn-sm" onclick="saveFixedPrice('feeding')">حفظ / تحديث السعر الثابت</button>
         </div>
 
-        <div class="card"><h3>فواتير التغذية</h3><div id="list-feeding"></div></div>
+        <div id="f_step3" class="card hidden">
+          <h3>معاينة فاتورة التغذية</h3>
+          <div id="f_savedPreview"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="printSavedInvoice('feeding')">🖨️ طباعة واعتماد في الحسابات</button>
+            <button class="btn-outline" onclick="resetFeedingFlow()">فاتورة جديدة</button>
+          </div>
+        </div>
+
+        <div class="card"><h3>سجل فواتير التغذية</h3><div id="list-feeding"></div></div>
       </section>
 
       <!-- 3. المخازن -->
       <section id="view-warehouse" class="hidden">
         <div class="tabs">
-          <button class="tab active" id="tab-w-req" onclick="switchWMode('requested')">المطلوبة من السوق</button>
-          <button class="tab" id="tab-w-arr" onclick="switchWMode('arrived')">الواصلة من السوق</button>
+          <button class="tab active" id="tab-w-req" onclick="switchWMode('requested')">المطلوب من السوق</button>
+          <button class="tab" id="tab-w-arr" onclick="switchWMode('arrived')">الواصل من السوق</button>
         </div>
         <div class="card">
-          <h3 id="w_title">إضافة صنف إلى قائمة اليوم</h3>
+          <h3 id="w_formTitle">إضافة صنف إلى بيان اليوم</h3>
           <div class="row">
-            <div>
-              <label>القسم</label>
-              <select id="w_cat" onchange="renderWarehouse()">
-                <option value="veg">قسم الخضروات</option>
-                <option value="fruit">قسم الفواكه</option>
-                <option value="dry">قسم المواد الجافة</option>
-              </select>
-            </div>
-            <div>
-              <label>اسم الصنف</label>
-              <div class="voice-wrap">
-                <input id="w_item" placeholder="يُلحق بقائمة اليوم نفسها" />
-                <button class="voice-btn" onclick="startVoice('w_item')">🎤</button>
-              </div>
-            </div>
+            <div><label>القسم</label><select id="w_cat"><option value="veg">قسم الخضروات</option><option value="fruit">قسم الفواكه</option><option value="dry">قسم المواد الجافة</option></select></div>
+            <div><label>اسم الصنف</label><div class="voice-wrap"><input id="w_item" placeholder="اسم الصنف" /><button class="voice-btn" onclick="startVoice('w_item')">🎤</button></div></div>
           </div>
           <div class="row">
-            <div><label>الكمية</label><input id="w_qty" type="number" min="0.1" step="0.1" placeholder="0" /></div>
+            <div><label>الكمية</label><input id="w_qty" type="number" step="0.1" placeholder="0" /></div>
             <div><label>الوحدة</label><input id="w_unit" value="كجم" /></div>
           </div>
           <button class="btn" onclick="addWarehouseItem()">حفظ في بيان اليوم</button>
         </div>
-        <div class="card"><h3 id="w_listHeading">بيان اليوم</h3><div id="list-warehouse"></div></div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <h3 style="margin:0">بيان اليوم — الأقسام الثلاثة</h3>
+            <button class="btn btn-sm" onclick="shareWarehousePDF()">📄 مشاركة PDF</button>
+          </div>
+          <div id="warehouseThreeSections"></div>
+        </div>
       </section>
 
       <!-- 4. المخالفات -->
@@ -351,24 +360,15 @@
         <div class="card">
           <h3>تسجيل مخالفة عامل</h3>
           <div class="row">
-            <div>
-              <label>اسم العامل</label>
-              <div class="voice-wrap">
-                <input id="v_worker" placeholder="اسم العامل" />
-                <button class="voice-btn" onclick="startVoice('v_worker')">🎤</button>
-              </div>
-            </div>
-            <div><label>نوع المخالفة</label><select id="v_type"><option>تأخير عن الدوام</option><option>نقص عهدة</option><option>مخالفة خط سير</option><option>تقصير تشغيلي</option></select></div>
+            <div><label>اسم العامل</label><div class="voice-wrap"><input id="v_worker" placeholder="اسم العامل" /><button class="voice-btn" onclick="startVoice('v_worker')">🎤</button></div></div>
+            <div><label>نوع المخالفة</label><select id="v_type"><option>تأخير</option><option>نقص عهدة</option><option>مخالفة خط سير</option><option>تقصير تشغيلي</option></select></div>
           </div>
           <div class="row">
             <div><label>قيمة الخصم</label><input id="v_amount" type="number" placeholder="0" /></div>
             <div><label>صورة أو فيديو (اختياري)</label><input id="v_media" type="file" accept="image/*,video/*" onchange="previewViolationMedia()" /></div>
           </div>
           <label>التفاصيل</label>
-          <div class="voice-wrap">
-            <textarea id="v_note" rows="2" placeholder="اكتب تفاصيل المخالفة أو استخدم الصوت..."></textarea>
-            <button class="voice-btn" onclick="startVoice('v_note')">🎤</button>
-          </div>
+          <div class="voice-wrap"><textarea id="v_note" rows="2"></textarea><button class="voice-btn" onclick="startVoice('v_note')">🎤</button></div>
           <img id="v_imgPrev" class="media-preview hidden" />
           <video id="v_vidPrev" class="media-preview hidden" controls></video>
           <button class="btn" onclick="addViolation()">اعتماد المخالفة</button>
@@ -376,31 +376,24 @@
         <div class="card"><h3>سجل المخالفات</h3><div id="list-violations"></div></div>
       </section>
 
-      <!-- 5. الأستاذ العام (سند صرف يومي موحد) -->
+      <!-- 5. الأستاذ العام (صوتي ذكي) -->
       <section id="view-ledger" class="hidden">
         <div class="card">
-          <h3>سند صرف اليوم الموحد (متعدد المستفيدين)</h3>
+          <h3>سند الصرف المتعدد (إدخال صوتي ذكي)</h3>
+          <p style="font-size:.84rem;color:var(--muted);margin-top:0">قل مثلاً: <strong>محمد احمد 5000 حق مواصلات</strong> وسيرتبها التطبيق تلقائياً.</p>
+          <button class="btn" style="margin-bottom:12px" onclick="startVoiceLedger()">🎤 تسجيل السند صوتياً</button>
           <div class="row">
-            <div>
-              <label>المستفيد أو البيان</label>
-              <div class="voice-wrap">
-                <input id="l_payee" placeholder="اسم المستفيد أو البيان" />
-                <button class="voice-btn" onclick="startVoice('l_payee')">🎤</button>
-              </div>
-            </div>
-            <div><label>المبلغ</label><input id="l_amount" type="number" placeholder="0" /></div>
+            <div><label>المستفيد / البيان</label><input id="l_payee" placeholder="محمد احمد" /></div>
+            <div><label>المبلغ</label><input id="l_amount" type="number" placeholder="5000" /></div>
           </div>
           <label>ملاحظات</label>
-          <div class="voice-wrap">
-            <input id="l_note" placeholder="ملاحظة إضافية لهذا البيان" />
-            <button class="voice-btn" onclick="startVoice('l_note')">🎤</button>
-          </div>
-          <button class="btn" onclick="addLedgerEntry()">إضافة بيان إلى سند اليوم</button>
+          <input id="l_note" placeholder="حق مواصلات" />
+          <button class="btn-outline" onclick="addLedgerEntry()">إضافة بيان لسند اليوم</button>
         </div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h3 style="margin:0">بيانات سند الصرف لليوم (<span id="l_dayKey"></span>)</h3>
-            <strong class="pill" id="l_dayTotal">0</strong>
+            <h3 style="margin:0">سند اليوم</h3>
+            <span class="pill" id="l_dayTotal">0</span>
           </div>
           <div id="list-ledger"></div>
         </div>
@@ -410,475 +403,571 @@
       <section id="view-notes" class="hidden">
         <div class="card">
           <h3>ملاحظة يومية</h3>
-          <div class="voice-wrap">
-            <textarea id="n_text" rows="3" placeholder="اكتب ملاحظتك أو استخدم الإملاء الصوتي..."></textarea>
-            <button class="voice-btn" onclick="startVoice('n_text')">🎤</button>
-          </div>
+          <div class="voice-wrap"><textarea id="n_text" rows="3" placeholder="اكتب ملاحظتك أو استخدم الصوت..."></textarea><button class="voice-btn" onclick="startVoice('n_text')">🎤</button></div>
           <button class="btn" onclick="addNote()">حفظ الملاحظة</button>
         </div>
-        <div class="card"><h3>الملاحظات</h3><div id="list-notes"></div></div>
+        <div class="card"><h3>سجل الملاحظات</h3><div id="list-notes"></div></div>
       </section>
 
-      <!-- التقارير -->
+      <!-- التقارير المفصلة -->
       <section id="view-reports" class="hidden">
-        <div class="stats" id="reportStats"></div>
-        <div class="card"><h3>ملخص العمليات</h3><div id="reportDetails"></div></div>
+        <div class="card menu-list" id="reportsMenu">
+          <div class="menu-row" onclick="showDetailedReport('delivery')"><span>1- تقارير التوصيل (العملاء والطلبات)</span><span>◀</span></div>
+          <div class="menu-row" onclick="showDetailedReport('feeding')"><span>2- تقارير التغذية</span><span>◀</span></div>
+          <div class="menu-row" onclick="showDetailedReport('warehouse')"><span>3- تقارير المخازن</span><span>◀</span></div>
+          <div class="menu-row" onclick="showDetailedReport('violations')"><span>4- تقارير المخالفات</span><span>◀</span></div>
+          <div class="menu-row" onclick="showDetailedReport('ledger')"><span>5- تقارير الأستاذ العام</span><span>◀</span></div>
+          <div class="menu-row" onclick="showDetailedReport('notes')"><span>6- تقارير الملاحظات</span><span>◀</span></div>
+        </div>
+        <div id="detailedReportBox" class="card hidden"></div>
       </section>
 
-      <!-- الملف -->
+      <!-- الملف وإدارة المستخدمين -->
       <section id="view-profile" class="hidden">
-        <div class="card">
-          <h3>ملف مطعم الرومانسية</h3>
-          <p><strong>المستخدم:</strong> <span id="profileUser">admin</span></p>
-          <p><strong>العملاء المحفوظون تلقائياً:</strong> <span id="customersCount">0</span></p>
+        <div class="card menu-list">
+          <div class="menu-row" onclick="toggleUsersPanel()"><span>1- إدارة المستخدمين والصلاحيات</span><span>◀</span></div>
+          <div class="menu-row" onclick="requestAppPermissions()"><span>2- تفعيل أذونات الصوت والإشعارات</span><span>🔔</span></div>
+          <div class="menu-row" onclick="exportData()"><span>3- تصدير نسخة احتياطية JSON</span><span>⬇</span></div>
+          <div class="menu-row" onclick="logout()"><span>تسجيل الخروج</span><span>↪</span></div>
+        </div>
+
+        <div id="usersPanel" class="card hidden">
+          <h3>إدارة المستخدمين والصلاحيات</h3>
           <div class="row">
-            <button class="btn-outline" onclick="exportData()">تصدير JSON</button>
-            <button class="btn" onclick="logout()">تسجيل الخروج</button>
+            <div><label>اسم المستخدم</label><input id="u_name" placeholder="مثال: ahmed" /></div>
+            <div><label>كلمة المرور</label><input id="u_pass" placeholder="****" /></div>
           </div>
+          <label>الصلاحيات المتاحة للمستخدم</label>
+          <div class="perm-grid">
+            <label class="perm-item"><input type="checkbox" id="p_delivery" checked /> التوصيل</label>
+            <label class="perm-item"><input type="checkbox" id="p_feeding" checked /> التغذية</label>
+            <label class="perm-item"><input type="checkbox" id="p_warehouse" checked /> المخازن</label>
+            <label class="perm-item"><input type="checkbox" id="p_violations" checked /> المخالفات</label>
+            <label class="perm-item"><input type="checkbox" id="p_ledger" checked /> الأستاذ</label>
+            <label class="perm-item"><input type="checkbox" id="p_notes" checked /> الملاحظات</label>
+          </div>
+          <button class="btn" onclick="saveUser()">إضافة / تحديث مستخدم</button>
+          <div id="usersList" style="margin-top:12px"></div>
         </div>
       </section>
     </main>
 
-    <!-- الشريط السفلي: 3 عناصر فقط -->
-    <nav class="bottom-nav">
-      <button class="nav-btn active" id="nav-home" onclick="goHome()">🏠<span>الرئيسية</span></button>
-      <button class="nav-btn" id="nav-reports" onclick="openTab('reports')">📊<span>التقارير</span></button>
-      <button class="nav-btn" id="nav-profile" onclick="openTab('profile')">👤<span>الملف</span></button>
-    </nav>
+    <!-- الشريط السفلي العائم الحديث -->
+    <div class="bottom-nav-wrap">
+      <nav class="bottom-nav">
+        <button class="nav-btn active" id="nav-home" onclick="goHome()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+          <span>الرئيسية</span>
+        </button>
+        <button class="nav-btn" id="nav-reports" onclick="openTab('reports')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          <span>التقارير</span>
+        </button>
+        <button class="nav-btn" id="nav-profile" onclick="openTab('profile')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          <span>الملف</span>
+        </button>
+      </nav>
+    </div>
   </div>
 
-  <!-- قالب الطباعة الحرارية -->
-  <div id="thermalPrintArea"></div>
+  <div id="printArea"></div>
 
   <script>
-    const DB_KEY = 'romansiah_db_v3';
-    const AUTH_KEY = 'romansiah_auth_v1';
+    const DB_KEY = 'romansiah_db_v4';
+    const AUTH_KEY = 'romansiah_auth_v4';
     const $ = (id) => document.getElementById(id);
     const todayKey = () => new Date().toISOString().slice(0, 10);
     const nowStr = () => new Date().toLocaleString('ar-YE', { dateStyle: 'short', timeStyle: 'short' });
 
-    const seedDB = {
-      customers: {}, // keyed by phone: { name, address, map }
-      fixedPrices: {
+    const defaultDB = {
+      users: [
+        { username: 'admin', password: '1234', perms: { delivery: true, feeding: true, warehouse: true, violations: true, ledger: true, notes: true } }
+      ],
+      customers: {},
+      items: {
         delivery: [
           { name: 'وجبة عائلية', price: 8500 },
-          { name: 'وجبة فردية', price: 3000 }
+          { name: 'وجبة فردية', price: 3000 },
+          { name: 'مشروب غازي', price: 500 }
         ],
         feeding: [
-          { name: 'فطور عامل', price: 1500 },
-          { name: 'غداء عامل', price: 2500 },
-          { name: 'عشاء عامل', price: 2000 }
+          { name: 'فطور عمال', price: 1500 },
+          { name: 'غداء عمال', price: 2500 },
+          { name: 'عشاء عمال', price: 2000 }
         ]
       },
       deliveryInvoices: [],
       feedingInvoices: [],
-      warehouse: {
-        requested: {}, // dateKey -> { veg:[], fruit:[], dry:[] }
-        arrived: {}
-      },
+      warehouse: { requested: {}, arrived: {} },
       violations: [],
-      ledgerByDay: {}, // dateKey -> [ { payee, amount, note, time } ]
+      ledgerByDay: {},
       notes: []
     };
 
     let db;
-    try { db = Object.assign({}, seedDB, JSON.parse(localStorage.getItem(DB_KEY) || 'null') || {}); }
-    catch (_) { db = seedDB; }
-    db.warehouse = db.warehouse || { requested: {}, arrived: {} };
-    db.ledgerByDay = db.ledgerByDay || {};
-    db.customers = db.customers || {};
-    db.fixedPrices = db.fixedPrices || seedDB.fixedPrices;
+    try { db = Object.assign({}, defaultDB, JSON.parse(localStorage.getItem(DB_KEY) || 'null') || {}); }
+    catch (_) { db = defaultDB; }
 
-    let draftDeliveryLines = [];
+    let currentUser = null;
+    let draftCart = { delivery: [], feeding: [] };
+    let lastSavedId = { delivery: null, feeding: null };
     let wMode = 'requested';
     let vMediaData = null;
 
-    const titles = {
-      home: ['الرومانسية', 'إدارة المطعم والتوزيع'],
-      delivery: ['التوصيل', 'فواتير العملاء وطباعة حرارية'],
-      feeding: ['التغذية', 'فواتير وجبات العمال'],
-      warehouse: ['المخازن', 'المطلوب والواصل من السوق'],
-      violations: ['المخالفات', 'جزاءات العمال + وسائط'],
-      ledger: ['الأستاذ العام', 'سند صرف يومي متعدد البنود'],
-      notes: ['الملاحظات', 'الملاحظات اليومية'],
-      reports: ['التقارير', 'ملخص الأداء والمبالغ'],
-      profile: ['الملف', 'الحساب والنسخ الاحتياطي']
-    };
+    const moduleDefs = [
+      { key: 'delivery', title: 'التوصيل', cls: 't1', sub: 'فواتير العملاء', icon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M5.5 17.5L9 10h6l3.5 7.5M10 10V6h4"/></svg>' },
+      { key: 'feeding', title: 'التغذية', cls: 't2', sub: 'وجبات العمال', icon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 10v11M18 3c-2.5 0-3 3-3 6s.5 4 3 4v8"/></svg>' },
+      { key: 'warehouse', title: 'المخازن', cls: 't3', sub: '3 أقسام يومية', icon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>' },
+      { key: 'violations', title: 'المخالفات', cls: 't4', sub: 'جزاءات + وسائط', icon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9L2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>' },
+      { key: 'ledger', title: 'الأستاذ العام', cls: 't5', sub: 'سند صرف صوتي', icon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>' },
+      { key: 'notes', title: 'الملاحظات', cls: 't6', sub: 'يومية وصوتية', icon: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' }
+    ];
 
     function saveDB() {
       try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
-      updateBadges();
+      renderHome();
+    }
+
+    function notify(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3200);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification('مطعم الرومانسية', { body: msg }); } catch (_) {}
+      }
+    }
+
+    function requestAppPermissions() {
+      if ('Notification' in window) Notification.requestPermission().then(p => notify('حالة الإشعارات: ' + p));
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(() => notify('تم تفعيل إذن الميكروفون')).catch(() => notify('تم رفض إذن الميكروفون'));
+      }
     }
 
     function doLogin() {
-      const user = ($('loginUser').value || '').trim() || 'admin';
-      try {
-        if ($('loginRemember').checked) localStorage.setItem(AUTH_KEY, user);
-        else localStorage.removeItem(AUTH_KEY);
-      } catch (_) {}
-      $('profileUser').textContent = user;
+      const u = ($('loginUser').value || '').trim();
+      const p = ($('loginPass').value || '').trim();
+      const found = db.users.find(x => x.username === u && x.password === p);
+      if (!found) return notify('اسم المستخدم أو كلمة المرور غير صحيحة');
+      currentUser = found;
+      if ($('loginRemember').checked) localStorage.setItem(AUTH_KEY, u);
       $('loginScreen').classList.add('hidden');
       $('appShell').classList.remove('hidden');
-      updateBadges();
       goHome();
+      notify('أهلاً يارومانسي');
     }
+
     function logout() {
-      try { localStorage.removeItem(AUTH_KEY); } catch (_) {}
+      localStorage.removeItem(AUTH_KEY);
+      currentUser = null;
       $('appShell').classList.add('hidden');
       $('loginScreen').classList.remove('hidden');
     }
 
-    function ensureDayBucket(store, day = todayKey()) {
-      if (!store[day]) store[day] = { veg: [], fruit: [], dry: [] };
-      return store[day];
+    function ensureDay(store) {
+      const d = todayKey();
+      if (!store[d]) store[d] = { veg: [], fruit: [], dry: [] };
+      return store[d];
     }
 
-    function updateBadges() {
-      $('badge-delivery').textContent = `${db.deliveryInvoices.length} فاتورة`;
-      $('badge-feeding').textContent = `${db.feedingInvoices.length} فاتورة`;
-      $('badge-violations').textContent = `${db.violations.length} مخالفة`;
-      const dayLedger = db.ledgerByDay[todayKey()] || [];
-      $('badge-ledger').textContent = `${dayLedger.length} بيان`;
-      $('badge-notes').textContent = `${db.notes.length} ملاحظة`;
-      $('customersCount').textContent = Object.keys(db.customers).length;
+    function renderHome() {
+      if (!currentUser) return;
+      const printedDel = db.deliveryInvoices.filter(x => x.printed);
+      const printedFeed = db.feedingInvoices.filter(x => x.printed);
+      const counts = {
+        delivery: `${printedDel.length} معتمدة`,
+        feeding: `${printedFeed.length} معتمدة`,
+        warehouse: '3 أقسام',
+        violations: `${db.violations.length} مخالفة`,
+        ledger: `${(db.ledgerByDay[todayKey()] || []).length} بيان`,
+        notes: `${db.notes.length} ملاحظة`
+      };
+      $('homeGrid').innerHTML = moduleDefs
+        .filter(m => currentUser.perms[m.key])
+        .map(m => `
+          <div class="tile ${m.cls}" onclick="openModule('${m.key}')">
+            <div class="tile-top"><div class="tile-icon">${m.icon}</div><span class="tile-badge">${counts[m.key]}</span></div>
+            <div><div class="tile-name">${m.title}</div><div class="tile-meta">${m.sub}</div></div>
+          </div>
+        `).join('');
+
+      const dSum = printedDel.reduce((s, x) => s + x.total, 0);
+      const fSum = printedFeed.reduce((s, x) => s + x.total, 0);
+      const lSum = (db.ledgerByDay[todayKey()] || []).reduce((s, x) => s + x.amount, 0);
+      const pendCount = db.deliveryInvoices.filter(x => !x.printed).length + db.feedingInvoices.filter(x => !x.printed).length;
+      $('quickReportsGrid').innerHTML = `
+        <div class="qr-card"><div class="qr-title">التوصيل المعتمد (المطبوع)</div><div class="qr-val">${dSum}</div></div>
+        <div class="qr-card"><div class="qr-title">التغذية المعتمدة (المطبوعة)</div><div class="qr-val">${fSum}</div></div>
+        <div class="qr-card"><div class="qr-title">فواتير معلقة (لم تطبع)</div><div class="qr-val">${pendCount}</div></div>
+        <div class="qr-card"><div class="qr-title">صرف الأستاذ العام اليوم</div><div class="qr-val">${lSum}</div></div>
+      `;
     }
 
     function showView(name) {
       document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
       $('view-' + name).classList.remove('hidden');
-      $('headerTitle').textContent = titles[name][0];
-      $('headerSub').textContent = titles[name][1];
       $('backBtn').classList.toggle('hidden', name === 'home');
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       if (name === 'home') $('nav-home').classList.add('active');
-      if (name === 'reports') { $('nav-reports').classList.add('active'); renderReports(); }
-      if (name === 'profile') { $('nav-profile').classList.add('active'); updateBadges(); }
+      if (name === 'reports') $('nav-reports').classList.add('active');
+      if (name === 'profile') $('nav-profile').classList.add('active');
     }
-    function goHome() { updateBadges(); showView('home'); }
-    function openTab(tab) { showView(tab); }
+    function goHome() { renderHome(); showView('home'); }
+    function openTab(tab) { showView(tab); if (tab === 'profile') renderUsersList(); }
     function openModule(mod) {
       showView(mod);
-      populatePriceSelects();
-      renderDeliveryLinesDraft();
-      renderDeliveryList();
-      renderFeedingList();
-      renderWarehouse();
-      renderViolations();
-      renderLedger();
-      renderNotes();
+      if (mod === 'delivery') renderInvoiceList('delivery');
+      if (mod === 'feeding') renderInvoiceList('feeding');
+      if (mod === 'warehouse') renderWarehouse();
+      if (mod === 'violations') renderViolations();
+      if (mod === 'ledger') renderLedger();
+      if (mod === 'notes') renderNotes();
     }
 
-    function populatePriceSelects() {
-      $('d_item').innerHTML = db.fixedPrices.delivery.map((p, i) => `<option value="${i}">${p.name} (${p.price})</option>`).join('');
-      $('f_item').innerHTML = db.fixedPrices.feeding.map((p, i) => `<option value="${i}">${p.name} (${p.price})</option>`).join('');
-    }
-
-    function saveFixedPrice(kind) {
-      const name = ($(kind === 'delivery' ? 'price_d_name' : 'price_f_name').value || '').trim();
-      const price = Number($(kind === 'delivery' ? 'price_d_val' : 'price_f_val').value || 0);
-      if (!name || price <= 0) return;
-      const list = db.fixedPrices[kind];
-      const idx = list.findIndex(x => x.name === name);
-      if (idx >= 0) list[idx].price = price; else list.push({ name, price });
-      saveDB();
-      populatePriceSelects();
-      $(kind === 'delivery' ? 'price_d_name' : 'price_f_name').value = '';
-      $(kind === 'delivery' ? 'price_d_val' : 'price_f_val').value = '';
-    }
-
+    /* التوصيل والتغذية */
     function autofillCustomer() {
-      const phone = ($('d_phone').value || '').trim();
-      const c = db.customers[phone];
+      const c = db.customers[($('d_phone').value || '').trim()];
       if (!c) return;
-      if (!$('d_name').value && c.name) $('d_name').value = c.name;
-      if (!$('d_address').value && c.address) $('d_address').value = c.address;
-      if (!$('d_map').value && c.map) $('d_map').value = c.map;
+      if (!$('d_name').value) $('d_name').value = c.name || '';
+      if (!$('d_address').value) $('d_address').value = c.address || '';
+      if (!$('d_map').value) $('d_map').value = c.map || '';
     }
 
-    function addDeliveryLine() {
-      const p = db.fixedPrices.delivery[Number($('d_item').value || 0)];
-      const qty = Math.max(1, Number($('d_qty').value || 1));
-      if (!p) return;
-      draftDeliveryLines.push({ name: p.name, price: p.price, qty, total: p.price * qty });
-      renderDeliveryLinesDraft();
-    }
-
-    function renderDeliveryLinesDraft() {
-      if (!draftDeliveryLines.length) {
-        $('d_linesBox').innerHTML = '<div class="pill" style="margin-bottom:10px">اختر صنفاً واضغط "+ إضافة صنف للفاتورة" (أو يُحسب المحدد تلقائياً)</div>';
-        return;
-      }
-      const sum = draftDeliveryLines.reduce((s, x) => s + x.total, 0);
-      $('d_linesBox').innerHTML = draftDeliveryLines.map((x, i) => `<div class="line-box">${x.name} × ${x.qty} = <strong>${x.total}</strong> <button class="btn-outline btn-sm" onclick="draftDeliveryLines.splice(${i},1);renderDeliveryLinesDraft()">حذف</button></div>`).join('') + `<div style="margin-bottom:10px"><strong>الإجمالي: ${sum}</strong></div>`;
-    }
-
-    function createDeliveryInvoice() {
+    function openDeliveryInvoiceBuilder() {
       const phone = ($('d_phone').value || '').trim();
       const address = ($('d_address').value || '').trim();
-      const name = ($('d_name').value || '').trim();
-      const map = ($('d_map').value || '').trim();
-      if (!phone || !address) {
-        $('d_err').textContent = 'رقم العميل وعنوان العميل إجباريان لإنشاء فاتورة التوصيل.';
-        $('d_err').classList.remove('hidden');
-        return;
-      }
-      $('d_err').classList.add('hidden');
+      if (!phone || !address) return notify('رقم العميل والعنوان إجباريان');
+      db.customers[phone] = { name: $('d_name').value.trim(), address, map: $('d_map').value.trim() };
+      saveDB();
+      draftCart.delivery = [];
+      $('d_step1').classList.add('hidden');
+      $('d_step2').classList.remove('hidden');
+      renderCart('delivery');
+    }
+    function backToDeliveryStep1() { $('d_step2').classList.add('hidden'); $('d_step1').classList.remove('hidden'); }
+    function resetDeliveryFlow() {
+      $('d_step3').classList.add('hidden'); $('d_step1').classList.remove('hidden');
+      ['d_phone','d_name','d_address','d_map','d_search'].forEach(id => $(id).value = '');
+    }
 
-      // حفظ تلقائي لبيانات العميل
-      db.customers[phone] = { name: name || db.customers[phone]?.name || '', address, map: map || db.customers[phone]?.map || '' };
+    function openFeedingInvoiceBuilder() {
+      if (!($('f_worker').value || '').trim()) return notify('أدخل اسم العامل أولاً');
+      draftCart.feeding = [];
+      $('f_step1').classList.add('hidden');
+      $('f_step2').classList.remove('hidden');
+      renderCart('feeding');
+    }
+    function backToFeedingStep1() { $('f_step2').classList.add('hidden'); $('f_step1').classList.remove('hidden'); }
+    function resetFeedingFlow() {
+      $('f_step3').classList.add('hidden'); $('f_step1').classList.remove('hidden');
+      $('f_worker').value = ''; $('f_search').value = '';
+    }
 
-      let lines = [...draftDeliveryLines];
-      if (!lines.length) {
-        const p = db.fixedPrices.delivery[Number($('d_item').value || 0)];
-        const qty = Math.max(1, Number($('d_qty').value || 1));
-        lines = [{ name: p.name, price: p.price, qty, total: p.price * qty }];
-      }
-      const total = lines.reduce((s, x) => s + x.total, 0);
-      const inv = { id: 'INV-' + Date.now().toString().slice(-6), phone, name, address, map, lines, total, date: nowStr() };
+    function searchItems(kind) {
+      const q = ($(kind === 'delivery' ? 'd_search' : 'f_search').value || '').trim().toLowerCase();
+      const box = $(kind === 'delivery' ? 'd_searchResults' : 'f_searchResults');
+      if (!q) { box.classList.add('hidden'); return; }
+      const matches = db.items[kind].filter(it => it.name.toLowerCase().includes(q));
+      box.innerHTML = matches.map((it, i) => `<div class="search-row" onclick="addToCart('${kind}','${it.name}',${it.price})"><span>${it.name}</span><strong>${it.price}</strong></div>`).join('') || '<div class="search-row">لا توجد نتائج</div>';
+      box.classList.remove('hidden');
+    }
+
+    function addToCart(kind, name, price) {
+      const found = draftCart[kind].find(x => x.name === name);
+      if (found) found.qty++;
+      else draftCart[kind].push({ name, price, qty: 1 });
+      $(kind === 'delivery' ? 'd_searchResults' : 'f_searchResults').classList.add('hidden');
+      $(kind === 'delivery' ? 'd_search' : 'f_search').value = '';
+      renderCart(kind);
+    }
+
+    function changeQty(kind, idx, delta) {
+      draftCart[kind][idx].qty += delta;
+      if (draftCart[kind][idx].qty <= 0) draftCart[kind].splice(idx, 1);
+      renderCart(kind);
+    }
+
+    function renderCart(kind) {
+      const el = $(kind === 'delivery' ? 'd_cart' : 'f_cart');
+      const total = draftCart[kind].reduce((s, x) => s + x.price * x.qty, 0);
+      el.innerHTML = draftCart[kind].map((x, i) => `
+        <div class="item">
+          <div><strong>${x.name}</strong><div style="font-size:.82rem;color:var(--muted)">${x.price} × ${x.qty} = ${x.price * x.qty}</div></div>
+          <div class="qty-box">
+            <button class="qty-btn" onclick="changeQty('${kind}',${i},-1)">-</button>
+            <strong>${x.qty}</strong>
+            <button class="qty-btn" onclick="changeQty('${kind}',${i},1)">+</button>
+          </div>
+        </div>
+      `).join('') + `<div style="text-align:left;font-weight:900;margin-top:8px">الإجمالي: ${total}</div>`;
+    }
+
+    function saveDeliveryInvoice() {
+      if (!draftCart.delivery.length) return notify('أضف صنفاً واحداً على الأقل');
+      const total = draftCart.delivery.reduce((s, x) => s + x.price * x.qty, 0);
+      const inv = {
+        id: 'D-' + Date.now().toString().slice(-6),
+        phone: $('d_phone').value.trim(), name: $('d_name').value.trim(),
+        address: $('d_address').value.trim(), map: $('d_map').value.trim(),
+        lines: [...draftCart.delivery], total, printed: false, date: nowStr(), by: currentUser.username
+      };
       db.deliveryInvoices.unshift(inv);
-      draftDeliveryLines = [];
+      lastSavedId.delivery = inv.id;
       saveDB();
-      ['d_phone','d_name','d_address','d_map'].forEach(id => $(id).value = '');
-      $('d_qty').value = 1;
-      renderDeliveryLinesDraft();
-      renderDeliveryList();
+      $('d_step2').classList.add('hidden');
+      $('d_step3').classList.remove('hidden');
+      $('d_savedPreview').innerHTML = formatInvoicePreview(inv, 'delivery');
+      renderInvoiceList('delivery');
+      notify(`تم حفظ فاتورة توصيل ${inv.id} (معلقة حتى الطباعة)`);
     }
 
-    function renderDeliveryList() {
-      $('list-delivery').innerHTML = db.deliveryInvoices.map((inv, idx) => `
-        <div class="item">
-          <div>
-            <strong>${inv.id}</strong> — ${inv.name || 'عميل'} (${inv.phone})
-            <div style="color:#6b7280;font-size:.84rem">${inv.address} • ${inv.date}</div>
-            ${inv.map ? `<div style="font-size:.8rem"><a href="${inv.map}" target="_blank">موقع جوجل</a></div>` : ''}
-            <div style="font-size:.85rem">${inv.lines.map(l => `${l.name} (${l.qty}×${l.price})`).join('، ')}</div>
-          </div>
-          <div style="text-align:left">
-            <strong>${inv.total}</strong><br/>
-            <button class="btn btn-sm" style="margin-top:6px" onclick="printThermal('delivery', ${idx})">🖨️ طباعة حرارية</button>
-          </div>
-        </div>
-      `).join('') || 'لا توجد فواتير توصيل.';
-    }
-
-    function createFeedingInvoice() {
-      const worker = ($('f_worker').value || '').trim();
-      if (!worker) return;
-      const meal = $('f_meal').value;
-      const p = db.fixedPrices.feeding[Number($('f_item').value || 0)];
-      const qty = Math.max(1, Number($('f_qty').value || 1));
-      const inv = { id: 'FD-' + Date.now().toString().slice(-6), worker, meal, item: p.name, price: p.price, qty, total: p.price * qty, date: nowStr() };
+    function saveFeedingInvoice() {
+      if (!draftCart.feeding.length) return notify('أضف صنفاً واحداً على الأقل');
+      const total = draftCart.feeding.reduce((s, x) => s + x.price * x.qty, 0);
+      const inv = {
+        id: 'F-' + Date.now().toString().slice(-6),
+        worker: $('f_worker').value.trim(), meal: $('f_meal').value,
+        lines: [...draftCart.feeding], total, printed: false, date: nowStr(), by: currentUser.username
+      };
       db.feedingInvoices.unshift(inv);
+      lastSavedId.feeding = inv.id;
       saveDB();
-      $('f_worker').value = ''; $('f_qty').value = 1;
-      renderFeedingList();
+      $('f_step2').classList.add('hidden');
+      $('f_step3').classList.remove('hidden');
+      $('f_savedPreview').innerHTML = formatInvoicePreview(inv, 'feeding');
+      renderInvoiceList('feeding');
+      notify(`تم حفظ فاتورة تغذية ${inv.id} (معلقة حتى الطباعة)`);
     }
 
-    function renderFeedingList() {
-      $('list-feeding').innerHTML = db.feedingInvoices.map((inv, idx) => `
+    function formatInvoicePreview(inv, kind) {
+      const head = kind === 'delivery'
+        ? `<p><strong>العميل:</strong> ${inv.name || '-'} (${inv.phone}) — ${inv.address}</p>`
+        : `<p><strong>العامل:</strong> ${inv.worker} — ${inv.meal}</p>`;
+      return `${head}<p>الحالة: <span class="pill ${inv.printed ? 'pill-paid' : 'pill-pending'}">${inv.printed ? 'مطبوعة ومعتمدة' : 'معلقة (غير محتسبة)'}</span></p>` +
+        inv.lines.map(l => `<div class="item"><span>${l.name} × ${l.qty}</span><strong>${l.price * l.qty}</strong></div>`).join('') +
+        `<div style="font-weight:900;text-align:left;margin-top:8px">الإجمالي: ${inv.total}</div>`;
+    }
+
+    function printSavedInvoice(kind, explicitId) {
+      const id = explicitId || lastSavedId[kind];
+      const list = kind === 'delivery' ? db.deliveryInvoices : db.feedingInvoices;
+      const inv = list.find(x => x.id === id);
+      if (!inv) return;
+      inv.printed = true;
+      saveDB();
+      const area = $('printArea');
+      area.classList.remove('pdf-wide');
+      area.innerHTML = `<h2>مطعم الرومانسية</h2><p>فاتورة ${kind === 'delivery' ? 'توصيل' : 'تغذية'}: ${inv.id}</p><p>${inv.date}</p><hr/>` +
+        (kind === 'delivery' ? `<p style="text-align:right">العميل: ${inv.name || '-'}<br/>الهاتف: ${inv.phone}<br/>العنوان: ${inv.address}</p>` : `<p style="text-align:right">العامل: ${inv.worker}<br/>الوجبة: ${inv.meal}</p>`) +
+        `<table><thead><tr><th>الصنف</th><th>كمية</th><th>إجمالي</th></tr></thead><tbody>${inv.lines.map(l => `<tr><td>${l.name}</td><td>${l.qty}</td><td>${l.price * l.qty}</td></tr>`).join('')}</tbody></table>` +
+        `<p style="text-align:right"><strong>الإجمالي: ${inv.total}</strong></p>`;
+      window.print();
+      renderInvoiceList(kind);
+      notify(`تمت طباعة واعتماد الفاتورة ${inv.id}`);
+    }
+
+    function renderInvoiceList(kind) {
+      const list = kind === 'delivery' ? db.deliveryInvoices : db.feedingInvoices;
+      $(kind === 'delivery' ? 'list-delivery' : 'list-feeding').innerHTML = list.map(inv => `
         <div class="item">
           <div>
-            <strong>${inv.worker}</strong> <span class="pill">${inv.meal}</span>
-            <div style="color:#6b7280;font-size:.84rem">${inv.item} (${inv.qty}×${inv.price}) • ${inv.date}</div>
+            <strong>${inv.id}</strong>
+            <span class="pill ${inv.printed ? 'pill-paid' : 'pill-pending'}">${inv.printed ? 'معتمدة' : 'معلقة'}</span>
+            <div style="font-size:.83rem;color:var(--muted)">${kind === 'delivery' ? `${inv.name || ''} (${inv.phone})` : `${inv.worker} — ${inv.meal}`} • ${inv.date}</div>
           </div>
           <div style="text-align:left">
             <strong>${inv.total}</strong><br/>
-            <button class="btn btn-sm" style="margin-top:6px" onclick="printThermal('feeding', ${idx})">🖨️ طباعة حرارية</button>
+            <button class="btn btn-sm" style="margin-top:4px" onclick="printSavedInvoice('${kind}','${inv.id}')">🖨️ طباعة</button>
           </div>
         </div>
-      `).join('') || 'لا توجد فواتير تغذية.';
+      `).join('') || 'لا توجد فواتير.';
     }
 
-    function printThermal(kind, idx) {
-      const area = $('thermalPrintArea');
-      if (kind === 'delivery') {
-        const inv = db.deliveryInvoices[idx];
-        area.innerHTML = `
-          <h2>مطعم الرومانسية</h2>
-          <p>فاتورة توصيل: ${inv.id}</p>
-          <p>${inv.date}</p>
-          <hr/>
-          <p style="text-align:right">العميل: ${inv.name || '-'}<br/>الجوال: ${inv.phone}<br/>العنوان: ${inv.address}</p>
-          <table><thead><tr><th>الصنف</th><th>كمية</th><th>إجمالي</th></tr></thead><tbody>
-            ${inv.lines.map(l => `<tr><td>${l.name}</td><td>${l.qty}</td><td>${l.total}</td></tr>`).join('')}
-          </tbody></table>
-          <p style="text-align:right"><strong>الإجمالي: ${inv.total}</strong></p>
-        `;
-      } else {
-        const inv = db.feedingInvoices[idx];
-        area.innerHTML = `
-          <h2>مطعم الرومانسية</h2>
-          <p>فاتورة تغذية: ${inv.id}</p>
-          <p>${inv.date}</p>
-          <hr/>
-          <p style="text-align:right">العامل: ${inv.worker}<br/>الوجبة: ${inv.meal}</p>
-          <table><thead><tr><th>الصنف</th><th>كمية</th><th>إجمالي</th></tr></thead><tbody>
-            <tr><td>${inv.item}</td><td>${inv.qty}</td><td>${inv.total}</td></tr>
-          </tbody></table>
-          <p style="text-align:right"><strong>الإجمالي: ${inv.total}</strong></p>
-        `;
-      }
-      window.print();
-    }
-
+    /* المخازن: 3 أقسام مستقلة + PDF */
     function switchWMode(mode) {
       wMode = mode;
       $('tab-w-req').classList.toggle('active', mode === 'requested');
       $('tab-w-arr').classList.toggle('active', mode === 'arrived');
-      $('w_title').textContent = mode === 'requested' ? 'إضافة صنف إلى المطلوبة من السوق' : 'إضافة صنف إلى الواصلة من السوق (يخصم من المطلوب)';
       renderWarehouse();
     }
-
     function addWarehouseItem() {
-      const cat = $('w_cat').value;
-      const item = ($('w_item').value || '').trim();
-      const qty = Number($('w_qty').value || 0);
-      const unit = ($('w_unit').value || 'كجم').trim();
+      const cat = $('w_cat').value, item = ($('w_item').value || '').trim(), qty = Number($('w_qty').value || 0), unit = $('w_unit').value.trim() || 'كجم';
       if (!item || qty <= 0) return;
-      const day = todayKey();
-      const bucket = ensureDayBucket(db.warehouse[wMode], day);
-      const existing = bucket[cat].find(x => x.item.toLowerCase() === item.toLowerCase() && x.unit === unit);
-      if (existing) existing.qty = Number((existing.qty + qty).toFixed(2));
-      else bucket[cat].push({ item, qty, unit });
-
+      const b = ensureDay(db.warehouse[wMode]);
+      const ex = b[cat].find(x => x.item === item);
+      if (ex) ex.qty += qty; else b[cat].push({ item, qty, unit });
       if (wMode === 'arrived') {
-        const reqBucket = ensureDayBucket(db.warehouse.requested, day);
-        const reqItem = reqBucket[cat].find(x => x.item.toLowerCase() === item.toLowerCase());
-        if (reqItem) reqItem.qty = Math.max(0, Number((reqItem.qty - qty).toFixed(2)));
+        const rb = ensureDay(db.warehouse.requested);
+        const ri = rb[cat].find(x => x.item === item);
+        if (ri) ri.qty = Math.max(0, ri.qty - qty);
       }
-      saveDB();
-      $('w_item').value = ''; $('w_qty').value = '';
-      renderWarehouse();
+      saveDB(); $('w_item').value = ''; $('w_qty').value = ''; renderWarehouse();
+      notify(`تمت إضافة ${item} إلى المخازن`);
     }
-
     function renderWarehouse() {
-      const cat = $('w_cat').value;
-      const catLabel = { veg: 'الخضروات', fruit: 'الفواكه', dry: 'المواد الجافة' }[cat];
-      const bucket = ensureDayBucket(db.warehouse[wMode], todayKey());
-      const rows = bucket[cat];
-      $('w_listHeading').textContent = `بيان اليوم (${todayKey()}) — ${wMode === 'requested' ? 'المطلوب' : 'الواصل'} / ${catLabel}`;
-      $('list-warehouse').innerHTML = rows.map(r => `<div class="item"><strong>${r.item}</strong><span class="pill">${r.qty} ${r.unit}</span></div>`).join('') || 'لا توجد أصناف في بيان اليوم لهذا القسم.';
-    }
-
-    function previewViolationMedia() {
-      const file = $('v_media').files && $('v_media').files[0];
-      vMediaData = null;
-      $('v_imgPrev').classList.add('hidden');
-      $('v_vidPrev').classList.add('hidden');
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        vMediaData = { type: file.type, url: reader.result };
-        if (file.type.startsWith('video/')) {
-          $('v_vidPrev').src = reader.result;
-          $('v_vidPrev').classList.remove('hidden');
-        } else {
-          $('v_imgPrev').src = reader.result;
-          $('v_imgPrev').classList.remove('hidden');
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function addViolation() {
-      const worker = ($('v_worker').value || '').trim();
-      if (!worker) return;
-      db.violations.unshift({
-        worker, type: $('v_type').value, amount: Number($('v_amount').value || 0),
-        note: ($('v_note').value || '').trim(), media: vMediaData, date: nowStr()
-      });
-      saveDB();
-      $('v_worker').value = $('v_amount').value = $('v_note').value = $('v_media').value = '';
-      vMediaData = null; $('v_imgPrev').classList.add('hidden'); $('v_vidPrev').classList.add('hidden');
-      renderViolations();
-    }
-
-    function renderViolations() {
-      $('list-violations').innerHTML = db.violations.map(v => `
-        <div class="item">
-          <div>
-            <strong>${v.worker}</strong> <span class="pill">${v.type}</span>
-            <div style="color:#6b7280;font-size:.84rem">${v.note || ''} • ${v.date}</div>
-            ${v.media ? (v.media.type.startsWith('video/') ? `<video class="media-preview" src="${v.media.url}" controls></video>` : `<img class="media-preview" src="${v.media.url}" />`) : ''}
-          </div>
-          <strong>-${v.amount}</strong>
+      const b = ensureDay(db.warehouse[wMode]);
+      const cats = [['veg', 'قسم الخضروات'], ['fruit', 'قسم الفواكه'], ['dry', 'قسم المواد الجافة']];
+      $('warehouseThreeSections').innerHTML = cats.map(([k, title]) => `
+        <div style="margin-bottom:14px">
+          <div style="font-weight:900;color:var(--red-dark);margin-bottom:6px">${title}</div>
+          ${b[k].map(x => `<div class="item"><span>${x.item}</span><span class="pill">${x.qty} ${x.unit}</span></div>`).join('') || '<div style="font-size:.82rem;color:var(--muted)">فارغ</div>'}
         </div>
-      `).join('') || 'لا توجد مخالفات.';
+      `).join('');
+    }
+    function shareWarehousePDF() {
+      const b = ensureDay(db.warehouse[wMode]);
+      const area = $('printArea');
+      area.classList.add('pdf-wide');
+      area.innerHTML = `<h2>بيان المخازن اليومي (${todayKey()}) — ${wMode === 'requested' ? 'المطلوب' : 'الواصل'}</h2>` +
+        [['veg', 'قسم الخضروات'], ['fruit', 'قسم الفواكه'], ['dry', 'قسم المواد الجافة']].map(([k, t]) =>
+          `<h3>${t}</h3><table><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th></tr></thead><tbody>${b[k].map(x => `<tr><td>${x.item}</td><td>${x.qty}</td><td>${x.unit}</td></tr>`).join('') || '<tr><td colspan="3">لا يوجد</td></tr>'}</tbody></table>`
+        ).join('');
+      window.print();
     }
 
+    /* المخالفات */
+    function previewViolationMedia() {
+      const f = $('v_media').files && $('v_media').files[0]; vMediaData = null;
+      $('v_imgPrev').classList.add('hidden'); $('v_vidPrev').classList.add('hidden');
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        vMediaData = { type: f.type, url: r.result };
+        if (f.type.startsWith('video/')) { $('v_vidPrev').src = r.result; $('v_vidPrev').classList.remove('hidden'); }
+        else { $('v_imgPrev').src = r.result; $('v_imgPrev').classList.remove('hidden'); }
+      };
+      r.readAsDataURL(f);
+    }
+    function addViolation() {
+      const worker = ($('v_worker').value || '').trim(); if (!worker) return;
+      db.violations.unshift({ worker, type: $('v_type').value, amount: Number($('v_amount').value || 0), note: $('v_note').value.trim(), media: vMediaData, date: nowStr() });
+      saveDB(); $('v_worker').value = $('v_amount').value = $('v_note').value = $('v_media').value = '';
+      vMediaData = null; $('v_imgPrev').classList.add('hidden'); $('v_vidPrev').classList.add('hidden');
+      renderViolations(); notify(`تم تسجيل مخالفة على ${worker}`);
+    }
+    function renderViolations() {
+      $('list-violations').innerHTML = db.violations.map(v => `<div class="item"><div><strong>${v.worker}</strong> <span class="pill">${v.type}</span><div style="font-size:.82rem;color:var(--muted)">${v.note || ''} • ${v.date}</div>${v.media ? (v.media.type.startsWith('video/') ? `<video class="media-preview" src="${v.media.url}" controls></video>` : `<img class="media-preview" src="${v.media.url}"/>`) : ''}</div><strong>-${v.amount}</strong></div>`).join('') || 'لا توجد مخالفات.';
+    }
+
+    /* الأستاذ العام: تحليل صوتي ذكي */
+    function parseLedgerSpeech(text) {
+      const numMatch = text.match(/\d+(?:[.,]\d+)?/);
+      if (!numMatch) return { payee: text.trim(), amount: 0, note: '' };
+      const idx = numMatch.index;
+      const payee = text.slice(0, idx).trim() || 'صرف عام';
+      const amount = Number(numMatch[0].replace(',', ''));
+      const note = text.slice(idx + numMatch[0].length).trim();
+      return { payee, amount, note };
+    }
+    function startVoiceLedger() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return notify('التسجيل الصوتي غير مدعوم في هذا المتصفح');
+      const rec = new SR(); rec.lang = 'ar';
+      rec.onresult = (e) => {
+        const parsed = parseLedgerSpeech(e.results[0][0].transcript);
+        $('l_payee').value = parsed.payee;
+        $('l_amount').value = parsed.amount;
+        $('l_note').value = parsed.note;
+        notify('تم ترتيب السند صوتياً — اضغط إضافة بيان');
+      };
+      rec.start();
+    }
     function addLedgerEntry() {
-      const payee = ($('l_payee').value || '').trim();
-      const amount = Number($('l_amount').value || 0);
-      const note = ($('l_note').value || '').trim();
+      const payee = ($('l_payee').value || '').trim(), amount = Number($('l_amount').value || 0), note = ($('l_note').value || '').trim();
       if (!payee || amount <= 0) return;
-      const day = todayKey();
-      if (!db.ledgerByDay[day]) db.ledgerByDay[day] = [];
-      db.ledgerByDay[day].push({ payee, amount, note, time: nowStr() });
-      saveDB();
-      $('l_payee').value = $('l_amount').value = $('l_note').value = '';
-      renderLedger();
+      const d = todayKey();
+      if (!db.ledgerByDay[d]) db.ledgerByDay[d] = [];
+      db.ledgerByDay[d].push({ payee, amount, note, time: nowStr() });
+      saveDB(); $('l_payee').value = $('l_amount').value = $('l_note').value = '';
+      renderLedger(); notify(`تمت إضافة سند صرف: ${payee} (${amount})`);
     }
-
     function renderLedger() {
-      const day = todayKey();
-      const rows = db.ledgerByDay[day] || [];
-      const total = rows.reduce((s, r) => s + r.amount, 0);
-      $('l_dayKey').textContent = day;
-      $('l_dayTotal').textContent = `المجموع: ${total}`;
-      $('list-ledger').innerHTML = rows.map(r => `<div class="item"><div><strong>${r.payee}</strong><div style="color:#6b7280;font-size:.84rem">${r.note || ''} • ${r.time}</div></div><strong>${r.amount}</strong></div>`).join('') || 'لا توجد بيانات في سند اليوم.';
+      const rows = db.ledgerByDay[todayKey()] || [];
+      $('l_dayTotal').textContent = `الإجمالي: ${rows.reduce((s, r) => s + r.amount, 0)}`;
+      $('list-ledger').innerHTML = rows.map(r => `<div class="item"><div><strong>${r.payee}</strong><div style="font-size:.82rem;color:var(--muted)">${r.note || ''} • ${r.time}</div></div><strong>${r.amount}</strong></div>`).join('') || 'لا توجد بيانات اليوم.';
     }
 
+    /* الملاحظات */
     function addNote() {
-      const text = ($('n_text').value || '').trim();
-      if (!text) return;
-      db.notes.unshift({ text, date: nowStr() });
-      saveDB(); $('n_text').value = ''; renderNotes();
+      const text = ($('n_text').value || '').trim(); if (!text) return;
+      db.notes.unshift({ text, date: nowStr() }); saveDB(); $('n_text').value = ''; renderNotes();
+      notify('تم حفظ ملاحظة جديدة');
     }
     function renderNotes() {
-      $('list-notes').innerHTML = db.notes.map(n => `<div class="item"><div>${n.text}<div style="color:#6b7280;font-size:.82rem">${n.date}</div></div></div>`).join('') || 'لا توجد ملاحظات.';
+      $('list-notes').innerHTML = db.notes.map(n => `<div class="item"><div>${n.text}<div style="font-size:.8rem;color:var(--muted)">${n.date}</div></div></div>`).join('') || 'لا توجد ملاحظات.';
+    }
+
+    /* التقارير المفصلة */
+    function showDetailedReport(type) {
+      const box = $('detailedReportBox');
+      box.classList.remove('hidden');
+      if (type === 'delivery') {
+        const map = {};
+        db.deliveryInvoices.forEach(inv => {
+          if (!map[inv.phone]) map[inv.phone] = { name: inv.name || 'عميل', count: 0, total: 0 };
+          map[inv.phone].count++; if (inv.printed) map[inv.phone].total += inv.total;
+        });
+        box.innerHTML = `<h3>تقارير التوصيل والعملاء</h3>` +
+          Object.entries(map).map(([ph, c]) => `<div class="item"><div><strong>${c.name}</strong> (${ph})<div style="font-size:.82rem;color:var(--muted)">عدد الطلبات: ${c.count}</div></div><strong>${c.total}</strong></div>`).join('') || 'لا توجد بيانات.';
+      } else if (type === 'feeding') {
+        box.innerHTML = `<h3>تقارير التغذية</h3>` + db.feedingInvoices.map(x => `<div class="item"><span>${x.worker} (${x.meal}) — ${x.printed ? 'معتمدة' : 'معلقة'}</span><strong>${x.total}</strong></div>`).join('') || 'لا توجد بيانات.';
+      } else if (type === 'warehouse') {
+        const b = ensureDay(db.warehouse.requested);
+        box.innerHTML = `<h3>تقارير المخازن لليوم</h3>` + ['veg','fruit','dry'].map(k => `<div class="item"><span>${k === 'veg' ? 'خضروات' : k === 'fruit' ? 'فواكه' : 'مواد جافة'}</span><strong>${b[k].length} صنف</strong></div>`).join('');
+      } else if (type === 'violations') {
+        box.innerHTML = `<h3>تقارير المخالفات</h3>` + db.violations.map(v => `<div class="item"><span>${v.worker} (${v.type})</span><strong>-${v.amount}</strong></div>`).join('') || 'لا توجد بيانات.';
+      } else if (type === 'ledger') {
+        const rows = db.ledgerByDay[todayKey()] || [];
+        box.innerHTML = `<h3>تقارير الأستاذ العام لليوم</h3>` + rows.map(r => `<div class="item"><span>${r.payee} (${r.note})</span><strong>${r.amount}</strong></div>`).join('') || 'لا توجد بيانات.';
+      } else {
+        box.innerHTML = `<h3>تقارير الملاحظات</h3>` + db.notes.map(n => `<div class="item"><span>${n.text}</span><span class="pill">${n.date}</span></div>`).join('') || 'لا توجد بيانات.';
+      }
+    }
+
+    /* إدارة المستخدمين */
+    function toggleUsersPanel() { $('usersPanel').classList.toggle('hidden'); renderUsersList(); }
+    function saveUser() {
+      const username = ($('u_name').value || '').trim(), password = ($('u_pass').value || '').trim();
+      if (!username || !password) return notify('أدخل اسم المستخدم وكلمة المرور');
+      const perms = {
+        delivery: $('p_delivery').checked, feeding: $('p_feeding').checked,
+        warehouse: $('p_warehouse').checked, violations: $('p_violations').checked,
+        ledger: $('p_ledger').checked, notes: $('p_notes').checked
+      };
+      const idx = db.users.findIndex(x => x.username === username);
+      if (idx >= 0) db.users[idx] = { username, password, perms }; else db.users.push({ username, password, perms });
+      saveDB(); renderUsersList(); $('u_name').value = $('u_pass').value = '';
+      notify('تم حفظ المستخدم والصلاحيات');
+    }
+    function deleteUser(u) {
+      if (u === 'admin') return notify('لا يمكن حذف المدير الرئيسي');
+      db.users = db.users.filter(x => x.username !== u); saveDB(); renderUsersList();
+    }
+    function renderUsersList() {
+      $('usersList').innerHTML = db.users.map(u => `<div class="item"><span><strong>${u.username}</strong></span>${u.username !== 'admin' ? `<button class="btn-outline btn-sm" onclick="deleteUser('${u.username}')">حذف</button>` : '<span class="pill">مدير</span>'}</div>`).join('');
     }
 
     function startVoice(id) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return alert('التسجيل الصوتي غير مدعوم في هذا المتصفح.');
-      const rec = new SR();
-      rec.lang = 'ar';
-      rec.onresult = (e) => {
-        const el = $(id);
-        el.value = (el.value ? el.value + ' ' : '') + e.results[0][0].transcript;
-        if (id === 'd_phone') autofillCustomer();
-      };
+      if (!SR) return notify('التسجيل الصوتي غير مدعوم');
+      const rec = new SR(); rec.lang = 'ar';
+      rec.onresult = (e) => { $(id).value = (($(id).value ? $(id).value + ' ' : '') + e.results[0][0].transcript); if (id === 'd_phone') autofillCustomer(); };
       rec.start();
     }
-
-    function renderReports() {
-      const dSum = db.deliveryInvoices.reduce((s, x) => s + x.total, 0);
-      const fSum = db.feedingInvoices.reduce((s, x) => s + x.total, 0);
-      const lSum = (db.ledgerByDay[todayKey()] || []).reduce((s, x) => s + x.amount, 0);
-      const vSum = db.violations.reduce((s, x) => s + x.amount, 0);
-      $('reportStats').innerHTML = `
-        <div class="stat"><div class="stat-v">${dSum}</div><div class="stat-l">التوصيل</div></div>
-        <div class="stat"><div class="stat-v">${fSum}</div><div class="stat-l">التغذية</div></div>
-        <div class="stat"><div class="stat-v">${lSum}</div><div class="stat-l">صرف اليوم</div></div>
-      `;
-      $('reportDetails').innerHTML = `
-        <div class="item"><span>فواتير التوصيل</span><strong>${db.deliveryInvoices.length} (${dSum})</strong></div>
-        <div class="item"><span>فواتير التغذية</span><strong>${db.feedingInvoices.length} (${fSum})</strong></div>
-        <div class="item"><span>المخالفات</span><strong>${db.violations.length} (-${vSum})</strong></div>
-      `;
-    }
-
     function exportData() {
-      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'romansiah-backup.json'; a.click();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+      a.download = 'romansiah-backup.json'; a.click();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      try {
-        const savedUser = localStorage.getItem(AUTH_KEY);
-        if (savedUser) { $('loginUser').value = savedUser; doLogin(); }
-      } catch (_) {}
-      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+      const saved = localStorage.getItem(AUTH_KEY);
+      if (saved) {
+        const found = db.users.find(x => x.username === saved);
+        if (found) { $('loginUser').value = found.username; $('loginPass').value = found.password; doLogin(); }
+      }
     });
   </script>
 </body>
