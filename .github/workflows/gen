@@ -1,0 +1,19 @@
+name: Generate Keystore Once
+
+on:
+  workflow_dispatch:
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          keytool -genkeypair -v -keystore romansiah-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias "${{ secrets.ROMANSIAH_KEY_ALIAS }}" -storepass "${{ secrets.ROMANSIAH_STORE_PASSWORD }}" -keypass "${{ secrets.ROMANSIAH_KEY_PASSWORD }}" -dname "CN=Al Romansiah, OU=Operations, O=Romansiah, L=Sanaa, S=Sanaa, C=YE"
+          echo "=== BASE64_START ==="
+          base64 -w 0 romansiah-release.jks
+          echo ""
+          echo "=== BASE64_END ==="
