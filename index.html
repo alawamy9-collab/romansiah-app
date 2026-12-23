@@ -1,4 +1,4 @@
-name: Build Romansiah APk
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -229,7 +229,7 @@ name: Build Romansiah APk
     </header>
 
     <main class="container">
-      <!-- الرئيسية: 6 أيقونات (الاسم فقط) -->
+      <!-- الرئيسية: أربعة أقسام رئيسية -->
       <section id="view-home">
         <div class="grid-6" id="homeGrid"></div>
         <div class="quick-reports">
@@ -512,6 +512,7 @@ name: Build Romansiah APk
             <div><label>اسم المستخدم</label><input id="u_name" /></div>
             <div><label>كلمة المرور</label><input id="u_pass" /></div>
             <div><label>الصندوق المربوط</label><input id="u_box" /></div>
+            <div><label>القسم المرتبط بالمستخدم</label><input id="u_department" placeholder="مثال: التوصيل أو التغذية" /></div>
           </div>
           <div class="perm-grid">
             <label class="perm-item"><input type="checkbox" id="pm_delivery" checked /> التوصيل</label>
@@ -549,7 +550,7 @@ name: Build Romansiah APk
     const defaultDB = {
       users: [
         {
-          username: 'admin', password: '1234', box: 'الصندوق الرئيسي',
+          username: 'admin', password: '1234', box: 'الصندوق الرئيسي', department: 'الإدارة',
           perms: { delivery: true, feeding: true, warehouse: true, violations: true, ledger: true, notes: true, reports: true, users: true }
         }
       ],
@@ -589,7 +590,7 @@ name: Build Romansiah APk
     const modules = [
       { key: 'delivery', title: 'التوصيل', cls: 't1', icon: '🛵' },
       { key: 'feeding', title: 'التغذية', cls: 't2', icon: '🍽️' },
-      { key: 'warehouse', title: 'المخازن', cls: 't3', icon: '📦' },
+      { key: 'warehouse', title: 'المخزن', cls: 't3', icon: '📦' },
       { key: 'violations', title: 'المخالفات', cls: 't4', icon: '📋' },
       { key: 'ledger', title: 'الأستاذ العام', cls: 't5', icon: '🧾' },
       { key: 'notes', title: 'الملاحظات', cls: 't6', icon: '✍️' }
@@ -629,7 +630,7 @@ name: Build Romansiah APk
 
     function goHome() {
       showView('home');
-      $('homeGrid').innerHTML = modules.filter(m => currentUser.perms[m.key]).map(m =>
+      $('homeGrid').innerHTML = modules.filter(m => ['delivery', 'feeding', 'warehouse', 'violations'].includes(m.key) && currentUser.perms[m.key]).map(m =>
         `<div class="tile-clean ${m.cls}" onclick="openModule('${m.key}')"><div class="tile-pic">${m.icon}</div><div class="tile-label">${m.title}</div></div>`
       ).join('');
       const dSum = db.deliveryInvoices.filter(x => x.printed).reduce((s, x) => s + x.total, 0);
@@ -759,8 +760,8 @@ name: Build Romansiah APk
       const total = draftLines[kind].reduce((s, x) => s + x.qty * x.price, 0);
       const day = todayKey();
       const inv = kind === 'delivery'
-        ? { id: 'D-' + Date.now().toString().slice(-6), phone: $('d_phone').value.trim(), name: $('d_name').value.trim(), address: $('d_address').value.trim(), map: $('d_map').value.trim(), lines: JSON.parse(JSON.stringify(draftLines.delivery)), total, printed: false, day, date: nowStr(), user: currentUser.username }
-        : { id: 'F-' + Date.now().toString().slice(-6), worker: $('f_worker').value.trim(), meal: $('f_meal').value, lines: JSON.parse(JSON.stringify(draftLines.feeding)), total, printed: false, day, date: nowStr(), user: currentUser.username };
+        ? { id: 'D-' + Date.now().toString().slice(-6), phone: $('d_phone').value.trim(), name: $('d_name').value.trim(), address: $('d_address').value.trim(), map: $('d_map').value.trim(), lines: JSON.parse(JSON.stringify(draftLines.delivery)), total, printed: false, day, date: nowStr(), user: currentUser.username, box: currentUser.box || 'بدون صندوق', department: currentUser.department || 'عام' }
+        : { id: 'F-' + Date.now().toString().slice(-6), worker: $('f_worker').value.trim(), meal: $('f_meal').value, lines: JSON.parse(JSON.stringify(draftLines.feeding)), total, printed: false, day, date: nowStr(), user: currentUser.username, box: currentUser.box || 'بدون صندوق', department: currentUser.department || 'عام' };
       if (kind === 'delivery') db.deliveryInvoices.unshift(inv); else db.feedingInvoices.unshift(inv);
       activeInvoiceId[kind] = inv.id;
       saveDB();
@@ -1122,6 +1123,7 @@ name: Build Romansiah APk
       const username = ($('u_name').value || '').trim();
       const password = ($('u_pass').value || '').trim();
       const box = ($('u_box').value || '').trim() || 'بدون صندوق';
+      const department = ($('u_department').value || '').trim() || 'عام';
       if (!username || !password) return notify('أدخل اسم المستخدم وكلمة المرور');
       const perms = {
         delivery: $('pm_delivery').checked, feeding: $('pm_feeding').checked, warehouse: $('pm_warehouse').checked,
@@ -1129,14 +1131,14 @@ name: Build Romansiah APk
         reports: $('pm_reports').checked, users: $('pm_users').checked
       };
       const idx = db.users.findIndex(x => x.username === username);
-      if (idx >= 0) db.users[idx] = { username, password, box, perms };
-      else db.users.push({ username, password, box, perms });
+      if (idx >= 0) db.users[idx] = { username, password, box, department, perms };
+      else db.users.push({ username, password, box, department, perms });
       if (currentUser.username === username) currentUser = db.users.find(x => x.username === username);
       saveDB(); renderUsersTable(); notify('تم حفظ بيانات المستخدم');
     }
     function loadUserForEdit(u) {
       const acc = db.users.find(x => x.username === u); if (!acc) return;
-      $('u_name').value = acc.username; $('u_pass').value = acc.password; $('u_box').value = acc.box || '';
+      $('u_name').value = acc.username; $('u_pass').value = acc.password; $('u_box').value = acc.box || ''; $('u_department').value = acc.department || 'عام';
       Object.entries(acc.perms).forEach(([k, v]) => { if ($('pm_' + k)) $('pm_' + k).checked = v; });
     }
     function deleteUserAccount(u) {
@@ -1145,7 +1147,7 @@ name: Build Romansiah APk
       saveDB(); renderUsersTable();
     }
     function renderUsersTable() {
-      $('usersTable').innerHTML = db.users.map(u => `<div class="item"><div><strong>${u.username}</strong> <span class="pill">${u.box || '-'}</span></div><div><button class="btn-outline btn-sm" onclick="loadUserForEdit('${u.username}')">تعديل</button> <button class="btn-outline btn-sm" onclick="deleteUserAccount('${u.username}')">حذف</button></div></div>`).join('');
+      $('usersTable').innerHTML = db.users.map(u => `<div class="item"><div><strong>${u.username}</strong> <span class="pill">${u.box || '-'}</span> <span class="pill">${u.department || 'عام'}</span></div><div><button class="btn-outline btn-sm" onclick="loadUserForEdit('${u.username}')">تعديل</button> <button class="btn-outline btn-sm" onclick="deleteUserAccount('${u.username}')">حذف</button></div></div>`).join('');
     }
 
     function startVoice(id) {
