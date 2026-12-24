@@ -102,3 +102,25 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
  .invoice-preview .receipt-settings{display:none!important}
  .invoice-preview .line-note{display:none!important}
 }
+
+.voice-button{white-space:nowrap;min-width:max-content;background:#f2e8f0;color:#75334e}
+.stock-search .voice-button{padding:9px 11px}
+.stock-line-record{align-items:flex-start}
+.stock-line-record>div:first-of-type{flex:1;min-width:0}
+.stock-line-record small{display:block;line-height:1.7;white-space:normal}
+.stock-line-actions{display:flex;gap:5px;margin-inline-start:auto}
+.stock-line-actions button{padding:8px}
+.stock-line-actions svg{width:16px;height:16px}
+.stock-line-fields{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.stock-line-fields label{font-size:11px}
+.stock-line-fields .modal-actions{grid-column:1/-1}
+.stock-line-edit{grid-template-columns:1fr 90px 1fr}
+.stock-line-edit .line-note{grid-column:1/-1}
+.received-groups .stock-group{border-style:dashed}
+.received-groups .stock-group.selected{background:#eaf3ee;border-color:#548568;color:#326b4a}
+@media(max-width:560px){
+ .stock-line-fields{grid-template-columns:1fr}
+ .stock-line-edit{grid-template-columns:1fr 90px}
+ .stock-line-edit>b{grid-column:1/-1}
+ .stock-search .voice-button{font-size:11px;padding:8px}
+}
