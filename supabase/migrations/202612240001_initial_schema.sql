@@ -42,10 +42,28 @@ create table if not exists public.cash_boxes (
   unique(branch_id, name)
 );
 
-alter table public.profiles
-  add constraint profiles_department_fk foreign key (department_id) references public.departments(id) on delete set null;
-alter table public.profiles
-  add constraint profiles_cash_box_fk foreign key (cash_box_id) references public.cash_boxes(id) on delete set null;
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_department_fk'
+      and conrelid = 'public.profiles'::regclass
+  ) then
+    alter table public.profiles
+      add constraint profiles_department_fk foreign key (department_id)
+      references public.departments(id) on delete set null;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_cash_box_fk'
+      and conrelid = 'public.profiles'::regclass
+  ) then
+    alter table public.profiles
+      add constraint profiles_cash_box_fk foreign key (cash_box_id)
+      references public.cash_boxes(id) on delete set null;
+  end if;
+end $;
 
 create table if not exists public.inventory_items (
   id uuid primary key default gen_random_uuid(),
@@ -161,10 +179,20 @@ alter table public.activity_logs enable row level security;
 
 -- Minimal self-profile read policy; all operational table policies are added
 -- after the exact employee/manager permission matrix is confirmed.
-create policy "users can read their own profile"
-on public.profiles for select
-to authenticated
-using (id = (select auth.uid()));
+do $
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'profiles'
+      and policyname = 'users can read their own profile'
+  ) then
+    create policy "users can read their own profile"
+    on public.profiles for select
+    to authenticated
+    using (id = (select auth.uid()));
+  end if;
+end $;
 
 grant usage on schema public to authenticated;
 grant select on public.profiles to authenticated;
