@@ -288,3 +288,61 @@ end $$;
 
 grant execute on function public.edit_daily_stock_statement_item(uuid,text,text,numeric,text,numeric,text) to authenticated;
 grant execute on function public.delete_daily_stock_statement_item(uuid) to authenticated;
+
+
+-- Multi-line general-ledger vouchers.
+create table if not exists public.financial_voucher_lines (
+  id uuid primary key default gen_random_uuid(),
+  voucher_id uuid not null references public.financial_vouchers(id) on delete cascade,
+  line_number integer not null,
+  party_name text not null,
+  amount numeric(12,2) not null check (amount>0),
+  description text not null,
+  payment_method text not null default 'cash',
+  created_at timestamptz not null default now(),
+  unique(voucher_id,line_number)
+);
+alter table public.financial_voucher_lines enable row level security;
+drop policy if exists "read voucher lines in own branch" on public.financial_voucher_lines;
+create policy "read voucher lines in own branch" on public.financial_voucher_lines
+for select to authenticated using (
+  exists(select 1 from public.financial_vouchers v where v.id=voucher_id
+    and v.branch_id=(select branch_id from public.my_profile()))
+);
+grant select on public.financial_voucher_lines to authenticated;
+
+create or replace function public.create_multi_financial_voucher(
+  p_voucher_type text,p_voucher_date date,p_payment_method text,p_lines jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_id uuid; v_number text; v_total numeric(12,2);
+  v_line jsonb; v_count integer; v_first_party text;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  if p_voucher_type not in ('receipt','payment') then raise exception 'نوع السند غير صحيح'; end if;
+  if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 then raise exception 'أضف بنداً واحداً على الأقل'; end if;
+  select count(*),coalesce(sum((x->>'amount')::numeric),0),min(x->>'party_name')
+  into v_count,v_total,v_first_party from jsonb_array_elements(p_lines) x;
+  if v_total<=0 then raise exception 'إجمالي السند يجب أن يكون أكبر من صفر'; end if;
+  for v_line in select * from jsonb_array_elements(p_lines) loop
+    if coalesce(trim(v_line->>'party_name'),'')='' or coalesce((v_line->>'amount')::numeric,0)<=0
+      or coalesce(trim(v_line->>'description'),'')='' then raise exception 'كل بند يحتاج الطرف والمبلغ والبيان'; end if;
+  end loop;
+  v_number:=(case when p_voucher_type='receipt' then 'REC-' else 'PAY-' end)
+    ||to_char(coalesce(p_voucher_date,timezone('Asia/Aden',now())::date),'YYMMDD')||'-'
+    ||lpad(nextval('public.invoice_number_seq')::text,5,'0');
+  insert into public.financial_vouchers(voucher_number,branch_id,voucher_type,voucher_date,cash_box_id,
+    party_name,amount,payment_method,description,created_by)
+  values(v_number,v_profile.branch_id,p_voucher_type,coalesce(p_voucher_date,timezone('Asia/Aden',now())::date),
+    v_profile.cash_box_id,case when v_count=1 then v_first_party else 'سند متعدد' end,v_total,
+    coalesce(p_payment_method,'cash'),case when v_count=1 then (p_lines->0->>'description') else 'سند متعدد البنود ('||v_count||')' end,v_profile.id)
+  returning id into v_id;
+  for v_line in select * from jsonb_array_elements(p_lines) with ordinality as t(value,ord) loop
+    insert into public.financial_voucher_lines(voucher_id,line_number,party_name,amount,description,payment_method)
+    values(v_id,(v_line->>'line_number')::integer,trim(v_line->>'party_name'),(v_line->>'amount')::numeric,
+      trim(v_line->>'description'),coalesce(nullif(trim(v_line->>'payment_method'),''),p_payment_method,'cash'));
+  end loop;
+  return jsonb_build_object('id',v_id,'voucher_number',v_number,'amount',v_total,'lines_count',v_count,'status','pending');
+end $$;
+grant execute on function public.create_multi_financial_voucher(text,date,text,jsonb) to authenticated;
