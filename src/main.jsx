@@ -151,19 +151,35 @@ function Reports({profile}){
   if(from>to){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');return}
   Busy(true);ErrorMsg('');
   try{
-   const [i,v,r,rec,x]=await Promise.all([
-    supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,delivery_phone,nutrition_employee,nutrition_meal,total,issue_date,created_at,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).gte('issue_date',from).lte('issue_date',to).order('issue_date',{ascending:false}),
-    supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,cash_box_id,description,payment_method,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method)').eq('branch_id',profile.branch_id).gte('voucher_date',from).lte('voucher_date',to).order('voucher_date',{ascending:false}),
-    supabase.from('stock_daily_statements').select('id,statement_date,category,status,stock_daily_statement_items(id,item_name,unit,requested_quantity,received_quantity,requested_notes,received_notes)').eq('branch_id',profile.branch_id).gte('statement_date',from).lte('statement_date',to).order('statement_date',{ascending:false}),
-    supabase.from('stock_daily_receipts').select('id,receipt_date,category,stock_daily_receipt_items(id,item_name,unit,quantity,notes)').eq('branch_id',profile.branch_id).gte('receipt_date',from).lte('receipt_date',to).order('receipt_date',{ascending:false}),
-    supabase.from('violations').select('id,subject,violator_name,description,status,attachment_path,created_at').eq('branch_id',profile.branch_id).gte('created_at',from+'T00:00:00').lte('created_at',to+'T23:59:59').order('created_at',{ascending:false})
-   ]);
-   const bad=[i,v,r,rec,x].find(q=>q.error);if(bad)throw bad.error;
-   Data({invoices:i.data||[],vouchers:v.data||[],requested:r.data||[],received:rec.data||[],violations:x.data||[]});
+   const nextData={invoices:[],vouchers:[],requested:[],received:[],violations:[]};
+   const jobs=[];
+   const wantsInvoices=['all','delivery','nutrition','customers'].includes(section);
+   if(wantsInvoices){
+    let q=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,delivery_phone,nutrition_employee,nutrition_meal,total,issue_date,created_at,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).gte('issue_date',from).lte('issue_date',to).order('issue_date',{ascending:false}).limit(1000);
+    if(section==='delivery'||section==='customers')q=q.eq('invoice_type','delivery');
+    if(section==='nutrition')q=q.eq('invoice_type','nutrition');
+    jobs.push(['invoices',q]);
+   }
+   if(['all','finance'].includes(section)){
+    jobs.push(['vouchers',supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,cash_box_id,description,payment_method,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method)').eq('branch_id',profile.branch_id).gte('voucher_date',from).lte('voucher_date',to).order('voucher_date',{ascending:false}).limit(1000)]);
+   }
+   if(['all','warehouse'].includes(section)){
+    jobs.push(['requested',supabase.from('stock_daily_statements').select('id,statement_date,category,status,stock_daily_statement_items(id,item_name,unit,requested_quantity,received_quantity,requested_notes,received_notes)').eq('branch_id',profile.branch_id).gte('statement_date',from).lte('statement_date',to).order('statement_date',{ascending:false}).limit(1000)]);
+    jobs.push(['received',supabase.from('stock_daily_receipts').select('id,receipt_date,category,stock_daily_receipt_items(id,item_name,unit,quantity,notes)').eq('branch_id',profile.branch_id).gte('receipt_date',from).lte('receipt_date',to).order('receipt_date',{ascending:false}).limit(1000)]);
+   }
+   if(['all','violations'].includes(section)){
+    const startIso=new Date(from+'T00:00:00+03:00').toISOString();
+    const endDate=new Date(to+'T00:00:00+03:00');endDate.setDate(endDate.getDate()+1);
+    jobs.push(['violations',supabase.from('violations').select('id,subject,violator_name,description,status,attachment_path,created_at').eq('branch_id',profile.branch_id).gte('created_at',startIso).lt('created_at',endDate.toISOString()).order('created_at',{ascending:false}).limit(1000)]);
+   }
+   const results=await Promise.all(jobs.map(async ([key,query])=>({key,result:await query})));
+   const bad=results.find(x=>x.result.error);if(bad)throw bad.result.error;
+   results.forEach(({key,result})=>{nextData[key]=result.data||[]});
+   Data(nextData);
   }catch(e){ErrorMsg('تعذر تحميل التقارير: '+e.message)}
   finally{Busy(false)}
  }
- useEffect(()=>{load()},[]);
+ useEffect(()=>{load()},[section]);
  const invoices=data.invoices, vouchers=data.vouchers;
  const delivery=invoices.filter(x=>x.invoice_type==='delivery'),nutrition=invoices.filter(x=>x.invoice_type==='nutrition');
  const payments=vouchers.filter(x=>x.voucher_type==='payment'),receipts=vouchers.filter(x=>x.voucher_type==='receipt');
