@@ -92,3 +92,13 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
  .invoice-preview .receipt-brand small{font-size:9px!important}
  .invoice-preview .receipt-brand h2{font-size:13px!important}
 }
+
+.print-value{display:none}
+.receipt-settings{margin:12px 0;padding:12px;border:1px solid #e8e1d9;border-radius:12px}
+.receipt-settings summary{font-weight:800;cursor:pointer;color:#8f2330}
+.receipt-settings label{margin-top:8px}
+@media print{
+ .invoice-preview .print-value{display:inline!important;font-size:11px!important;font-weight:700!important;color:#000!important}
+ .invoice-preview .receipt-settings{display:none!important}
+ .invoice-preview .line-note{display:none!important}
+}
