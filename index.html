@@ -203,7 +203,10 @@ body{background:linear-gradient(180deg,#F8F3F4 0,#F5F6F8 240px);color:var(--text
 .bottom-nav-wrap{bottom:12px;left:14px;right:14px}.bottom-nav{max-width:430px;background:#202735;border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:7px;box-shadow:0 12px 30px rgba(20,28,42,.25)}.nav-btn{min-height:49px;border-radius:16px;font-size:.78rem}.nav-btn.active{background:linear-gradient(130deg,#BE123C,#881337);box-shadow:0 4px 12px rgba(190,18,60,.25)}
 .login-wrap{background:radial-gradient(circle at 85% 10%,#E11D48 0,#9F1239 38%,#3B1728 100%)}.login-card{border-radius:26px;box-shadow:0 25px 65px rgba(30,10,20,.28)}
 @media(max-width:360px){.grid-6{gap:9px}.tile-clean{min-height:130px;padding:14px 8px}.tile-label{font-size:.92rem}}
-  </style>
+  
+/* مركز التقارير الاحترافي */
+.reports-hero{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:22px;margin:2px 0 16px;border-radius:23px;color:#fff;background:linear-gradient(125deg,#202735,#4B1D31 58%,#9F1239);box-shadow:0 12px 26px rgba(80,24,48,.13)}.reports-kicker{font-size:.75rem;color:#FDA4AF;font-weight:900}.reports-hero h2{font-size:1.25rem;margin:6px 0}.reports-hero p{font-size:.82rem;color:#FCE7F3;margin:0}.reports-hero-icon{font-size:2.5rem;background:#ffffff1c;border-radius:18px;padding:12px}.reports-filter{border-top:4px solid #9F1239}.reports-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 14px}.report-stat{background:#fff;border:1px solid #ECEEF2;border-radius:17px;padding:13px;box-shadow:0 5px 16px rgba(24,33,47,.035)}.report-stat span,.report-stat small{display:block;color:#778195;font-size:.72rem}.report-stat strong{display:block;color:#881337;font-size:1.08rem;margin:7px 0}.report-menu{display:grid;grid-template-columns:1fr;gap:7px}.report-menu button{display:flex;align-items:center;gap:11px;text-align:right;background:#fff;border:1px solid #ECEEF2;border-radius:15px;padding:12px;color:#273244;font-family:inherit;cursor:pointer}.report-menu button:active{background:#FFF1F2}.report-menu-icon{width:42px;height:42px;display:grid;place-items:center;background:#FFF1F2;border-radius:13px;font-size:1.3rem}.report-menu b,.report-menu small{display:block}.report-menu b{font-size:.88rem}.report-menu small{font-size:.72rem;color:#778195;margin-top:3px}.report-arrow{margin-right:auto;color:#9F1239;font-size:1.5rem}.report-section-heading{font-weight:900;color:#881337;margin:17px 0 8px}.report-table-wrap{width:100%;overflow-x:auto}.report-table{min-width:650px}.report-table td,.report-table th{white-space:nowrap}.report-empty{text-align:center!important;color:#778195;padding:20px!important}.report-output-card{overflow:hidden}.report-output-card .card-head{align-items:center}@media(min-width:650px){.reports-summary{grid-template-columns:repeat(4,minmax(0,1fr))}.report-menu{grid-template-columns:1fr 1fr}}
+</style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -493,26 +496,37 @@ body{background:linear-gradient(180deg,#F8F3F4 0,#F5F6F8 240px);color:var(--text
 
       <!-- التقارير -->
       <section id="view-reports" class="hidden">
-        <div class="card">
-          <h3>تصفية التقارير</h3>
-          <div class="row-3">
-            <div><label>نوع التصفية</label><select id="r_mode" onchange="renderReports()"><option value="day">يوم محدد</option><option value="range">فترة (من - إلى)</option><option value="month">شهر</option></select></div>
-            <div><label>التاريخ / الشهر</label><input id="r_date1" type="date" onchange="renderReports()" /><input id="r_month" type="month" class="hidden" onchange="renderReports()" /></div>
+        <div class="reports-hero">
+          <div><div class="reports-kicker">مركز التقارير والتحليل</div><h2>تقارير جميع الأقسام</h2><p>استعرض النتائج التفصيلية وحدد أي فترة زمنية تريدها.</p></div>
+          <div class="reports-hero-icon">📊</div>
+        </div>
+        <div class="card reports-filter">
+          <div class="card-head"><h3 style="margin:0">الفترة الزمنية والتصفية</h3><button class="btn-outline btn-sm" onclick="resetReportFilters()">الفترة الحالية</button></div>
+          <div class="row">
+            <div><label>من تاريخ</label><input id="r_date1" type="date" onchange="renderReports()" /></div>
             <div><label>إلى تاريخ</label><input id="r_date2" type="date" onchange="renderReports()" /></div>
           </div>
-          <label>المستخدم</label>
-          <select id="r_user" onchange="renderReports()"><option value="ALL">كل المستخدمين</option></select>
+          <div class="row">
+            <div><label>القسم</label><select id="r_section" onchange="showReportSection(this.value)"><option value="all">كل الأقسام - التقرير الشامل</option><option value="delivery">التوصيل</option><option value="feeding">التغذية</option><option value="warehouse">المخازن</option><option value="violations">المخالفات</option><option value="ledger">الأستاذ العام وسندات الصرف</option><option value="journal">القيود اليومية</option><option value="customers">العملاء</option><option value="notes">الملاحظات</option></select></div>
+            <div><label>المستخدم</label><select id="r_user" onchange="renderReports()"><option value="ALL">كل المستخدمين</option></select></div>
+          </div>
+          <button class="btn" onclick="renderReports()">عرض التقارير حسب الفترة</button>
         </div>
-        <div class="card menu-list">
-          <div class="menu-row" onclick="showReportSection('delivery')"><span>1- تقارير التوصيل والعملاء</span><span>◀</span></div>
-          <div class="menu-row" onclick="showReportSection('customers')"><span>العملاء وعدد طلباتهم</span><span>◀</span></div>
-          <div class="menu-row" onclick="showReportSection('feeding')"><span>2- تقارير التغذية</span><span>◀</span></div>
-          <div class="menu-row" onclick="showReportSection('warehouse')"><span>3- تقارير المخازن</span><span>◀</span></div>
-          <div class="menu-row" onclick="showReportSection('violations')"><span>4- تقارير المخالفات</span><span>◀</span></div>
-          <div class="menu-row" onclick="showReportSection('ledger')"><span>5- تقارير الأستاذ العام</span><span>◀</span></div>
-          <div class="menu-row" onclick="showReportSection('notes')"><span>6- تقارير الملاحظات</span><span>◀</span></div>
+        <div id="reportSummary" class="reports-summary"></div>
+        <div class="card reports-menu-card"><div class="card-head"><h3 style="margin:0">التقارير التفصيلية</h3><span class="pill">اختر القسم</span></div>
+          <div class="reports-menu">
+            <button onclick="showReportSection('all')"><span class="report-menu-icon">📊</span><span><b>التقرير الشامل</b><small>ملخص جميع الأقسام</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('delivery')"><span class="report-menu-icon">🛵</span><span><b>تقارير التوصيل</b><small>الفواتير والوجبات والإجماليات</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('feeding')"><span class="report-menu-icon">🍽️</span><span><b>تقارير التغذية</b><small>الوجبات والعاملون والفواتير</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('warehouse')"><span class="report-menu-icon">📦</span><span><b>تقارير المخازن</b><small>المطلوب والواصل حسب القسم والصنف</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('violations')"><span class="report-menu-icon">📋</span><span><b>تقارير المخالفات</b><small>الأنواع والخصومات والعاملون</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('ledger')"><span class="report-menu-icon">🧾</span><span><b>الأستاذ العام وسندات الصرف</b><small>المستفيدون والصناديق والمبالغ</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('journal')"><span class="report-menu-icon">📒</span><span><b>القيود اليومية</b><small>الحسابات المدينة والدائنة</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('customers')"><span class="report-menu-icon">👥</span><span><b>تقارير العملاء</b><small>عدد الطلبات وإجمالي المشتريات</small></span><span class="report-arrow">‹</span></button>
+            <button onclick="showReportSection('notes')"><span class="report-menu-icon">📝</span><span><b>تقارير الملاحظات</b><small>سجل الملاحظات خلال الفترة</small></span><span class="report-arrow">‹</span></button>
+          </div>
         </div>
-        <div id="reportOutput" class="card hidden"></div>
+        <div class="card report-output-card"><div class="card-head"><h3 id="reportTitle" style="margin:0">التقرير الشامل</h3><div style="display:flex;gap:6px"><button class="btn-outline btn-sm" onclick="printCurrentReport()">طباعة / PDF</button><button class="btn btn-sm" onclick="exportCurrentReport()">تصدير CSV</button></div></div><div id="reportOutput"></div></div>
       </section>
 
       <!-- الملف -->
@@ -1087,52 +1101,136 @@ body{background:linear-gradient(180deg,#F8F3F4 0,#F5F6F8 240px);color:var(--text
       }).join('') || 'لا يوجد عملاء.';
     }
 
-    /* التقارير */
+    /* التقارير الشاملة */
     function initReportFilters() {
       const d = todayKey();
       if (!$('r_date1').value) $('r_date1').value = d;
       if (!$('r_date2').value) $('r_date2').value = d;
-      if (!$('r_month').value) $('r_month').value = d.slice(0, 7);
       $('r_user').innerHTML = '<option value="ALL">كل المستخدمين</option>' + db.users.map(u => `<option value="${u.username}">${u.username}</option>`).join('');
+      if (!$('r_section').value) $('r_section').value = 'all';
+      activeReportSection = $('r_section').value || 'all';
+    }
+    function resetReportFilters() {
+      $('r_date1').value = $('r_date2').value = todayKey();
+      $('r_user').value = 'ALL';
+      renderReports();
+    }
+    function reportRange() {
+      const from = $('r_date1').value || '0000-01-01';
+      const to = $('r_date2').value || '9999-12-31';
+      return { from, to };
     }
     function matchFilter(day, user) {
-      const mode = $('r_mode').value;
-      const uSel = $('r_user').value;
-      if (uSel !== 'ALL' && user !== uSel) return false;
-      if (!day) return true;
-      if (mode === 'day') return day === $('r_date1').value;
-      if (mode === 'month') return day.startsWith($('r_month').value);
-      return day >= $('r_date1').value && day <= $('r_date2').value;
+      const {from,to}=reportRange();
+      const selected=$('r_user').value;
+      return !!day && day >= from && day <= to && (selected === 'ALL' || user === selected);
     }
-    function showReportSection(sec) { activeReportSection = sec; $('reportOutput').classList.remove('hidden'); renderReports(); }
+    function filteredInvoices(list) { return (list || []).filter(x => matchFilter(x.day,x.user)); }
+    function fmtMoney(n) { return (Number(n)||0).toLocaleString('en-US') + ' ر.ي'; }
+    function reportTable(headers, rows, empty='لا توجد بيانات في الفترة المحددة') {
+      return `<div class="report-table-wrap"><table class="data-tbl report-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(v=>`<td>${v ?? '-'}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}" class="report-empty">${empty}</td></tr>`}</tbody></table></div>`;
+    }
+    function reportCard(label,value,sub='') {
+      return `<div class="report-stat"><span>${label}</span><strong>${value}</strong><small>${sub}</small></div>`;
+    }
+    function showReportSection(sec) {
+      activeReportSection=sec;
+      $('r_section').value=sec;
+      renderReports();
+      $('reportOutput').scrollIntoView({behavior:'smooth',block:'start'});
+    }
+    function getWarehouseReportRows() {
+      const rows=[];
+      ['requested','arrived'].forEach(mode=>{
+        Object.entries(db.warehouse[mode]||{}).forEach(([day,bucket])=>{
+          if(!matchFilter(day,'')) return;
+          const userSelected=$('r_user').value;
+          ['veg','fruit','dry'].forEach(cat=>{
+            (bucket[cat]||[]).forEach(x=>{
+              if(userSelected!=='ALL' && x.user!==userSelected) return;
+              rows.push([day,mode==='requested'?'مطلوب':'واصل',cat==='veg'?'الخضروات':cat==='fruit'?'الفواكه':'المواد الجافة',x.name,x.qty,x.unit,x.note||'-',x.user||'-']);
+            });
+          });
+        });
+      });
+      return rows;
+    }
     function renderReports() {
-      if ($('reportOutput').classList.contains('hidden')) return;
-      const out = $('reportOutput');
-      if (activeReportSection === 'delivery') {
-        const rows = db.deliveryInvoices.filter(x => matchFilter(x.day, x.user));
-        out.innerHTML = '<h3>تقارير التوصيل</h3>' + rows.map(x => `<div class="item"><span>${x.id} - ${x.name || x.phone} (${x.date})</span><strong>${x.printed ? x.total : 'معلقة'}</strong></div>`).join('');
-      } else if (activeReportSection === 'customers') {
-        out.innerHTML = '<h3>العملاء وعدد طلباتهم</h3>' + Object.entries(db.customers).map(([ph, c]) => {
-          const invs = db.deliveryInvoices.filter(x => x.phone === ph && matchFilter(x.day, x.user));
-          return `<div class="item"><span>${c.name || '-'} (${ph})</span><strong>${invs.length} طلب</strong></div>`;
-        }).join('');
-      } else if (activeReportSection === 'feeding') {
-        const rows = db.feedingInvoices.filter(x => matchFilter(x.day, x.user));
-        out.innerHTML = '<h3>تقارير التغذية</h3>' + rows.map(x => `<div class="item"><span>${x.id} - ${x.worker} (${x.meal})</span><strong>${x.printed ? x.total : 'معلقة'}</strong></div>`).join('');
-      } else if (activeReportSection === 'warehouse') {
-        const day = $('r_date1').value || todayKey();
-        const b = db.warehouse.requested[day] || { veg: [], fruit: [], dry: [] };
-        out.innerHTML = `<h3>تقارير المخازن (${day})</h3>` + ['veg','fruit','dry'].map(k => `<div class="item"><span>${k}</span><strong>${(b[k] || []).length} صنف</strong></div>`).join('');
-      } else if (activeReportSection === 'violations') {
-        const rows = db.violations.filter(x => matchFilter(x.day, x.user));
-        out.innerHTML = '<h3>تقارير المخالفات</h3>' + rows.map(x => `<div class="item"><span>${x.worker} (${x.type})</span><strong>-${x.amount}</strong></div>`).join('');
-      } else if (activeReportSection === 'ledger') {
-        const rows = (db.ledgerByDay[$('r_date1').value || todayKey()] || []).filter(x => $('r_user').value === 'ALL' || x.user === $('r_user').value);
-        out.innerHTML = '<h3>تقارير الأستاذ العام</h3>' + rows.map(x => `<div class="item"><span>${x.payee} (${x.box})</span><strong>${x.amount}</strong></div>`).join('');
-      } else {
-        const rows = db.notes.filter(x => matchFilter(x.day, x.user));
-        out.innerHTML = '<h3>تقارير الملاحظات</h3>' + rows.map(x => `<div class="item"><span>${x.text}</span><strong>${x.date}</strong></div>`).join('');
+      if (!$('reportOutput')) return;
+      const section=activeReportSection||'all';
+      const deliveries=filteredInvoices(db.deliveryInvoices).filter(x=>x.printed);
+      const deliveryPending=filteredInvoices(db.deliveryInvoices).filter(x=>!x.printed);
+      const feeding=filteredInvoices(db.feedingInvoices).filter(x=>x.printed);
+      const feedingPending=filteredInvoices(db.feedingInvoices).filter(x=>!x.printed);
+      const warehouse=getWarehouseReportRows();
+      const violations=(db.violations||[]).filter(x=>matchFilter(x.day,x.user));
+      const ledger=Object.entries(db.ledgerByDay||{}).flatMap(([day,items])=>(items||[]).filter(x=>matchFilter(day,x.user)).map(x=>({...x,day})));
+      const journals=(db.journalEntries||[]).filter(x=>matchFilter(x.day,x.user));
+      const notes=(db.notes||[]).filter(x=>matchFilter(x.day,x.user));
+      const customers=Object.entries(db.customers||{}).map(([phone,customer])=>{
+        const invs=deliveries.filter(x=>x.phone===phone);
+        return {phone,customer,count:invs.length,total:invs.reduce((s,x)=>s+(Number(x.total)||0),0)};
+      }).filter(x=>x.count>0);
+      const dTotal=deliveries.reduce((s,x)=>s+(Number(x.total)||0),0);
+      const fTotal=feeding.reduce((s,x)=>s+(Number(x.total)||0),0);
+      const lTotal=ledger.reduce((s,x)=>s+(Number(x.amount)||0),0);
+      const vTotal=violations.reduce((s,x)=>s+(Number(x.amount)||0),0);
+      const titles={all:'التقرير الشامل',delivery:'تقارير التوصيل',feeding:'تقارير التغذية',warehouse:'تقارير المخازن',violations:'تقارير المخالفات',ledger:'الأستاذ العام وسندات الصرف',journal:'تقارير القيود اليومية',customers:'تقارير العملاء',notes:'تقارير الملاحظات'};
+      $('reportTitle').textContent=titles[section]||titles.all;
+      $('reportSummary').innerHTML=[
+        reportCard('مبيعات التوصيل المعتمدة',fmtMoney(dTotal),deliveries.length+' فاتورة'),
+        reportCard('مبيعات التغذية المعتمدة',fmtMoney(fTotal),feeding.length+' فاتورة'),
+        reportCard('إجمالي سندات الصرف',fmtMoney(lTotal),ledger.length+' بيان'),
+        reportCard('إجمالي الخصومات',fmtMoney(vTotal),violations.length+' مخالفة')
+      ].join('');
+      const invoiceRows=list=>list.map(x=>[x.day,x.id,x.name||x.worker||x.phone||'-',x.meal||x.lines?.map(z=>z.name+' × '+z.qty).join('، ')||'-',x.user||'-',x.printed?'معتمدة':'معلقة',fmtMoney(x.total)]);
+      let html='';
+      if(section==='all') {
+        html='<div class="report-section-heading">ملخص الأداء خلال الفترة المحددة</div>'+reportTable(['القسم','عدد السجلات','الإجمالي'],[
+          ['التوصيل',deliveries.length+' معتمدة / '+deliveryPending.length+' معلقة',fmtMoney(dTotal)],
+          ['التغذية',feeding.length+' معتمدة / '+feedingPending.length+' معلقة',fmtMoney(fTotal)],
+          ['المخازن',warehouse.length+' حركة','-'],
+          ['المخالفات',violations.length,fmtMoney(vTotal)],
+          ['الأستاذ العام',ledger.length,fmtMoney(lTotal)],
+          ['القيود اليومية',journals.length,fmtMoney(journals.reduce((s,x)=>s+(Number(x.amount)||0),0))],
+          ['العملاء النشطون',customers.length,'-'],
+          ['الملاحظات',notes.length,'-']
+        ]);
+        html+='<div class="report-section-heading">تفاصيل فواتير التوصيل والتغذية المعتمدة</div>'+reportTable(['التاريخ','رقم الفاتورة','العميل / العامل','الوجبات / الأصناف','المستخدم','الحالة','الإجمالي'],invoiceRows([...deliveries,...feeding]));
+      } else if(section==='delivery'||section==='feeding') {
+        const list=section==='delivery'?filteredInvoices(db.deliveryInvoices):filteredInvoices(db.feedingInvoices);
+        html='<div class="report-section-heading">ملخص الفواتير</div>'+reportTable(['التاريخ','رقم الفاتورة','العميل / العامل','الأصناف والكميات','المستخدم','الحالة','الإجمالي'],invoiceRows(list));
+        html+='<div class="report-section-heading">تفصيل الأصناف المباعة</div>';
+        const lines=list.flatMap(inv=>(inv.lines||[]).map(x=>[inv.day,inv.id,x.name,x.qty,x.unit,fmtMoney(x.price),fmtMoney(x.qty*x.price),inv.printed?'معتمدة':'معلقة']));
+        html+=reportTable(['التاريخ','الفاتورة','الصنف','الكمية','الوحدة','سعر الوحدة','الإجمالي','الحالة'],lines);
+        html+=reportCard('إجمالي المعتمد',fmtMoney(list.filter(x=>x.printed).reduce((s,x)=>s+x.total,0)),list.filter(x=>x.printed).length+' فاتورة');
+      } else if(section==='warehouse') {
+        html='<div class="report-section-heading">حركة المخازن حسب الفترة والقسم</div>'+reportTable(['التاريخ','نوع الحركة','القسم','الصنف','الكمية','الوحدة','ملاحظات','المستخدم'],warehouse);
+      } else if(section==='violations') {
+        html='<div class="report-section-heading">سجل المخالفات والخصومات</div>'+reportTable(['التاريخ','العامل','نوع المخالفة','التفاصيل','المستخدم','قيمة الخصم'],violations.map(x=>[x.day,x.worker,x.type,x.note||'-',x.user||'-',fmtMoney(x.amount)]));
+      } else if(section==='ledger') {
+        html='<div class="report-section-heading">سندات الصرف المتعددة</div>'+reportTable(['التاريخ','المستفيد / البيان','الصندوق','الملاحظات','المستخدم','المبلغ'],ledger.map(x=>[x.day,x.payee,x.box,x.note||'-',x.user||'-',fmtMoney(x.amount)]));
+      } else if(section==='journal') {
+        html='<div class="report-section-heading">القيود اليومية</div>'+reportTable(['التاريخ','الحساب المدين','الحساب الدائن','البيان','المستخدم','المبلغ'],journals.map(x=>[x.day,x.debit,x.credit,x.desc||'-',x.user||'-',fmtMoney(x.amount)]));
+      } else if(section==='customers') {
+        html='<div class="report-section-heading">العملاء وطلبات التوصيل المعتمدة خلال الفترة</div>'+reportTable(['اسم العميل','رقم الهاتف','عدد الطلبات','إجمالي الطلبات'],customers.map(x=>[x.customer.name||'-',x.phone,x.count,fmtMoney(x.total)]));
+      } else if(section==='notes') {
+        html='<div class="report-section-heading">سجل الملاحظات</div>'+reportTable(['التاريخ','الملاحظة','المستخدم'],notes.map(x=>[x.day,x.text,x.user||'-']));
       }
+      $('reportOutput').innerHTML=html||'لا توجد بيانات في الفترة المحددة.';
+    }
+    function printCurrentReport() {
+      const area=$('printArea'); area.classList.add('wide');
+      area.innerHTML='<h2>الرومانسية - '+$('reportTitle').textContent+'</h2><p>الفترة: '+$('r_date1').value+' إلى '+$('r_date2').value+'</p>'+ $('reportOutput').innerHTML;
+      window.print();
+    }
+    function exportCurrentReport() {
+      const rows=[...$('reportOutput').querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>'"'+td.innerText.replace(/"/g,'""')+'"').join(','));
+      if(!rows.length) return notify('لا توجد بيانات لتصديرها');
+      const blob=new Blob(['\\uFEFF'+rows.join('\\n')],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob); const a=document.createElement('a');
+      a.href=url; a.download='تقرير-'+activeReportSection+'-'+$('r_date1').value+'-'+$('r_date2').value+'.csv'; a.click(); URL.revokeObjectURL(url);
+      notify('تم تصدير التقرير');
     }
 
     /* إدارة المستخدمين */
