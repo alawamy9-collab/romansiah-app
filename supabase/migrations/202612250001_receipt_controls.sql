@@ -1,0 +1,170 @@
+-- Receipt numbering, editable draft lines, branch receipt details and immutable printed invoices.
+alter table public.invoices
+  add column if not exists invoice_sequence integer,
+  add column if not exists daily_order_number text;
+alter table public.invoice_items
+  add column if not exists notes text;
+
+create table if not exists public.branch_receipt_settings (
+  branch_id uuid primary key references public.branches(id) on delete cascade,
+  restaurant_name text not null default 'الرومانسية',
+  restaurant_phone text,
+  restaurant_address text,
+  paper_width text not null default '80mm' check (paper_width in ('58mm','80mm')),
+  updated_at timestamptz not null default now()
+);
+alter table public.branch_receipt_settings enable row level security;
+drop policy if exists "read receipt settings in own branch" on public.branch_receipt_settings;
+create policy "read receipt settings in own branch" on public.branch_receipt_settings
+for select to authenticated using (branch_id=(select branch_id from public.my_profile()));
+grant select on public.branch_receipt_settings to authenticated;
+
+create or replace function public.save_branch_receipt_settings(
+  p_restaurant_name text,
+  p_restaurant_phone text,
+  p_restaurant_address text,
+  p_paper_width text default '80mm'
+) returns jsonb
+language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  if v_profile.role not in ('owner','manager') then raise exception 'ليس لديك صلاحية تعديل بيانات الفاتورة'; end if;
+  if coalesce(trim(p_restaurant_name),'')='' then raise exception 'اسم المطعم مطلوب'; end if;
+  if p_paper_width not in ('58mm','80mm') then raise exception 'عرض الورق غير صحيح'; end if;
+  insert into public.branch_receipt_settings(branch_id,restaurant_name,restaurant_phone,restaurant_address,paper_width)
+  values(v_profile.branch_id,trim(p_restaurant_name),nullif(trim(p_restaurant_phone),''),nullif(trim(p_restaurant_address),''),p_paper_width)
+  on conflict(branch_id) do update set restaurant_name=excluded.restaurant_name,
+    restaurant_phone=excluded.restaurant_phone,restaurant_address=excluded.restaurant_address,
+    paper_width=excluded.paper_width,updated_at=now();
+  return jsonb_build_object('success',true);
+end $$;
+grant execute on function public.save_branch_receipt_settings(text,text,text,text) to authenticated;
+
+create or replace function public.guard_printed_invoice()
+returns trigger language plpgsql set search_path=public
+as $$
+begin
+  if tg_op='DELETE' then
+    if old.status='printed' then raise exception 'الفاتورة المطبوعة نهائية ولا يمكن حذفها'; end if;
+    return old;
+  end if;
+  if old.status='printed' then raise exception 'الفاتورة المطبوعة نهائية ولا يمكن تعديلها'; end if;
+  return new;
+end $$;
+drop trigger if exists invoices_immutable_after_print on public.invoices;
+create trigger invoices_immutable_after_print before update or delete on public.invoices
+for each row execute function public.guard_printed_invoice();
+
+create or replace function public.guard_printed_invoice_item()
+returns trigger language plpgsql set search_path=public
+as $$
+declare v_invoice_id uuid; v_status text;
+begin
+  v_invoice_id:=case when tg_op='DELETE' then old.invoice_id else new.invoice_id end;
+  select status into v_status from public.invoices where id=v_invoice_id;
+  if v_status='printed' then raise exception 'أصناف الفاتورة المطبوعة لا يمكن تعديلها أو حذفها'; end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end $$;
+drop trigger if exists invoice_items_immutable_after_print on public.invoice_items;
+create trigger invoice_items_immutable_after_print before insert or update or delete on public.invoice_items
+for each row execute function public.guard_printed_invoice_item();
+
+create or replace function public.assign_daily_invoice_numbers()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+declare v_next integer; v_date date;
+begin
+  v_date:=coalesce(new.issue_date,current_date);
+  perform pg_advisory_xact_lock(hashtext(new.branch_id::text),hashtext(v_date::text));
+  select coalesce(max(invoice_sequence),0)+1 into v_next
+  from public.invoices
+  where branch_id=new.branch_id and issue_date=v_date;
+  new.invoice_sequence:=v_next;
+  new.daily_order_number:='ORD-'||to_char(v_date,'YYYYMMDD')||'-'||lpad(v_next::text,4,'0');
+  new.invoice_number:=(case new.invoice_type when 'delivery' then 'DEL-' when 'nutrition' then 'NUT-' when 'purchase' then 'PUR-' else 'INV-' end)
+    ||to_char(v_date,'YYYYMMDD')||'-'||lpad(v_next::text,4,'0');
+  return new;
+end $$;
+drop trigger if exists invoices_daily_numbering on public.invoices;
+create trigger invoices_daily_numbering before insert on public.invoices
+for each row execute function public.assign_daily_invoice_numbers();
+
+create or replace function public.save_draft_operational_invoice_items(
+  p_invoice_id uuid,
+  p_items jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_invoice public.invoices; v_item jsonb; v_total numeric(12,2);
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  select * into v_invoice from public.invoices
+  where id=p_invoice_id and branch_id=v_profile.branch_id and created_by=v_profile.id
+    and invoice_type in ('delivery','nutrition') for update;
+  if not found then raise exception 'الفاتورة غير موجودة أو لا تملك صلاحية تعديلها'; end if;
+  if v_invoice.status<>'draft' then raise exception 'لا يمكن تعديل الفاتورة بعد اعتماد طباعتها'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'يجب أن تحتوي الفاتورة على صنف واحد على الأقل'; end if;
+  select coalesce(sum((x->>'quantity')::numeric*coalesce((x->>'unit_price')::numeric,0)),0)
+  into v_total from jsonb_array_elements(p_items) x;
+  if v_total<=0 then raise exception 'إجمالي الفاتورة يجب أن يكون أكبر من صفر'; end if;
+  delete from public.invoice_items where invoice_id=p_invoice_id;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce(trim(v_item->>'item_name'),'')='' or coalesce((v_item->>'quantity')::numeric,0)<=0 then
+      raise exception 'اسم الصنف والكمية الصحيحة مطلوبان';
+    end if;
+    insert into public.invoice_items(invoice_id,item_name,quantity,unit,unit_price,notes)
+    values(p_invoice_id,trim(v_item->>'item_name'),(v_item->>'quantity')::numeric,
+      coalesce(nullif(trim(v_item->>'unit'),''),'حبة'),coalesce((v_item->>'unit_price')::numeric,0),
+      nullif(trim(v_item->>'notes'),''));
+  end loop;
+  update public.invoices set total=v_total,updated_at=now() where id=p_invoice_id;
+  return jsonb_build_object('id',p_invoice_id,'total',v_total,'invoice_sequence',v_invoice.invoice_sequence,
+    'daily_order_number',v_invoice.daily_order_number,'invoice_number',v_invoice.invoice_number);
+end $$;
+grant execute on function public.save_draft_operational_invoice_items(uuid,jsonb) to authenticated;
+
+create or replace function public.create_operational_invoice(
+  p_invoice_type text,p_customer_name text,p_phone text,p_address text,p_map_url text,p_meal text,p_items jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_id uuid; v_number text; v_sequence integer; v_order text;
+  v_total numeric(12,2); v_item jsonb;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found then raise exception 'الحساب غير مفعل أو لا يوجد ملف وظيفي'; end if;
+  if v_profile.branch_id is null then raise exception 'اربط حسابك بفرع أولاً'; end if;
+  if p_invoice_type not in ('delivery','nutrition') then raise exception 'نوع الفاتورة غير صحيح'; end if;
+  if p_invoice_type='delivery' and (coalesce(trim(p_phone),'')='' or coalesce(trim(p_address),'')='') then
+    raise exception 'رقم الهاتف والعنوان إجباريان'; end if;
+  if p_invoice_type='nutrition' and (coalesce(trim(p_customer_name),'')='' or p_meal not in ('breakfast','lunch','dinner')) then
+    raise exception 'اسم العامل ونوع الوجبة مطلوبان'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'أضف صنفاً واحداً على الأقل'; end if;
+  select coalesce(sum((x->>'quantity')::numeric*coalesce((x->>'unit_price')::numeric,0)),0)
+  into v_total from jsonb_array_elements(p_items) x;
+  if v_total<=0 then raise exception 'قيمة الفاتورة يجب أن تكون أكبر من صفر'; end if;
+  insert into public.invoices(branch_id,department_id,cash_box_id,created_by,invoice_type,status,customer_name,total,
+    issue_date,payment_method,delivery_phone,delivery_address,delivery_map_url,nutrition_employee,nutrition_meal)
+  values(v_profile.branch_id,v_profile.department_id,v_profile.cash_box_id,v_profile.id,p_invoice_type,'draft',
+    nullif(trim(p_customer_name),''),v_total,current_date,'cash',nullif(trim(p_phone),''),nullif(trim(p_address),''),
+    nullif(trim(p_map_url),''),case when p_invoice_type='nutrition' then nullif(trim(p_customer_name),'') end,p_meal)
+  returning id,invoice_number,invoice_sequence,daily_order_number into v_id,v_number,v_sequence,v_order;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce(trim(v_item->>'item_name'),'')='' or coalesce((v_item->>'quantity')::numeric,0)<=0 then
+      raise exception 'اسم الصنف والكمية الصحيحة مطلوبان'; end if;
+    insert into public.invoice_items(invoice_id,item_name,quantity,unit,unit_price,notes)
+    values(v_id,trim(v_item->>'item_name'),(v_item->>'quantity')::numeric,
+      coalesce(nullif(trim(v_item->>'unit'),''),'حبة'),coalesce((v_item->>'unit_price')::numeric,0),nullif(trim(v_item->>'notes'),''));
+  end loop;
+  return jsonb_build_object('id',v_id,'invoice_number',v_number,'invoice_sequence',v_sequence,
+    'daily_order_number',v_order,'total',v_total,'status','draft');
+end $$;
+grant execute on function public.create_operational_invoice(text,text,text,text,text,text,jsonb) to authenticated;
+
+alter table public.stock_daily_statement_items
+  add column if not exists requested_notes text,
+  add column if not exists received_notes text;
+
