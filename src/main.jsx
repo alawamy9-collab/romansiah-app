@@ -4,6 +4,7 @@ import{SpeechRecognition}from'@capacitor-community/speech-recognition';
 import{configured,supabase}from'./supabase';
 import{Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2,Wallet}from'lucide-react';
 import Operations from './operations';
+import { shareElementAsPdf } from './pdf';
 import'./style.css';
 const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Bike,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:UtensilsCrossed,color:'orange'},{id:'warehouse',title:'البضاعة',desc:'البضاعة المطلوبة والواصلة',icon:PackageOpen,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldCheck,color:'green'},{id:'documents',title:'الأستاذ العام',desc:'فواتير وسندات القبض والصرف والقيود المالية',icon:ReceiptText,color:'gold'}];
@@ -115,13 +116,7 @@ function Documents({profile}){
   }catch(e){ErrorMsg(e.message||'تعذر حفظ السند')}
   finally{Busy(false)}
  }
- function printLedgerList(){
-  document.body.classList.add('print-ledger-list');
-  const cleanup=()=>{document.body.classList.remove('print-ledger-list');window.removeEventListener('afterprint',cleanup)};
-  window.addEventListener('afterprint',cleanup);
-  requestAnimationFrame(()=>{try{window.print()}catch(e){cleanup();ErrorMsg('الطباعة غير مدعومة في هذا الإصدار من التطبيق')}});
-  setTimeout(cleanup,60000);
- }
+ async function printLedgerList(){try{await shareElementAsPdf(document.querySelector('.ledger-list'),{filename:'ledger-'+issueDate,title:'الأستاذ العام - '+issueDate})}catch(e){ErrorMsg(e.message||'تعذر إنشاء أو مشاركة ملف PDF')}}
  const shown=records.filter(r=>r.voucher_type===voucherType);
  return <><div className="page-title"><div><small>الحركة المالية اليومية</small><h1>الأستاذ العام</h1><p>سند قبض يومي وسند صرف يومي، ويضاف كل مستفيد كبند مستقل.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Success('');Party('');Amount('');Description('');Show(true)}}><Plus/> إضافة مستفيد</button></div>
  <div className="ledger-date-bar"><label>تاريخ السندات<input type="date" value={issueDate} onChange={e=>ID(e.target.value)}/></label><button className="soft" onClick={()=>ID(localDate())}>اليوم</button></div>
@@ -168,13 +163,9 @@ function Reports({profile}){
  const sum=(arr,key)=>arr.reduce((a,x)=>a+Number(x[key]||0),0);
  const requested=data.requested.flatMap(x=>(x.stock_daily_statement_items||[]).map(y=>({...y,category:x.category,date:x.statement_date})));
  const received=data.received.flatMap(x=>(x.stock_daily_receipt_items||[]).map(y=>({...y,category:x.category,date:x.receipt_date})));
- function print(){
-  document.body.classList.add('print-reports');
-  const cleanup=()=>{document.body.classList.remove('print-reports');window.removeEventListener('afterprint',cleanup)};
-  window.addEventListener('afterprint',cleanup);requestAnimationFrame(()=>{try{window.print()}catch(e){cleanup();ErrorMsg('تعذر فتح الطباعة')}});setTimeout(cleanup,60000);
- }
+ async function print(){try{await shareElementAsPdf(document.querySelector('.reports-content'),{filename:'reports-'+from+'-'+to,title:'تقارير الرومانسية من '+from+' إلى '+to})}catch(e){ErrorMsg(e.message||'تعذر إنشاء أو مشاركة PDF')}}
  const categoryName={vegetables:'الخضروات',fruits:'الفواكه',dry_goods:'المواد الجافة'};
- return <><div className="page-title"><div><small>مركز التحليل والمتابعة</small><h1>التقارير</h1><p>تقارير التوصيل والتغذية والمخزون والأستاذ العام والمخالفات.</p></div><button className="soft pdf-action" onClick={print}><FileText/> طباعة / حفظ PDF</button></div>
+ return <div className="reports-content"><div className="page-title"><div><small>مركز التحليل والمتابعة</small><h1>التقارير</h1><p>تقارير التوصيل والتغذية والمخزون والأستاذ العام والمخالفات.</p></div><button className="soft pdf-action" onClick={print}><FileText/> طباعة / حفظ PDF</button></div>
  <section className="records report-filters"><label>من تاريخ<input type="date" value={from} onChange={e=>From(e.target.value)}/></label><label>إلى تاريخ<input type="date" value={to} onChange={e=>To(e.target.value)}/></label><button className="primary" disabled={busy} onClick={load}><RefreshCw/> {busy?'جارٍ إعداد التقارير…':'عرض التقارير'}</button></section>
  <div className="report-grid"><div className="report-card"><small>فواتير التوصيل</small><b>{delivery.length}</b><small>الإجمالي: {fmt(sum(delivery,'total'))}</small></div><div className="report-card"><small>فواتير التغذية</small><b>{nutrition.length}</b><small>الإجمالي: {fmt(sum(nutrition,'total'))}</small></div><div className="report-card"><small>سندات الصرف</small><b>{payments.length}</b><small>الإجمالي: {fmt(sum(payments,'amount'))}</small></div><div className="report-card"><small>سندات القبض</small><b>{receipts.length}</b><small>الإجمالي: {fmt(sum(receipts,'amount'))}</small></div><div className="report-card"><small>أصناف البضاعة المطلوبة</small><b>{requested.length}</b><small>إجمالي الكميات: {fmt(sum(requested,'requested_quantity'))}</small></div><div className="report-card"><small>أصناف البضاعة الواصلة</small><b>{received.length}</b><small>إجمالي الكميات: {fmt(sum(received,'quantity'))}</small></div><div className="report-card"><small>المخالفات</small><b>{data.violations.length}</b><small>خلال الفترة المحددة</small></div><div className="report-card"><small>صافي السندات</small><b>{fmt(sum(receipts,'amount')-sum(payments,'amount'))}</b><small>القبض ناقص الصرف</small></div></div>
  <section className="records report-section"><h2>تفاصيل التوصيل والتغذية</h2><table className="report-table"><thead><tr><th>التاريخ</th><th>رقم الفاتورة</th><th>القسم</th><th>العميل / المستفيد</th><th>الحالة</th><th>الإجمالي</th></tr></thead><tbody>{invoices.map(x=><tr key={x.id}><td>{x.issue_date}</td><td>{x.invoice_number}</td><td>{x.invoice_type==='delivery'?'التوصيل':x.invoice_type==='nutrition'?'التغذية':x.invoice_type}</td><td>{x.customer_name||'—'}</td><td>{x.status}</td><td>{fmt(x.total)}</td></tr>)}</tbody></table>{!invoices.length&&<p className="empty compact-empty">لا توجد فواتير في هذه الفترة.</p>}</section>
@@ -182,7 +173,7 @@ function Reports({profile}){
  <section className="records report-section"><h2>تفاصيل البضاعة الواصلة</h2><table className="report-table"><thead><tr><th>التاريخ</th><th>القسم</th><th>الصنف</th><th>الوحدة</th><th>الكمية الواصلة</th></tr></thead><tbody>{received.map((x,i)=><tr key={x.id||i}><td>{x.date}</td><td>{categoryName[x.category]||x.category}</td><td>{x.item_name}</td><td>{x.unit}</td><td>{fmt(x.quantity)}</td></tr>)}</tbody></table>{!received.length&&<p className="empty compact-empty">لا توجد بضاعة واصلة في هذه الفترة.</p>}</section>
  <section className="records report-section"><h2>الأستاذ العام · سندات القبض والصرف</h2><table className="report-table"><thead><tr><th>التاريخ</th><th>رقم السند</th><th>النوع</th><th>المستفيد</th><th>المبلغ</th><th>البيان</th></tr></thead><tbody>{vouchers.flatMap(v=>(v.financial_voucher_lines||[]).map(line=><tr key={line.id}><td>{v.voucher_date}</td><td>{v.voucher_number}</td><td>{v.voucher_type==='payment'?'صرف':'قبض'}</td><td>{line.party_name}</td><td>{fmt(line.amount)}</td><td>{line.description}</td></tr>))}</tbody></table>{!vouchers.length&&<p className="empty compact-empty">لا توجد سندات في هذه الفترة.</p>}</section>
  <section className="records report-section"><h2>سجل المخالفات</h2><table className="report-table"><thead><tr><th>التاريخ</th><th>اسم المخالف</th><th>وصف المخالفة</th><th>المرفق</th></tr></thead><tbody>{data.violations.map(x=><tr key={x.id}><td>{new Date(x.created_at).toLocaleDateString('en-CA')}</td><td>{x.violator_name||x.subject}</td><td>{x.description}</td><td>{x.attachment_path?'مرفق محفوظ':'—'}</td></tr>)}</tbody></table>{!data.violations.length&&<p className="empty compact-empty">لا توجد مخالفات في هذه الفترة.</p>}</section>
- {error&&<div className="alert">{error}</div>}</>;
+ {error&&<div className="alert">{error}</div>}</div>;
 }
 
 function App(){
