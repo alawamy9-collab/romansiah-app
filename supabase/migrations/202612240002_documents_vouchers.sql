@@ -3,6 +3,9 @@
 
 create sequence if not exists public.invoice_number_seq;
 
+alter table public.invoices drop constraint if exists invoices_invoice_type_check;
+alter table public.invoices add constraint invoices_invoice_type_check check (invoice_type in ('delivery','nutrition','purchase','other'));
+
 alter table public.invoices
   add column if not exists invoice_number text,
   add column if not exists issue_date date not null default current_date,
@@ -72,7 +75,7 @@ begin
   where id = auth.uid() and is_active = true;
   if not found then raise exception 'الحساب غير مفعل أو لا يوجد ملف وظيفي'; end if;
   if v_profile.branch_id is null then raise exception 'يجب ربط المستخدم بفرع قبل إنشاء الفاتورة'; end if;
-  if p_invoice_type not in ('delivery','nutrition') then raise exception 'نوع الفاتورة غير صحيح'; end if;
+  if p_invoice_type not in ('delivery','nutrition','purchase') then raise exception 'نوع الفاتورة غير صحيح'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'أضف صنفاً واحداً على الأقل';
   end if;
@@ -81,7 +84,7 @@ begin
     into v_total from jsonb_array_elements(p_items) x;
   if v_total <= 0 then raise exception 'إجمالي الفاتورة يجب أن يكون أكبر من صفر'; end if;
 
-  v_number := case when p_invoice_type='delivery' then 'DEL-' else 'NUT-' end
+  v_number := case when p_invoice_type='delivery' then 'DEL-' when p_invoice_type='nutrition' then 'NUT-' else 'PUR-' end
     || to_char(current_date,'YYMMDD') || '-' || lpad(nextval('public.invoice_number_seq')::text,5,'0');
 
   insert into public.invoices
@@ -156,3 +159,17 @@ drop policy if exists "read financial vouchers in own branch" on public.financia
 create policy "read financial vouchers in own branch"
 on public.financial_vouchers for select to authenticated
 using (branch_id = (select branch_id from public.my_profile()));
+
+-- Read access is limited to the signed-in user's active branch.
+drop policy if exists "read invoices in own branch" on public.invoices;
+create policy "read invoices in own branch" on public.invoices
+for select to authenticated using (branch_id = (select branch_id from public.my_profile()));
+
+drop policy if exists "read invoice items in own branch" on public.invoice_items;
+create policy "read invoice items in own branch" on public.invoice_items
+for select to authenticated using (
+  exists (select 1 from public.invoices i
+    where i.id = invoice_id and i.branch_id = (select branch_id from public.my_profile()))
+);
+
+grant select on public.invoices, public.invoice_items to authenticated;
