@@ -51,7 +51,20 @@ jobs:
 
       - name: Enable runtime permissions for microphone, camera and media
         run: |
-          sed -i '/<application/i\\    <uses-permission android:name="android.permission.RECORD_AUDIO" />\\n    <uses-permission android:name="android.permission.CAMERA" />\\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\\n    <uses-feature android:name="android.hardware.camera" android:required="false" />' android/app/src/main/AndroidManifest.xml
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          content = p.read_text()
+          permissions = """    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+          """
+          if "android.permission.RECORD_AUDIO" not in content:
+              content = content.replace("<application", permissions + "\\n    <application", 1)
+              p.write_text(content)
+          PY
 
       - name: Apply Arabic launcher icon
         run: |
