@@ -149,7 +149,7 @@ begin
   insert into public.invoices(branch_id,department_id,cash_box_id,created_by,invoice_type,status,customer_name,total,
     issue_date,payment_method,delivery_phone,delivery_address,delivery_map_url,nutrition_employee,nutrition_meal)
   values(v_profile.branch_id,v_profile.department_id,v_profile.cash_box_id,v_profile.id,p_invoice_type,'draft',
-    nullif(trim(p_customer_name),''),v_total,current_date,'cash',nullif(trim(p_phone),''),nullif(trim(p_address),''),
+    nullif(trim(p_customer_name),''),v_total,timezone('Asia/Aden',now())::date,'cash',nullif(trim(p_phone),''),nullif(trim(p_address),''),
     nullif(trim(p_map_url),''),case when p_invoice_type='nutrition' then nullif(trim(p_customer_name),'') end,p_meal)
   returning id,invoice_number,invoice_sequence,daily_order_number into v_id,v_number,v_sequence,v_order;
   for v_item in select * from jsonb_array_elements(p_items) loop
@@ -168,3 +168,69 @@ alter table public.stock_daily_statement_items
   add column if not exists requested_notes text,
   add column if not exists received_notes text;
 
+
+
+-- Save notes on requested and received stock lines.
+create or replace function public.add_daily_stock_request(
+  p_category text,p_statement_date date,p_items jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_statement_id uuid; v_item jsonb; v_existing public.stock_daily_statement_items;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  if p_category not in ('vegetables','fruits','dry_goods') then raise exception 'قسم البضاعة غير صحيح'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'أضف صنفاً واحداً على الأقل'; end if;
+  insert into public.stock_daily_statements(branch_id,statement_date,category,created_by)
+  values(v_profile.branch_id,coalesce(p_statement_date,timezone('Asia/Aden',now())::date),p_category,v_profile.id)
+  on conflict(branch_id,statement_date,category) do update set status='open'
+  returning id into v_statement_id;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce(trim(v_item->>'item_name'),'')='' or coalesce((v_item->>'quantity')::numeric,0)<=0 then
+      raise exception 'اسم الصنف والكمية الصحيحة مطلوبان'; end if;
+    select * into v_existing from public.stock_daily_statement_items
+      where statement_id=v_statement_id and item_name=trim(v_item->>'item_name') for update;
+    if found then
+      update public.stock_daily_statement_items
+      set requested_quantity=requested_quantity+(v_item->>'quantity')::numeric,
+          requested_notes=coalesce(nullif(trim(v_item->>'notes'),''),requested_notes)
+      where id=v_existing.id;
+    else
+      insert into public.stock_daily_statement_items(statement_id,inventory_item_id,item_name,unit,requested_quantity,requested_notes)
+      values(v_statement_id,nullif(v_item->>'inventory_item_id','')::uuid,trim(v_item->>'item_name'),
+        coalesce(nullif(trim(v_item->>'unit'),''),'حبة'),(v_item->>'quantity')::numeric,nullif(trim(v_item->>'notes'),''));
+    end if;
+  end loop;
+  return jsonb_build_object('id',v_statement_id,'status','open');
+end $$;
+
+create or replace function public.receive_daily_stock_items(
+  p_statement_id uuid,p_items jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_item jsonb; v_line public.stock_daily_statement_items; v_remaining numeric;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  if not exists(select 1 from public.stock_daily_statements where id=p_statement_id and branch_id=v_profile.branch_id) then
+    raise exception 'بيان البضاعة غير موجود'; end if;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    select i.* into v_line from public.stock_daily_statement_items i
+    join public.stock_daily_statements s on s.id=i.statement_id
+    where i.id=(v_item->>'item_id')::uuid and s.id=p_statement_id and s.branch_id=v_profile.branch_id for update of i;
+    if not found then raise exception 'الصنف غير موجود في هذا البيان'; end if;
+    v_remaining:=v_line.requested_quantity-v_line.received_quantity;
+    if (v_item->>'quantity')::numeric<=0 or (v_item->>'quantity')::numeric>v_remaining then
+      raise exception 'الكمية الواصلة أكبر من الكمية المتبقية للصنف: %',v_line.item_name; end if;
+    update public.stock_daily_statement_items
+      set received_quantity=received_quantity+(v_item->>'quantity')::numeric,
+          received_notes=coalesce(nullif(trim(v_item->>'notes'),''),received_notes)
+      where id=v_line.id;
+  end loop;
+  update public.stock_daily_statements s set status=case
+    when not exists(select 1 from public.stock_daily_statement_items i where i.statement_id=s.id and i.received_quantity<i.requested_quantity) then 'received'
+    when exists(select 1 from public.stock_daily_statement_items i where i.statement_id=s.id and i.received_quantity>0) then 'partially_received'
+    else 'open' end
+  where s.id=p_statement_id;
+  return jsonb_build_object('id',p_statement_id,'status','updated');
+end $$;
