@@ -1143,7 +1143,7 @@ body{background:linear-gradient(180deg,#F8F3F4 0,#F5F6F8 240px);color:var(--text
       const rows=[];
       ['requested','arrived'].forEach(mode=>{
         Object.entries(db.warehouse[mode]||{}).forEach(([day,bucket])=>{
-          if(!matchFilter(day,'')) return;
+          const {from,to}=reportRange(); if(day<from || day>to) return;
           const userSelected=$('r_user').value;
           ['veg','fruit','dry'].forEach(cat=>{
             (bucket[cat]||[]).forEach(x=>{
@@ -1227,7 +1227,7 @@ body{background:linear-gradient(180deg,#F8F3F4 0,#F5F6F8 240px);color:var(--text
     function exportCurrentReport() {
       const rows=[...$('reportOutput').querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>'"'+td.innerText.replace(/"/g,'""')+'"').join(','));
       if(!rows.length) return notify('لا توجد بيانات لتصديرها');
-      const blob=new Blob(['\\uFEFF'+rows.join('\\n')],{type:'text/csv;charset=utf-8;'});
+      const blob=new Blob(['\uFEFF'+rows.join('\n')],{type:'text/csv;charset=utf-8;'});
       const url=URL.createObjectURL(blob); const a=document.createElement('a');
       a.href=url; a.download='تقرير-'+activeReportSection+'-'+$('r_date1').value+'-'+$('r_date2').value+'.csv'; a.click(); URL.revokeObjectURL(url);
       notify('تم تصدير التقرير');
