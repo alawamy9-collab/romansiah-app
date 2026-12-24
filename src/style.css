@@ -155,3 +155,19 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
  .stock-line-summary>b{font-size:12px}
  .stock-line-summary>span{font-size:11px}
 }
+
+.pdf-action{font-size:11px;background:#f0e9f3;color:#713b78;white-space:nowrap}
+@page stockA4{size:A4 portrait;margin:12mm}
+@page ledgerA4{size:A4 portrait;margin:12mm}
+@media print{
+ body.print-stock-list *{visibility:hidden!important}
+ body.print-stock-list .stock-statement-list,body.print-stock-list .stock-statement-list *{visibility:visible!important}
+ body.print-stock-list .stock-statement-list{page:stockA4;position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important}
+ body.print-stock-list .stock-statement-list .receive-action,body.print-stock-list .stock-statement-list .stock-line-actions,body.print-stock-list .stock-statement-list .stock-line-fields{display:none!important}
+ body.print-stock-list .stock-statement-head,body.print-stock-list .stock-line-summary{grid-template-columns:2fr .7fr .9fr 2fr!important}
+ body.print-stock-list .stock-statement{break-inside:avoid}
+ body.print-ledger-list *{visibility:hidden!important}
+ body.print-ledger-list .ledger-list,body.print-ledger-list .ledger-list *{visibility:visible!important}
+ body.print-ledger-list .ledger-list{page:ledgerA4;position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important}
+ body.print-ledger-list .pdf-action{display:none!important}
+}
