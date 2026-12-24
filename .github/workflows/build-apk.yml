@@ -7,6 +7,7 @@ on:
       - rebuild-v1
     paths:
       - 'src/**'
+      - 'public/**'
       - 'index.html'
       - 'package.json'
       - 'package-lock.json'
@@ -47,6 +48,25 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Apply Arabic launcher icon
+        run: |
+          npm install --no-save sharp
+          node --input-type=module -e "import sharp from 'sharp'; await sharp('public/icon.svg').resize(512,512).png().toFile('/tmp/romansiah-icon.png')"
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          cp /tmp/romansiah-icon.png android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
+          find android/app/src/main/res -type d -name 'mipmap-*' ! -name 'mipmap-anydpi-v26' -exec sh -c 'cp /tmp/romansiah-icon.png "$1/ic_launcher.png"; cp /tmp/romansiah-icon.png "$1/ic_launcher_round.png"' _ {} \;
+          if [ -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml ]; then
+            cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          fi
+          if [ -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml ]; then
+            cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          fi
 
       - name: Sync Capacitor
         run: npx cap sync android
