@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {SpeechRecognition} from '@capacitor-community/speech-recognition';
 import {supabase} from './supabase';
-import {Plus,Minus,Search,Printer,Trash2,PackageCheck,ClipboardList,RefreshCw,ArrowRight,CheckCircle2,Truck,Apple,Carrot,Boxes,Mic,Pencil} from 'lucide-react';
+import {Plus,Minus,Search,Printer,Trash2,PackageCheck,ClipboardList,RefreshCw,ArrowRight,CheckCircle2,Truck,Apple,Carrot,Boxes,Mic,Pencil,FileText} from 'lucide-react';
 
 const groups=[{id:'vegetables',name:'الخضروات',icon:Carrot,color:'green'},{id:'fruits',name:'الفواكه',icon:Apple,color:'orange'},{id:'dry_goods',name:'المواد الجافة',icon:Boxes,color:'blue'}];
 const stockUnits=category=>category==='dry_goods'?['جرام','كيلو','علبة','حبة','كيس']:['كيلو','جرام'];
