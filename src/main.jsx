@@ -3,8 +3,72 @@ import{createRoot}from'react-dom/client';
 import{configured,supabase}from'./supabase';
 import{Home,UserRound,ChartNoAxesCombined,Truck,Utensils,Warehouse,ShieldAlert,LogOut,LockKeyhole,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X}from'lucide-react';
 import'./style.css';
-const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Truck,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:Utensils,color:'orange'},{id:'warehouse',title:'المخزن',desc:'طلبات المواد والاستلام',icon:Warehouse,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldAlert,color:'purple'}];
+const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Truck,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:Utensils,color:'orange'},{id:'warehouse',title:'المخزن',desc:'طلبات المواد والاستلام',icon:Warehouse,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldAlert,color:'purple'},{id:'documents',title:'السندات والفواتير',desc:'فواتير البيع والشراء وسندات القبض والصرف',icon:FileText,color:'purple'}];
 const labels={draft:'مسودة',pending:'قيد الانتظار',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',partially_received:'استلام جزئي',received:'تم الاستلام',rejected:'مرفوض',open:'مفتوحة',reviewing:'قيد المراجعة',resolved:'تمت المعالجة',dismissed:'مغلقة'};
+
+function Documents({profile}){
+ const [kind,K]=useState('delivery'),[party,N]=useState(''),[notes,D]=useState(''),[payMethod,PM]=useState('cash'),[issueDate,ID]=useState(new Date().toISOString().slice(0,10));
+ const [items,Items]=useState([{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}]);
+ const [voucherType,VT]=useState('receipt'),[amount,AM]=useState(''),[description,DS]=useState(''),[voucherParty,VP]=useState('');
+ const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[show,Show]=useState(false),[tab,Tab]=useState('invoices');
+ async function refresh(){
+   const [i,v]=await Promise.all([
+     supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at').order('created_at',{ascending:false}).limit(40),
+     supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at').order('created_at',{ascending:false}).limit(40)
+   ]);
+   if(i.error||v.error) ErrorMsg('تعذر تحميل المستندات. تأكد من تنفيذ تحديث قاعدة البيانات. '+(i.error?.message||v.error?.message));
+   Records({invoices:i.data||[],vouchers:v.data||[]});
+ }
+ useEffect(()=>{refresh()},[]);
+ const total=items.reduce((a,x)=>a+(Number(x.quantity)||0)*(Number(x.unit_price)||0),0);
+ async function submit(e){
+   e.preventDefault();Busy(true);ErrorMsg('');
+   try{
+    if(tab==='invoices'){
+      const clean=items.filter(x=>x.item_name.trim()&&Number(x.quantity)>0);
+      if(!party.trim()) throw new Error(kind==='purchase'?'اسم المورد مطلوب':'اسم العميل أو الجهة مطلوب');
+      if(!clean.length) throw new Error('أضف صنفاً واحداً على الأقل');
+      const {data,error}=await supabase.rpc('create_invoice_with_items',{p_invoice_type:kind,p_customer_name:party,p_issue_date:issueDate,p_payment_method:payMethod,p_notes:notes,p_items:clean.map(x=>({item_name:x.item_name.trim(),quantity:Number(x.quantity),unit:x.unit,unit_price:Number(x.unit_price)}))});
+      if(error) throw error;
+      ErrorMsg('تم إنشاء الفاتورة رقم '+data.invoice_number);
+    }else{
+      const {data,error}=await supabase.rpc('create_financial_voucher',{p_voucher_type:voucherType,p_party_name:voucherParty,p_amount:Number(amount),p_description:description,p_voucher_date:issueDate,p_payment_method:payMethod,p_reference_number:null});
+      if(error) throw error;
+      ErrorMsg('تم إنشاء السند رقم '+data.voucher_number);
+    }
+    Show(false);await refresh();
+   }catch(e){ErrorMsg(e.message||'تعذر حفظ المستند');}
+   finally{Busy(false)}
+ }
+ const statusText={draft:'مسودة',pending:'بانتظار الاعتماد',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'};
+ return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>السندات والفواتير</h1><p>إنشاء ومتابعة فواتير البيع والشراء وسندات القبض والصرف.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Show(true)}}><Plus/> مستند جديد</button></div>
+ <div className="toolbar"><button className={tab==='invoices'?'soft selected':'soft'} onClick={()=>Tab('invoices')}>فواتير البيع والشراء</button><button className={tab==='vouchers'?'soft selected':'soft'} onClick={()=>Tab('vouchers')}>سندات القبض والصرف</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
+ <section className="records"><div className="records-head"><b>{tab==='invoices'?'الفواتير':'السندات المالية'}</b><small>{records[tab]?.length||0} مستند</small></div>
+ {(records[tab]||[]).length===0?<div className="empty"><FileText/><b>لا توجد مستندات بعد</b><small>ابدأ بإنشاء أول مستند.</small></div>:(records[tab]||[]).map(r=><div className="record" key={r.id}><FileText/><div><b>{r.invoice_number||r.voucher_number} · {r.customer_name||r.party_name}</b><small>{r.invoice_type==='delivery'?'فاتورة توصيل':r.invoice_type==='nutrition'?'فاتورة تغذية':r.invoice_type==='purchase'?'فاتورة مشتريات':r.voucher_type==='receipt'?'سند قبض':'سند صرف'} · {new Date(r.issue_date||r.voucher_date||r.created_at).toLocaleDateString('ar-YE')}</small></div><span className="status">{statusText[r.status]||r.status}</span><b>{Number(r.total??r.amount).toLocaleString('ar-YE')} ر.ي</b></div>)}
+ </section>
+ {show&&<div className="overlay" onClick={()=>Show(false)}><form className="modal" onSubmit={submit} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><small>مستند جديد</small><h2>إنشاء {tab==='invoices'?'فاتورة':'سند مالي'}</h2></div><button type="button" onClick={()=>Show(false)}><X/></button></div>
+ <label>نوع المستند<select value={tab==='invoices'?kind:voucherType} onChange={e=>tab==='invoices'?K(e.target.value):VT(e.target.value)}>{tab==='invoices'?<><option value="delivery">فاتورة توصيل</option><option value="nutrition">فاتورة تغذية</option><option value="purchase">فاتورة مشتريات</option></>:<><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></>}</select></label>
+ <label>التاريخ<input type="date" value={issueDate} onChange={e=>ID(e.target.value)} required/></label>
+ {tab==='invoices'?<>
+ <label>{kind==='purchase'?'اسم المورد':'اسم العميل / الجهة'}<input value={party} onChange={e=>N(e.target.value)} required/></label>
+ <div className="section-title"><div><h2>تفاصيل الأصناف</h2><p>أدخل الكمية وسعر الوحدة لكل صنف</p></div><button type="button" className="soft" onClick={()=>Items([...items,{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}])}><Plus/> صنف</button></div>
+ {items.map((it,i)=><div className="doc-line" key={i}><input placeholder="اسم الصنف" value={it.item_name} onChange={e=>Items(items.map((x,j)=>j===i?{...x,item_name:e.target.value}:x))}/><input type="number" min="0.001" step="0.001" placeholder="الكمية" value={it.quantity} onChange={e=>Items(items.map((x,j)=>j===i?{...x,quantity:e.target.value}:x))}/><input placeholder="الوحدة" value={it.unit} onChange={e=>Items(items.map((x,j)=>j===i?{...x,unit:e.target.value}:x))}/><input type="number" min="0" step="0.01" placeholder="السعر" value={it.unit_price} onChange={e=>Items(items.map((x,j)=>j===i?{...x,unit_price:e.target.value}:x))}/>{items.length>1&&<button type="button" className="soft" onClick={()=>Items(items.filter((_,j)=>j!==i))}><X/></button>}</div>)}
+ <div className="auto-note">إجمالي الفاتورة: <b>{total.toLocaleString('ar-YE')} ر.ي</b></div>
+ <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option><option value="credit">آجل</option></select></label>
+ <label>ملاحظات<textarea rows="2" value={notes} onChange={e=>D(e.target.value)}/></label>
+ </>:<>
+ <label>{voucherType==='receipt'?'استلمنا من':'صرفنا إلى'}<input value={voucherParty} onChange={e=>VP(e.target.value)} required/></label>
+ <label>المبلغ<input type="number" min="0.01" step="0.01" value={amount} onChange={e=>AM(e.target.value)} required/></label>
+ <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option></select></label>
+ <label>البيان<input value={description} onChange={e=>DS(e.target.value)} required/></label>
+ </>}
+ <div className="auto-note"><CheckCircle2/> يربط النظام المستند تلقائياً بفرعك وقسمك وصندوقك. تحفظ المستندات بحالة «بانتظار الاعتماد».</div>
+ {error&&<div className="alert">{error}</div>}
+ <div className="modal-actions"><button type="button" className="soft" onClick={()=>Show(false)}>إلغاء</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ المستند'}</button></div>
+ </form></div>}
+ </>;
+}
+
 function App(){
 const[session,S]=useState(null),[profile,P]=useState(null),[loading,L]=useState(true),[username,E]=useState(''),[password,W]=useState(''),[error,X]=useState(''),[busy,B]=useState(false),[page,T]=useState('home'),[active,A]=useState(null),[rows,R]=useState([]),[query,Q]=useState(''),[modal,M]=useState(false),[toast,Z]=useState(''),[form,F]=useState({subject:'',description:'',customer:'',total:'',notes:''});
 useEffect(()=>{if(!supabase){L(false);return}supabase.auth.getSession().then(({data})=>{S(data.session);if(data.session)loadProfile(data.session.user.id);else L(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{S(s);if(s)loadProfile(s.user.id);else{P(null);L(false)}});return()=>subscription.unsubscribe()},[]);
@@ -20,10 +84,11 @@ if(!session)return <div className="auth-screen"><div className="auth-intro"><div
 if(!profile)return <div className="splash"><div className="mark">ر</div><h2>الحساب بانتظار اعتماد المدير</h2><p>تم تسجيل الدخول، لكن ملف الموظف غير مرتبط بحسابك. اطلب من المدير إضافة ملفك وتحديد الفرع والقسم والصندوق.</p><button className="primary" onClick={logout}>تسجيل الخروج</button></div>;
 if(!profile.is_active)return <div className="splash"><h2>الحساب غير مفعّل</h2><button className="primary" onClick={logout}>تسجيل الخروج</button></div>;
 const first=(profile.full_name||'المستخدم').split(' ')[0],current=modules.find(x=>x.id===active);
-return <div className="app"><aside className="sidebar"><div className="sidebrand"><div className="mark mini">ر</div><div><b>الرومانسية</b><small>نظام الإدارة والتشغيل</small></div></div><small className="nav-caption">القائمة الرئيسية</small><button className={page==='home'?'navitem chosen':'navitem'} onClick={()=>{T('home');A(null)}}><Home/>الرئيسية</button>{modules.map(m=><button key={m.id} className={active===m.id?'navitem chosen':'navitem'} onClick={()=>load(m.id)}><m.icon/>{m.title}<ChevronLeft className="arr"/></button>)}<small className="nav-caption gap-top">الحساب</small><button className={page==='reports'?'navitem chosen':'navitem'} onClick={()=>T('reports')}><ChartNoAxesCombined/>التقارير</button><button className={page==='profile'?'navitem chosen':'navitem'} onClick={()=>T('profile')}><UserRound/>الملف الشخصي</button><div className="side-user"><span>{first[0]}</span><div><b>{profile.full_name}</b><small>{profile.role}</small></div><button onClick={logout}><LogOut/></button></div></aside>
+return <div className="app"><aside className="sidebar"><div className="sidebrand"><div className="mark mini">ر</div><div><b>الرومانسية</b><small>نظام الإدارة والتشغيل</small></div></div><small className="nav-caption">القائمة الرئيسية</small><button className={page==='home'?'navitem chosen':'navitem'} onClick={()=>{T('home');A(null)}}><Home/>الرئيسية</button>{modules.map(m=><button key={m.id} className={active===m.id?'navitem chosen':'navitem'} onClick={()=>m.id==='documents'?T('documents'):load(m.id)}><m.icon/>{m.title}<ChevronLeft className="arr"/></button>)}<small className="nav-caption gap-top">الحساب</small><button className={page==='reports'?'navitem chosen':'navitem'} onClick={()=>T('reports')}><ChartNoAxesCombined/>التقارير</button><button className={page==='profile'?'navitem chosen':'navitem'} onClick={()=>T('profile')}><UserRound/>الملف الشخصي</button><div className="side-user"><span>{first[0]}</span><div><b>{profile.full_name}</b><small>{profile.role}</small></div><button onClick={logout}><LogOut/></button></div></aside>
 <div className="main"><header><div><small>الرئيسية</small>{current&&<><ChevronLeft/><b>{current.title}</b></>}</div><div className="head-actions"><span>● الفرع الحالي</span><Bell/><i>{first[0]}</i></div></header><main className="content">
-{page==='home'&&<><section className="hero"><small>لوحة التحكم</small><h1>أهلاً، {first} 👋</h1><p>اختر القسم الذي تريد العمل عليه.</p><div className="hero-symbol"><Boxes/></div></section><div className="section-title"><div><h2>أقسام النظام</h2><p>عملياتك اليومية في مكان واحد</p></div><span>04 أقسام</span></div><div className="modules">{modules.map((m,i)=><button className="module" key={m.id} onClick={()=>load(m.id)}><span className={'module-icon '+m.color}><m.icon/></span><span className="module-text"><b>{m.title}</b><small>{m.desc}</small></span><em>0{i+1}</em><ArrowUpLeft/></button>)}</div><div className="notice"><CheckCircle2/><div><b>مساحة عمل موحدة</b><small>ستظهر هنا ملخصات النشاط بعد تفعيل العمليات والصلاحيات.</small></div></div></>}
+{page==='home'&&<><section className="hero"><small>لوحة التحكم</small><h1>أهلاً، {first} 👋</h1><p>اختر القسم الذي تريد العمل عليه.</p><div className="hero-symbol"><Boxes/></div></section><div className="section-title"><div><h2>أقسام النظام</h2><p>عملياتك اليومية في مكان واحد</p></div><span>04 أقسام</span></div><div className="modules">{modules.map((m,i)=><button className="module" key={m.id} onClick={()=>m.id==='documents'?T('documents'):load(m.id)}><span className={'module-icon '+m.color}><m.icon/></span><span className="module-text"><b>{m.title}</b><small>{m.desc}</small></span><em>0{i+1}</em><ArrowUpLeft/></button>)}</div><div className="notice"><CheckCircle2/><div><b>مساحة عمل موحدة</b><small>ستظهر هنا ملخصات النشاط بعد تفعيل العمليات والصلاحيات.</small></div></div></>}
 {page==='module'&&current&&<><div className="page-title"><div><small>إدارة العمليات</small><h1>{current.title}</h1><p>{current.desc}</p></div><button className="primary add" onClick={()=>M(true)}><Plus/> {active==='violations'?'تسجيل مخالفة':active==='warehouse'?'طلب بضاعة':'إنشاء عملية'}</button></div><div className="toolbar"><div className="search"><Search/><input value={query} onChange={e=>Q(e.target.value)} placeholder="ابحث في السجلات…"/></div><button className="soft" onClick={()=>load(active)}><RefreshCw/> تحديث</button></div><section className="records"><div className="records-head"><b>آخر العمليات</b><small>{filtered.length} سجل</small></div>{filtered.length===0?<div className="empty"><ClipboardList/><b>لا توجد عمليات لعرضها</b><small>ابدأ بإضافة أول عملية في هذا القسم.</small><button className="soft" onClick={()=>M(true)}><Plus/> إضافة عملية</button></div>:filtered.map(r=><div className="record" key={r.id}><FileText/><div><b>{r.subject||r.customer_name||(active==='warehouse'?'طلب مخزون':'عملية '+r.id.slice(0,7))}</b><small>{new Date(r.created_at).toLocaleDateString('ar-YE')} · {r.notes||r.description||'بدون ملاحظات'}</small></div><span className="status">{labels[r.status]||r.status||'جديد'}</span>{r.total>0&&<b>{Number(r.total).toLocaleString('ar-YE')} ر.ي</b>}</div>)}</section></>}
+{page==='documents'&&<Documents profile={profile}/>}
 {page==='profile'&&<><div className="page-title"><div><small>الحساب</small><h1>الملف الشخصي</h1><p>بيانات حسابك وارتباطك التشغيلي.</p></div></div><section className="profile"><div className="profile-avatar">{first[0]}</div><h2>{profile.full_name}</h2><span>{profile.role}</span><hr/><p>اسم المستخدم: {session.user.email?.split("@")[0]}</p><p>حالة الحساب: نشط</p><button className="soft" onClick={logout}><LogOut/> تسجيل الخروج</button></section></>}
 {page==='reports'&&<><div className="page-title"><div><small>مؤشرات الأداء</small><h1>التقارير</h1><p>ملخصات وتقارير العمليات حسب صلاحياتك.</p></div></div><section className="empty report"><ChartNoAxesCombined/><b>التقارير قيد التجهيز</b><small>ستظهر التقارير بعد تفعيل تسجيل العمليات.</small></section></>}
 </main></div><nav className="mobile-nav"><button onClick={()=>{T('home');A(null)}} className={page==='home'?'on':''}><Home/>الرئيسية</button><button onClick={()=>T('profile')} className={page==='profile'?'on':''}><UserRound/>الملف</button><button onClick={()=>T('reports')} className={page==='reports'?'on':''}><ChartNoAxesCombined/>التقارير</button></nav>
