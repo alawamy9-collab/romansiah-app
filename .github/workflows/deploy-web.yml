@@ -1,39 +1,42 @@
-# GitHub Pages deployment for the Romansiah web preview
-name: Deploy Romansiah Web Preview
-
+name: Deploy Romansiah Web App
 on:
   push:
-    branches: [main]
+    branches: [rebuild-v1]
     paths:
-      - 'preview/**'
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - 'vite.config.js'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
-
 permissions:
-  actions: read
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: true
-
 jobs:
-  deploy:
+  build-deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload site
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          path: ./preview
+          node-version: 22
+      - run: npm install
+      - name: Build app
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
