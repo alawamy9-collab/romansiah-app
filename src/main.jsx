@@ -68,64 +68,66 @@ function FileCenter({profile}){
 }
 
 function Documents({profile}){
- const [kind,K]=useState('delivery'),[party,N]=useState(''),[notes,D]=useState(''),[payMethod,PM]=useState('cash'),[issueDate,ID]=useState(localDate());
- const [items,Items]=useState([{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}]);
- const [voucherType,VT]=useState('payment'),[amount,AM]=useState(''),[description,DS]=useState(''),[voucherParty,VP]=useState(''),[voucherLines,VoucherLines]=useState([{party_name:'',amount:'',description:''}]),[voiceBusy,VoiceBusy]=useState(false);
- const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[show,Show]=useState(false),[tab,Tab]=useState('vouchers');
+ const [voucherType,VT]=useState('payment'),[issueDate,ID]=useState(localDate()),[party,Party]=useState(''),[amount,Amount]=useState(''),[description,Description]=useState(''),[payMethod,PM]=useState('cash'),[voiceBusy,VoiceBusy]=useState(false);
+ const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false);
  async function refresh(){
-   const [i,v]=await Promise.all([
-     supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at').order('created_at',{ascending:false}).limit(40),
-     supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at,financial_voucher_lines(id,line_number,party_name,amount,description)').order('created_at',{ascending:false}).limit(40)
-   ]);
-   if(i.error||v.error) ErrorMsg('تعذر تحميل المستندات. تأكد من تنفيذ تحديث قاعدة البيانات. '+(i.error?.message||v.error?.message));
-   Records({invoices:i.data||[],vouchers:v.data||[]});
+  const {data,error}=await supabase.from('financial_vouchers')
+   .select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method)')
+   .eq('voucher_date',issueDate).order('created_at',{ascending:true});
+  if(error)ErrorMsg('تعذر تحميل السندات: '+error.message);else Records(data||[]);
  }
- useEffect(()=>{refresh()},[]);
- const total=items.reduce((a,x)=>a+(Number(x.quantity)||0)*(Number(x.unit_price)||0),0);
- async function addVoucherVoice(){VoiceBusy(true);ErrorMsg('');try{const {available}=await SpeechRecognition.available();if(!available)throw new Error('التعرف الصوتي غير متاح على هذا الجهاز');const permission=await SpeechRecognition.requestPermissions();if(permission.speechRecognition!=='granted')throw new Error('يجب السماح باستخدام الميكروفون');const result=await SpeechRecognition.start({language:'ar-SA',maxResults:1,popup:true,partialResults:false});const phrase=((result.matches||[])[0]||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫،]/g,'.').trim();const match=phrase.match(/([0-9]+(?:\.[0-9]+)?)/);if(!match)throw new Error('اذكر اسم الطرف ثم المبلغ، مثال: محمد أحمد 5000 نقداً بالمكتب');const amount=Number(match[1]);const party=phrase.slice(0,match.index).trim();const description=phrase.slice(match.index+match[1].length).trim()||'دفعة نقدية';if(!party||amount<=0)throw new Error('لم أستطع تحديد اسم الطرف والمبلغ');const method=/تحويل|بنك|حوالة/.test(description)?'bank':'cash';PM(method);VoucherLines(old=>old.length===1&&!old[0].party_name&&!old[0].amount?[{party_name:party,amount:String(amount),description}]:[...old,{party_name:party,amount:String(amount),description}]);}catch(e){ErrorMsg(e.message||'تعذر تحويل الصوت إلى بند سند')}finally{VoiceBusy(false)}}
+ useEffect(()=>{refresh()},[issueDate]);
+ async function addVoucherVoice(){
+  VoiceBusy(true);ErrorMsg('');
+  try{
+   const {available}=await SpeechRecognition.available();if(!available)throw new Error('التعرف الصوتي غير متاح على هذا الجهاز');
+   const permission=await SpeechRecognition.requestPermissions();if(permission.speechRecognition!=='granted')throw new Error('يجب السماح باستخدام الميكروفون');
+   const result=await SpeechRecognition.start({language:'ar-SA',maxResults:1,popup:true,partialResults:false});
+   const phrase=((result.matches||[])[0]||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫،]/g,'.').trim();
+   const match=phrase.match(/([0-9]+(?:\.[0-9]+)?)/);if(!match)throw new Error('اذكر اسم المستفيد ثم المبلغ ثم البيان');
+   const n=Number(match[1]),name=phrase.slice(0,match.index).trim(),desc=phrase.slice(match.index+match[1].length).trim()||'دفعة نقدية';
+   if(!name||n<=0)throw new Error('لم أستطع تحديد اسم المستفيد والمبلغ');
+   Party(name);Amount(String(n));Description(desc);PM(/تحويل|بنك|حوالة/.test(desc)?'bank':'cash');
+  }catch(e){ErrorMsg(e.message||'تعذر تحويل الصوت إلى بيانات')}
+  finally{VoiceBusy(false)}
+ }
  async function submit(e){
-   e.preventDefault();Busy(true);ErrorMsg('');
-   try{
-     const cleanLines=voucherLines.filter(x=>x.party_name.trim()&&Number(x.amount)>0);
-     if(!cleanLines.length)throw new Error('أدخل اسم المستفيد والمبلغ على الأقل');
-     const {data,error}=await supabase.rpc('append_daily_multi_payment_voucher',{
-       p_voucher_date:issueDate,p_payment_method:payMethod,
-       p_lines:cleanLines.map(x=>({party_name:x.party_name.trim(),amount:Number(x.amount),description:x.description.trim()||'—',payment_method:payMethod}))
-     });
-     if(error)throw error;
-     ErrorMsg('تمت إضافة '+data.lines_added+' مستفيد إلى سند الصرف اليومي رقم '+data.voucher_number);
-     VoucherLines([{party_name:'',amount:'',description:''}]);
-     Show(false);await refresh();
-   }catch(e){ErrorMsg(e.message||'تعذر حفظ سند الصرف اليومي');}
-   finally{Busy(false)}
+  e.preventDefault();Busy(true);ErrorMsg('');Success('');
+  try{
+   const {data,error}=await supabase.rpc('append_daily_financial_voucher',{
+    p_voucher_type:voucherType,p_voucher_date:issueDate,p_party_name:party.trim(),
+    p_amount:Number(amount),p_description:description.trim(),p_payment_method:payMethod
+   });
+   if(error)throw error;
+   Success('تمت إضافة المستفيد إلى سند '+(voucherType==='payment'?'الصرف':'القبض')+' اليومي رقم '+data.voucher_number);
+   Party('');Amount('');Description('');Show(false);await refresh();
+  }catch(e){ErrorMsg(e.message||'تعذر حفظ السند')}
+  finally{Busy(false)}
  }
- function printLedgerList(){document.body.classList.add('print-ledger-list');window.print();document.body.classList.remove('print-ledger-list')}
- const statusText={draft:'مسودة',pending:'بانتظار الاعتماد',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'};
- return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>الأستاذ العام</h1><p>سند صرف يومي متعدد المستفيدين.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');VoucherLines([{party_name:'',amount:'',description:''}]);Show(true)}}><Plus/> مستند جديد</button></div>
- <div className="toolbar"><button className="soft selected">سند الصرف اليومي المتعدد</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
- <section className="records ledger-list"><div className="records-head"><b>سندات الصرف اليومية</b><small>{records[tab]?.length||0} مستند</small><button type="button" className="soft pdf-action" onClick={printLedgerList}><FileText/> حفظ / مشاركة PDF</button></div>
- {(records[tab]||[]).length===0?<div className="empty"><FileText/><b>لا توجد مستندات بعد</b><small>ابدأ بإنشاء أول مستند.</small></div>:(records[tab]||[]).map(r=><div className="record" key={r.id}><FileText/><div><b>{r.invoice_number||r.voucher_number} · {r.customer_name||r.party_name}</b><small>{r.invoice_type==='delivery'?'فاتورة توصيل':r.invoice_type==='nutrition'?'فاتورة تغذية':r.invoice_type==='purchase'?'فاتورة مشتريات':r.voucher_type==='receipt'?'سند قبض':'سند صرف'} · {new Date(r.issue_date||r.voucher_date||r.created_at).toLocaleDateString('ar-YE')}</small>{r.financial_voucher_lines?.map(line=><small key={line.id}>{line.party_name} · {Number(line.amount).toLocaleString('en-US')} · {line.description}</small>)}</div><span className="status">{statusText[r.status]||r.status}</span><b>{Number(r.total??r.amount).toLocaleString('en-US')}</b></div>)}
+ function printLedgerList(){
+  document.body.classList.add('print-ledger-list');
+  const cleanup=()=>{document.body.classList.remove('print-ledger-list');window.removeEventListener('afterprint',cleanup)};
+  window.addEventListener('afterprint',cleanup);
+  requestAnimationFrame(()=>{try{window.print()}catch(e){cleanup();ErrorMsg('الطباعة غير مدعومة في هذا الإصدار من التطبيق')}});
+  setTimeout(cleanup,60000);
+ }
+ const shown=records.filter(r=>r.voucher_type===voucherType);
+ return <><div className="page-title"><div><small>الحركة المالية اليومية</small><h1>الأستاذ العام</h1><p>سند قبض يومي وسند صرف يومي، ويضاف كل مستفيد كبند مستقل.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Success('');Party('');Amount('');Description('');Show(true)}}><Plus/> إضافة مستفيد</button></div>
+ <div className="ledger-date-bar"><label>تاريخ السندات<input type="date" value={issueDate} onChange={e=>ID(e.target.value)}/></label><button className="soft" onClick={()=>ID(localDate())}>اليوم</button></div>
+ <div className="toolbar ledger-type-tabs"><button className={'soft '+(voucherType==='payment'?'selected payment-selected':'')} onClick={()=>VT('payment')}>سند الصرف اليومي</button><button className={'soft '+(voucherType==='receipt'?'selected receipt-selected':'')} onClick={()=>VT('receipt')}>سند القبض اليومي</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
+ <section className="records ledger-list"><div className="records-head"><b>{voucherType==='payment'?'بيان سند الصرف':'بيان سند القبض'} · {issueDate}</b><button type="button" className="soft pdf-action" onClick={printLedgerList}><FileText/> حفظ / مشاركة PDF</button></div>
+ {shown.length===0?<div className="empty"><FileText/><b>لا توجد بنود لهذا التاريخ</b><small>اختر تاريخاً آخر لعرض سندات الأيام السابقة.</small></div>:shown.map(r=><div className="daily-voucher" key={r.id}><div className="daily-voucher-head"><b>{r.voucher_number}</b><span>{r.voucher_type==='payment'?'سند صرف يومي':'سند قبض يومي'}</span><b>{Number(r.amount).toLocaleString('en-US')}</b></div><div className="voucher-table-head"><span>اسم المستفيد</span><span>المبلغ</span><span>البيان</span></div>{(r.financial_voucher_lines||[]).sort((a,b)=>a.line_number-b.line_number).map(line=><div className="voucher-table-row" key={line.id}><b>{line.party_name}</b><b>{Number(line.amount).toLocaleString('en-US')}</b><span>{line.description}</span></div>)}</div>)}
  </section>
- {show&&<div className="overlay" onClick={()=>Show(false)}><form className="modal" onSubmit={submit} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><small>مستند جديد</small><h2>إضافة مستفيد إلى سند الصرف اليومي</h2></div><button type="button" onClick={()=>Show(false)}><X/></button></div>
- <div className="auto-note"><CheckCircle2/> جميع المستفيدين المضافين في هذا اليوم يُجمعون في سند صرف يومي واحد.</div>
- <label>التاريخ<input type="date" value={issueDate} onChange={e=>ID(e.target.value)} required/></label>
- {tab==='invoices'?<>
- <label>{kind==='purchase'?'اسم المورد':'اسم العميل / الجهة'}<input value={party} onChange={e=>N(e.target.value)} required/></label>
- <div className="section-title"><div><h2>تفاصيل الأصناف</h2><p>أدخل الكمية وسعر الوحدة لكل صنف</p></div><button type="button" className="soft" onClick={()=>Items([...items,{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}])}><Plus/> صنف</button></div>
- {items.map((it,i)=><div className="doc-line" key={i}><input placeholder="اسم الصنف" value={it.item_name} onChange={e=>Items(items.map((x,j)=>j===i?{...x,item_name:e.target.value}:x))}/><input type="number" min="0.001" step="0.001" placeholder="الكمية" value={it.quantity} onChange={e=>Items(items.map((x,j)=>j===i?{...x,quantity:e.target.value}:x))}/><input placeholder="الوحدة" value={it.unit} onChange={e=>Items(items.map((x,j)=>j===i?{...x,unit:e.target.value}:x))}/><input type="number" min="0" step="0.01" placeholder="السعر" value={it.unit_price} onChange={e=>Items(items.map((x,j)=>j===i?{...x,unit_price:e.target.value}:x))}/>{items.length>1&&<button type="button" className="soft" onClick={()=>Items(items.filter((_,j)=>j!==i))}><X/></button>}</div>)}
- <div className="auto-note">إجمالي الفاتورة: <b>{total.toLocaleString('en-US')}</b></div>
- <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option><option value="credit">آجل</option></select></label>
- <label>ملاحظات<textarea rows="2" value={notes} onChange={e=>D(e.target.value)}/></label>
- </>:<>
- <div className="section-title"><div><h2>تفاصيل المستفيد والمبلغ والملاحظات</h2><p>يمكن إضافة أكثر من طرف وبند في سند واحد.</p></div><button type="button" className="soft" onClick={()=>VoucherLines(old=>[...old,{party_name:'',amount:'',description:''}])}><Plus/> بند جديد</button></div>
- <button type="button" className="soft voice-voucher" disabled={voiceBusy} onClick={addVoucherVoice}><Mic/> {voiceBusy?'جارٍ الاستماع…':'إضافة بند بالصوت'}</button>
- {voucherLines.map((line,i)=><div className="voucher-line" key={i}><b>البند {i+1}</b><label>اسم المستفيد<input value={line.party_name} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,party_name:e.target.value}:x))} required/></label><label>المبلغ<input type="number" min="0.01" step="0.01" value={line.amount} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))} required/></label><label>ملاحظات<input value={line.description} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,description:e.target.value}:x))} required/></label>{voucherLines.length>1&&<button type="button" className="soft" onClick={()=>VoucherLines(old=>old.filter((x,j)=>j!==i))}><Trash2/> حذف البند</button>}</div>)}
+ {success&&<div className="auto-note">{success}</div>}{error&&<div className="alert">{error}</div>}
+ {show&&<div className="overlay" onClick={()=>Show(false)}><form className="modal" onSubmit={submit} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><small>{issueDate}</small><h2>{voucherType==='payment'?'إضافة مستفيد لسند الصرف اليومي':'إضافة مستفيد لسند القبض اليومي'}</h2></div><button type="button" onClick={()=>Show(false)}><X/></button></div>
+ <div className="auto-note"><CheckCircle2/> كل عملية حفظ تضيف مستفيداً واحداً إلى سند اليوم نفسه، ولا تنشئ سنداً جديداً.</div>
+ <label>اسم المستفيد<input value={party} onChange={e=>Party(e.target.value)} required placeholder="اسم المستفيد"/></label>
+ <label>المبلغ<input type="number" min="0.01" step="0.01" value={amount} onChange={e=>Amount(e.target.value)} required placeholder="0"/></label>
+ <label>البيان / الملاحظات<input value={description} onChange={e=>Description(e.target.value)} required placeholder="مثال: قيمة وقود"/></label>
  <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option></select></label>
- <div className="auto-note">إجمالي السند: <b>{voucherLines.reduce((a,x)=>a+(Number(x.amount)||0),0).toLocaleString('en-US')}</b></div>
- </>}
- <div className="auto-note"><CheckCircle2/> يربط النظام المستند تلقائياً بفرعك وقسمك وصندوقك. تحفظ المستندات بحالة «بانتظار الاعتماد».</div>
+ <button type="button" className="soft voice-voucher" disabled={voiceBusy} onClick={addVoucherVoice}><Mic/> {voiceBusy?'جارٍ الاستماع…':'إدخال بالصوت'}</button>
  {error&&<div className="alert">{error}</div>}
- <div className="modal-actions"><button type="button" className="soft" onClick={()=>Show(false)}>إلغاء</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ المستند'}</button></div>
+ <div className="modal-actions"><button type="button" className="soft" onClick={()=>Show(false)}>إلغاء</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'إضافة إلى السند اليومي'}</button></div>
  </form></div>}
  </>;
 }
