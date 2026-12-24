@@ -9,6 +9,64 @@ const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getM
 const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Bike,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:UtensilsCrossed,color:'orange'},{id:'warehouse',title:'البضاعة',desc:'البضاعة المطلوبة والواصلة',icon:PackageOpen,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldCheck,color:'green'},{id:'documents',title:'الأستاذ العام',desc:'فواتير وسندات القبض والصرف والقيود المالية',icon:ReceiptText,color:'gold'}];
 const labels={draft:'مسودة',pending:'قيد الانتظار',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',partially_received:'استلام جزئي',received:'تم الاستلام',rejected:'مرفوض',open:'مفتوحة',reviewing:'قيد المراجعة',resolved:'تمت المعالجة',dismissed:'مغلقة'};
 
+function FileCenter({profile}){
+ const [section,Section]=useState('home'),[users,Users]=useState([]),[boxes,BoxesList]=useState([]),[accounts,Accounts]=useState([]),[permissions,Permissions]=useState([]),[editing,Editing]=useState(null),[receipt,Receipt]=useState({restaurant_name:'الرومانسية',restaurant_phone:'',restaurant_address:'',paper_width:'80mm'}),[newBox,NewBox]=useState(''),[newCode,NewCode]=useState(''),[newAccount,NewAccount]=useState(''),[accountType,AccountType]=useState('expenses'),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
+ const manager=['owner','manager'].includes(profile.role);
+ const sections=[['delivery','التوصيل'],['nutrition','التغذية'],['warehouse','البضاعة'],['violations','المخالفات'],['documents','الأستاذ العام'],['settings','الإعدادات']];
+ async function refresh(){
+  const [u,b,a,p,r]=await Promise.all([
+   supabase.from('profiles').select('id,full_name,role,is_active,department_id,cash_box_id').eq('branch_id',profile.branch_id).order('full_name'),
+   supabase.from('cash_boxes').select('id,name,department_id,is_active').eq('branch_id',profile.branch_id).order('name'),
+   supabase.from('chart_of_accounts').select('id,account_code,account_name,account_type,parent_id,is_active').eq('branch_id',profile.branch_id).order('account_code'),
+   supabase.from('user_section_permissions').select('user_id,section_key,can_access').eq('branch_id',profile.branch_id),
+   supabase.from('branch_receipt_settings').select('restaurant_name,restaurant_phone,restaurant_address,paper_width').eq('branch_id',profile.branch_id).maybeSingle()
+  ]);
+  if(u.error||b.error||a.error||p.error)ErrorMsg((u.error||b.error||a.error||p.error).message);
+  Users(u.data||[]);BoxesList(b.data||[]);Accounts(a.data||[]);Permissions(p.data||[]);
+  if(r.data)Receipt(r.data);
+ }
+ useEffect(()=>{refresh()},[]);
+ async function saveUser(){
+  if(!editing)return;Busy(true);ErrorMsg('');Success('');
+  const {error}=await supabase.from('profiles').update({full_name:editing.full_name,role:editing.role,is_active:editing.is_active,cash_box_id:editing.cash_box_id||null}).eq('id',editing.id);
+  if(error)ErrorMsg(error.message);else{Success('تم تحديث بيانات المستخدم');await refresh()}
+  Busy(false);
+ }
+ async function savePermissions(){
+  if(!editing)return;Busy(true);ErrorMsg('');
+  const payload=sections.map(([section_key])=>({section_key,can_access:permissions.find(x=>x.user_id===editing.id&&x.section_key===section_key)?.can_access??true}));
+  const {error}=await supabase.rpc('save_user_section_permissions',{p_user_id:editing.id,p_permissions:payload});
+  if(error)ErrorMsg(error.message);else Success('تم حفظ صلاحيات المستخدم');
+  Busy(false);
+ }
+ async function addBox(e){
+  e.preventDefault();if(!newBox.trim())return;Busy(true);const {error}=await supabase.from('cash_boxes').insert({branch_id:profile.branch_id,name:newBox.trim()});
+  if(error)ErrorMsg(error.message);else{NewBox('');Success('تمت إضافة الصندوق');await refresh()}Busy(false);
+ }
+ async function addAccount(e){
+  e.preventDefault();if(!newCode.trim()||!newAccount.trim())return;Busy(true);
+  const {error}=await supabase.from('chart_of_accounts').insert({branch_id:profile.branch_id,account_code:newCode.trim(),account_name:newAccount.trim(),account_type:accountType});
+  if(error)ErrorMsg(error.message);else{NewCode('');NewAccount('');Success('تمت إضافة الحساب إلى الدليل');await refresh()}Busy(false);
+ }
+ async function saveReceipt(){
+  Busy(true);ErrorMsg('');const {error}=await supabase.rpc('save_branch_receipt_settings',{p_restaurant_name:receipt.restaurant_name,p_restaurant_phone:receipt.restaurant_phone,p_restaurant_address:receipt.restaurant_address,p_paper_width:receipt.paper_width});
+  if(error)ErrorMsg(error.message);else Success('تم حفظ إعدادات الفاتورة');Busy(false);
+ }
+ if(!manager)return <section className="empty"><FileText/><b>إعدادات الملف متاحة للمدير فقط</b></section>;
+ return <><div className="page-title"><div><small>مركز الإدارة</small><h1>الملف</h1><p>إدارة المستخدمين، إعدادات الفاتورة، ودليل الحسابات والصناديق.</p></div></div>
+ {section==='home'?<div className="modules file-center-menu">
+  <button className="module" onClick={()=>Section('users')}><span className="module-icon purple"><UserRound/></span><span className="module-text"><b>إدارة المستخدمين</b><small>بيانات المستخدمين وصلاحيات الأقسام وربط الصندوق</small></span><ChevronLeft/></button>
+  <button className="module" onClick={()=>Section('invoice')}><span className="module-icon orange"><ReceiptText/></span><span className="module-text"><b>إعدادات الفاتورة</b><small>اسم المطعم ورقمه وعنوانه وعرض الورق</small></span><ChevronLeft/></button>
+  <button className="module" onClick={()=>Section('accounts')}><span className="module-icon blue"><Boxes/></span><span className="module-text"><b>تهيئة الحسابات والصناديق</b><small>دليل الحسابات وإضافة الصناديق</small></span><ChevronLeft/></button>
+ </div>:<><div className="toolbar"><button className="soft" onClick={()=>{Section('home');Editing(null);ErrorMsg('');Success('')}}><ArrowUpLeft/> رجوع</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
+ {section==='users'&&<><section className="records"><div className="records-head"><b>المستخدمون في الفرع</b><small>{users.length} مستخدم</small></div>{users.map(u=><button className="record user-select-row" key={u.id} onClick={()=>Editing({...u})}><UserRound/><div><b>{u.full_name}</b><small>{u.role} · {u.is_active?'نشط':'موقوف'}</small></div><ChevronLeft/></button>)}</section>
+ {editing&&<section className="records operation-form"><div className="records-head"><b>تعديل المستخدم: {editing.full_name}</b></div><label>الاسم<input value={editing.full_name} onChange={e=>Editing({...editing,full_name:e.target.value})}/></label><label>الدور<select value={editing.role} onChange={e=>Editing({...editing,role:e.target.value})}><option value="employee">موظف</option><option value="supervisor">مشرف</option><option value="manager">مدير</option><option value="owner">مالك</option></select></label><label>الصندوق<select value={editing.cash_box_id||''} onChange={e=>Editing({...editing,cash_box_id:e.target.value})}><option value="">بدون صندوق</option>{boxes.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label className="inline-check"><input type="checkbox" checked={editing.is_active} onChange={e=>Editing({...editing,is_active:e.target.checked})}/> حساب نشط</label><button className="primary" disabled={busy} onClick={saveUser}>حفظ بيانات المستخدم</button><div className="section-title"><div><h2>صلاحيات الأقسام</h2><p>حدد الأقسام المسموح للمستخدم بفتحها.</p></div></div>{sections.map(([key,label])=><label className="inline-check" key={key}><input type="checkbox" checked={permissions.find(x=>x.user_id===editing.id&&x.section_key===key)?.can_access??true} onChange={e=>Permissions(old=>[...old.filter(x=>!(x.user_id===editing.id&&x.section_key===key)),{user_id:editing.id,section_key:key,can_access:e.target.checked}])}/>{label}</label>)}<button className="soft" disabled={busy} onClick={savePermissions}>حفظ الصلاحيات</button><p className="hint">إضافة حساب دخول جديد أو حذف حساب وتغيير كلمة مرور مستخدم آخر تحتاج خدمة إدارية آمنة مرتبطة بـ Supabase Auth؛ لم أضع هذه العمليات داخل التطبيق حتى لا تنكشف كلمات المرور أو صلاحيات المدير.</p></section>}</>}
+ {section==='invoice'&&<section className="records operation-form"><div className="records-head"><b>بيانات رأس الفاتورة</b></div><label>اسم المطعم<input value={receipt.restaurant_name} onChange={e=>Receipt({...receipt,restaurant_name:e.target.value})}/></label><label>رقم المطعم<input value={receipt.restaurant_phone} onChange={e=>Receipt({...receipt,restaurant_phone:e.target.value})}/></label><label>عنوان المطعم<input value={receipt.restaurant_address} onChange={e=>Receipt({...receipt,restaurant_address:e.target.value})}/></label><label>عرض ورق الطباعة<select value={receipt.paper_width} onChange={e=>Receipt({...receipt,paper_width:e.target.value})}><option value="58mm">58 ملم</option><option value="80mm">80 ملم</option></select></label><button className="primary" disabled={busy} onClick={saveReceipt}>حفظ إعدادات الفاتورة</button></section>}
+ {section==='accounts'&&<><section className="records operation-form"><div className="records-head"><b>تهيئة الصناديق</b></div><form onSubmit={addBox}><label>اسم الصندوق<input value={newBox} onChange={e=>NewBox(e.target.value)} placeholder="مثال: صندوق الكاشير"/></label><button className="primary" disabled={busy}>إضافة الصندوق</button></form>{boxes.map(b=><div className="record" key={b.id}><Wallet/><div><b>{b.name}</b><small>{b.is_active?'نشط':'موقوف'}</small></div></div>)}</section><section className="records operation-form"><div className="records-head"><b>تهيئة دليل الحسابات</b></div><form onSubmit={addAccount}><label>رقم الحساب<input value={newCode} onChange={e=>NewCode(e.target.value)} required/></label><label>اسم الحساب<input value={newAccount} onChange={e=>NewAccount(e.target.value)} required/></label><label>نوع الحساب<select value={accountType} onChange={e=>AccountType(e.target.value)}><option value="assets">أصول</option><option value="liabilities">التزامات</option><option value="equity">حقوق ملكية</option><option value="revenue">إيرادات</option><option value="expenses">مصروفات</option></select></label><button className="primary" disabled={busy}>إضافة الحساب</button></form>{accounts.map(a=><div className="record" key={a.id}><FileText/><div><b>{a.account_code} · {a.account_name}</b><small>{a.account_type}</small></div></div>)}</section></>}
+ </>}
+ {error&&<div className="alert">{error}</div>}{success&&<div className="auto-note">{success}</div>}</>;
+}
+
 function Documents({profile}){
  const [kind,K]=useState('delivery'),[party,N]=useState(''),[notes,D]=useState(''),[payMethod,PM]=useState('cash'),[issueDate,ID]=useState(localDate());
  const [items,Items]=useState([{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}]);
