@@ -135,3 +135,10 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
 .invoice-item-line>small{font-size:13px;font-weight:800;color:#20202a;font-variant-numeric:tabular-nums}
 .stock-lines .doc-line>b{font-size:14px;font-weight:800}
 .stock-line-fields input,.stock-line-fields textarea{font-size:14px;font-weight:600}
+
+@page receipt58{size:58mm auto;margin:2mm}
+@page receipt80{size:80mm auto;margin:3mm}
+@media print{
+ .invoice-preview[data-paper-width="58mm"]{page:receipt58;width:58mm!important}
+ .invoice-preview[data-paper-width="80mm"]{page:receipt80;width:80mm!important}
+}
