@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from'react';
 import{createRoot}from'react-dom/client';
 import{configured,supabase}from'./supabase';
-import{Home,UserRound,ChartNoAxesCombined,Truck,Utensils,Warehouse,ShieldAlert,LogOut,UserRound,LockKeyhole,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X}from'lucide-react';
+import{Home,UserRound,ChartNoAxesCombined,Truck,Utensils,Warehouse,ShieldAlert,LogOut,LockKeyhole,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X}from'lucide-react';
 import'./style.css';
 const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Truck,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:Utensils,color:'orange'},{id:'warehouse',title:'المخزن',desc:'طلبات المواد والاستلام',icon:Warehouse,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldAlert,color:'purple'}];
 const labels={draft:'مسودة',pending:'قيد الانتظار',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',partially_received:'استلام جزئي',received:'تم الاستلام',rejected:'مرفوض',open:'مفتوحة',reviewing:'قيد المراجعة',resolved:'تمت المعالجة',dismissed:'مغلقة'};
