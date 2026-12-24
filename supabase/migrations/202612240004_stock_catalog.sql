@@ -1,5 +1,6 @@
 -- Seed the requested stock-only catalog for the active branch.
--- Stock items are separated by category; fruits and vegetables use kg as the base unit.
+-- Vegetables and fruits use kilogram as their default unit.
+-- Dry goods support gram, kilogram, can, piece, and bag in the request editor.
 insert into public.inventory_items (branch_id, name, unit, category, is_active)
 select p.branch_id, x.name, x.unit, x.category, true
 from (
@@ -17,10 +18,10 @@ cross join (values
   ('عنب','كيلو','fruits'),
   ('عمباء فلفل','كيلو','fruits'),
   ('فراولة','كيلو','fruits'),
-  ('سكر','حبة','dry_goods'),
-  ('أرز الديوان','حبة','dry_goods'),
-  ('شاهي الكابوس','حبة','dry_goods'),
-  ('حليب الرضيع','حبة','dry_goods')
+  ('سكر','كيلو','dry_goods'),
+  ('أرز الديوان','كيلو','dry_goods'),
+  ('شاهي الكابوس','كيلو','dry_goods'),
+  ('حليب الرضيع','كيلو','dry_goods')
 ) as x(name, unit, category)
 on conflict (branch_id, name) do update
 set unit = excluded.unit,
