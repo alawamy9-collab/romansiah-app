@@ -347,3 +347,38 @@ begin
   return jsonb_build_object('id',v_id,'voucher_number',v_number,'amount',v_total,'lines_count',v_count,'status','pending');
 end $$;
 grant execute on function public.create_multi_financial_voucher(text,date,text,jsonb) to authenticated;
+
+
+-- Return the actual daily number assigned by the insert trigger for general-ledger invoices too.
+create or replace function public.create_invoice_with_items(
+  p_invoice_type text,p_customer_name text,p_issue_date date,p_payment_method text,p_notes text,p_items jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_invoice_id uuid; v_number text; v_sequence integer; v_order text;
+  v_total numeric(12,2); v_item jsonb;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found then raise exception 'الحساب غير مفعل أو لا يوجد ملف وظيفي'; end if;
+  if v_profile.branch_id is null then raise exception 'يجب ربط المستخدم بفرع قبل إنشاء الفاتورة'; end if;
+  if p_invoice_type not in ('delivery','nutrition','purchase') then raise exception 'نوع الفاتورة غير صحيح'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'أضف صنفاً واحداً على الأقل'; end if;
+  select coalesce(sum((x->>'quantity')::numeric*(x->>'unit_price')::numeric),0)
+    into v_total from jsonb_array_elements(p_items) x;
+  if v_total<=0 then raise exception 'إجمالي الفاتورة يجب أن يكون أكبر من صفر'; end if;
+  insert into public.invoices(branch_id,department_id,cash_box_id,created_by,invoice_type,status,customer_name,
+    notes,total,issue_date,payment_method)
+  values(v_profile.branch_id,v_profile.department_id,v_profile.cash_box_id,v_profile.id,p_invoice_type,'pending',
+    nullif(trim(p_customer_name),''),nullif(trim(p_notes),''),v_total,
+    coalesce(p_issue_date,timezone('Asia/Aden',now())::date),coalesce(p_payment_method,'cash'))
+  returning id,invoice_number,invoice_sequence,daily_order_number into v_invoice_id,v_number,v_sequence,v_order;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce(trim(v_item->>'item_name'),'')='' or coalesce((v_item->>'quantity')::numeric,0)<=0
+      or coalesce((v_item->>'unit_price')::numeric,-1)<0 then raise exception 'بيانات الصنف أو السعر غير صحيحة'; end if;
+    insert into public.invoice_items(invoice_id,item_name,quantity,unit,unit_price,notes)
+    values(v_invoice_id,trim(v_item->>'item_name'),(v_item->>'quantity')::numeric,
+      nullif(trim(v_item->>'unit'),''),(v_item->>'unit_price')::numeric,nullif(trim(v_item->>'notes'),''));
+  end loop;
+  return jsonb_build_object('id',v_invoice_id,'invoice_number',v_number,'invoice_sequence',v_sequence,
+    'daily_order_number',v_order,'total',v_total);
+end $$;
+grant execute on function public.create_invoice_with_items(text,text,date,text,text,jsonb) to authenticated;
