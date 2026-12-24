@@ -1,0 +1,66 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceKey) return json({ error: "Missing server service-role configuration" }, 500);
+
+  const authorization = req.headers.get("Authorization");
+  if (!authorization) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+
+  const callerClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
+  const { data: authData, error: authError } = await callerClient.auth.getUser();
+  if (authError || !authData.user) return json({ error: "جلسة الدخول غير صالحة" }, 401);
+
+  const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { data: manager, error: managerError } = await admin
+    .from("profiles").select("id,role,branch_id,is_active")
+    .eq("id", authData.user.id).single();
+  if (managerError || !manager?.is_active || !["owner", "manager"].includes(manager.role) || !manager.branch_id) {
+    return json({ error: "إنشاء المستخدمين متاح لمدير الفرع فقط" }, 403);
+  }
+
+  let body: { full_name?: string; username?: string; password?: string; role?: string; cash_box_id?: string | null };
+  try { body = await req.json(); } catch { return json({ error: "بيانات الطلب غير صحيحة" }, 400); }
+  const fullName = (body.full_name || "").trim();
+  const username = (body.username || "").trim().toLowerCase();
+  const password = body.password || "";
+  const role = body.role || "employee";
+  const cashBoxId = body.cash_box_id || null;
+  if (fullName.length < 2) return json({ error: "اسم المستخدم مطلوب" }, 400);
+  if (!/^[a-z0-9._-]{3,32}$/.test(username)) return json({ error: "اسم الدخول يجب أن يكون 3 إلى 32 حرفاً إنجليزياً أو رقماً" }, 400);
+  if (password.length < 8) return json({ error: "كلمة المرور يجب ألا تقل عن 8 أحرف" }, 400);
+  if (!["employee", "supervisor", "manager"].includes(role)) return json({ error: "الدور المحدد غير مسموح" }, 400);
+  if (cashBoxId) {
+    const { data: box } = await admin.from("cash_boxes").select("id").eq("id", cashBoxId).eq("branch_id", manager.branch_id).maybeSingle();
+    if (!box) return json({ error: "الصندوق المحدد لا يتبع فرعك" }, 400);
+  }
+
+  const email = username + "@romansiah.app";
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email, password, email_confirm: true, user_metadata: { full_name: fullName, username },
+  });
+  if (createError || !created.user) return json({ error: createError?.message || "تعذر إنشاء حساب الدخول" }, 400);
+
+  const { error: profileError } = await admin.from("profiles").insert({
+    id: created.user.id, full_name: fullName, role, branch_id: manager.branch_id,
+    department_id: null, cash_box_id: cashBoxId, is_active: true,
+  });
+  if (profileError) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    return json({ error: "تم التراجع عن إنشاء الحساب: " + profileError.message }, 400);
+  }
+  return json({ success: true, user_id: created.user.id, username, full_name: fullName });
+});
