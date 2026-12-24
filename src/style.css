@@ -130,3 +130,8 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
 .voucher-line label{margin:6px 0}
 .voice-voucher{background:#f2e8f0;color:#75334e;margin:8px 0 12px}
 @media print{.voucher-line{break-inside:avoid}}
+
+.invoice-item-line>b{font-size:15px;font-weight:800;color:#25232b;line-height:1.6}
+.invoice-item-line>small{font-size:13px;font-weight:800;color:#20202a;font-variant-numeric:tabular-nums}
+.stock-lines .doc-line>b{font-size:14px;font-weight:800}
+.stock-line-fields input,.stock-line-fields textarea{font-size:14px;font-weight:600}
