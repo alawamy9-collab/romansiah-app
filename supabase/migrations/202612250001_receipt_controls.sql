@@ -382,3 +382,111 @@ begin
     'daily_order_number',v_order,'total',v_total);
 end $$;
 grant execute on function public.create_invoice_with_items(text,text,date,text,text,jsonb) to authenticated;
+
+
+-- Independent received-stock statements, organized by the same three inventory categories.
+create table if not exists public.stock_daily_receipts (
+  id uuid primary key default gen_random_uuid(),
+  branch_id uuid not null references public.branches(id) on delete cascade,
+  receipt_date date not null default (timezone('Asia/Aden',now())::date),
+  category text not null check(category in ('vegetables','fruits','dry_goods')),
+  created_by uuid not null references public.profiles(id),
+  created_at timestamptz not null default now(),
+  unique(branch_id,receipt_date,category)
+);
+create table if not exists public.stock_daily_receipt_items (
+  id uuid primary key default gen_random_uuid(),
+  receipt_id uuid not null references public.stock_daily_receipts(id) on delete cascade,
+  inventory_item_id uuid references public.inventory_items(id),
+  item_name text not null,
+  unit text not null default 'حبة',
+  quantity numeric(12,3) not null check(quantity>0),
+  notes text,
+  created_at timestamptz not null default now(),
+  unique(receipt_id,item_name)
+);
+alter table public.stock_daily_receipts enable row level security;
+alter table public.stock_daily_receipt_items enable row level security;
+drop policy if exists "read daily stock receipts in own branch" on public.stock_daily_receipts;
+create policy "read daily stock receipts in own branch" on public.stock_daily_receipts
+for select to authenticated using(branch_id=(select branch_id from public.my_profile()));
+drop policy if exists "read daily stock receipt items in own branch" on public.stock_daily_receipt_items;
+create policy "read daily stock receipt items in own branch" on public.stock_daily_receipt_items
+for select to authenticated using(exists(
+  select 1 from public.stock_daily_receipts r where r.id=receipt_id
+  and r.branch_id=(select branch_id from public.my_profile())
+));
+grant select on public.stock_daily_receipts,public.stock_daily_receipt_items to authenticated;
+
+create or replace function public.add_daily_stock_receipt(
+  p_category text,p_receipt_date date,p_items jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_receipt_id uuid; v_item jsonb; v_existing public.stock_daily_receipt_items;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  if p_category not in ('vegetables','fruits','dry_goods') then raise exception 'قسم البضاعة غير صحيح'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'أضف صنفاً واحداً على الأقل'; end if;
+  insert into public.stock_daily_receipts(branch_id,receipt_date,category,created_by)
+  values(v_profile.branch_id,coalesce(p_receipt_date,timezone('Asia/Aden',now())::date),p_category,v_profile.id)
+  on conflict(branch_id,receipt_date,category) do nothing returning id into v_receipt_id;
+  if v_receipt_id is null then
+    select id into v_receipt_id from public.stock_daily_receipts
+    where branch_id=v_profile.branch_id and receipt_date=coalesce(p_receipt_date,timezone('Asia/Aden',now())::date)
+      and category=p_category for update;
+  end if;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce(trim(v_item->>'item_name'),'')='' or coalesce((v_item->>'quantity')::numeric,0)<=0 then
+      raise exception 'اسم الصنف والكمية الصحيحة مطلوبان'; end if;
+    select * into v_existing from public.stock_daily_receipt_items
+      where receipt_id=v_receipt_id and item_name=trim(v_item->>'item_name') for update;
+    if found then
+      update public.stock_daily_receipt_items set quantity=quantity+(v_item->>'quantity')::numeric,
+        notes=coalesce(nullif(trim(v_item->>'notes'),''),notes) where id=v_existing.id;
+    else
+      insert into public.stock_daily_receipt_items(receipt_id,inventory_item_id,item_name,unit,quantity,notes)
+      values(v_receipt_id,nullif(v_item->>'inventory_item_id','')::uuid,trim(v_item->>'item_name'),
+        coalesce(nullif(trim(v_item->>'unit'),''),'حبة'),(v_item->>'quantity')::numeric,nullif(trim(v_item->>'notes'),''));
+    end if;
+  end loop;
+  return jsonb_build_object('id',v_receipt_id,'status','saved');
+end $$;
+
+create or replace function public.edit_daily_stock_receipt_item(
+  p_item_id uuid,p_item_name text,p_unit text,p_quantity numeric,p_notes text default null
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  if coalesce(trim(p_item_name),'')='' or coalesce(p_quantity,0)<=0 then raise exception 'اسم الصنف والكمية إلزاميان'; end if;
+  update public.stock_daily_receipt_items i set item_name=trim(p_item_name),unit=coalesce(nullif(trim(p_unit),''),'حبة'),
+    quantity=p_quantity,notes=nullif(trim(p_notes),'')
+  from public.stock_daily_receipts r
+  where i.id=p_item_id and r.id=i.receipt_id and r.branch_id=v_profile.branch_id;
+  if not found then raise exception 'الصنف غير موجود في بيان البضاعة الواصلة'; end if;
+  return jsonb_build_object('id',p_item_id,'success',true);
+end $$;
+
+create or replace function public.delete_daily_stock_receipt_item(p_item_id uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_receipt_id uuid;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  select i.receipt_id into v_receipt_id from public.stock_daily_receipt_items i
+  join public.stock_daily_receipts r on r.id=i.receipt_id
+  where i.id=p_item_id and r.branch_id=v_profile.branch_id for update of i;
+  if not found then raise exception 'الصنف غير موجود'; end if;
+  delete from public.stock_daily_receipt_items where id=p_item_id;
+  if not exists(select 1 from public.stock_daily_receipt_items where receipt_id=v_receipt_id) then
+    delete from public.stock_daily_receipts where id=v_receipt_id;
+  end if;
+  return jsonb_build_object('id',p_item_id,'deleted',true);
+end $$;
+grant execute on function public.add_daily_stock_receipt(text,date,jsonb) to authenticated;
+grant execute on function public.edit_daily_stock_receipt_item(uuid,text,text,numeric,text) to authenticated;
+grant execute on function public.delete_daily_stock_receipt_item(uuid) to authenticated;
