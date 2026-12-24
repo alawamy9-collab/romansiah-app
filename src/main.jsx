@@ -12,8 +12,8 @@ const labels={draft:'مسودة',pending:'قيد الانتظار',approved:'م�
 function Documents({profile}){
  const [kind,K]=useState('delivery'),[party,N]=useState(''),[notes,D]=useState(''),[payMethod,PM]=useState('cash'),[issueDate,ID]=useState(localDate());
  const [items,Items]=useState([{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}]);
- const [voucherType,VT]=useState('receipt'),[amount,AM]=useState(''),[description,DS]=useState(''),[voucherParty,VP]=useState(''),[voucherLines,VoucherLines]=useState([{party_name:'',amount:'',description:''}]),[voiceBusy,VoiceBusy]=useState(false);
- const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[show,Show]=useState(false),[tab,Tab]=useState('invoices');
+ const [voucherType,VT]=useState('payment'),[amount,AM]=useState(''),[description,DS]=useState(''),[voucherParty,VP]=useState(''),[voucherLines,VoucherLines]=useState([{party_name:'',amount:'',description:''}]),[voiceBusy,VoiceBusy]=useState(false);
+ const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[show,Show]=useState(false),[tab,Tab]=useState('vouchers');
  async function refresh(){
    const [i,v]=await Promise.all([
      supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at').order('created_at',{ascending:false}).limit(40),
@@ -28,31 +28,28 @@ function Documents({profile}){
  async function submit(e){
    e.preventDefault();Busy(true);ErrorMsg('');
    try{
-    if(tab==='invoices'){
-      const clean=items.filter(x=>x.item_name.trim()&&Number(x.quantity)>0);
-      if(!party.trim()) throw new Error(kind==='purchase'?'اسم المورد مطلوب':'اسم العميل أو الجهة مطلوب');
-      if(!clean.length) throw new Error('أضف صنفاً واحداً على الأقل');
-      const {data,error}=await supabase.rpc('create_invoice_with_items',{p_invoice_type:kind,p_customer_name:party,p_issue_date:issueDate,p_payment_method:payMethod,p_notes:notes,p_items:clean.map(x=>({item_name:x.item_name.trim(),quantity:Number(x.quantity),unit:x.unit,unit_price:Number(x.unit_price)}))});
-      if(error) throw error;
-      ErrorMsg('تم إنشاء الفاتورة رقم '+data.invoice_number);
-    }else{
-      const cleanLines=voucherLines.filter(x=>x.party_name.trim()&&Number(x.amount)>0&&x.description.trim());if(!cleanLines.length)throw new Error('أدخل بنداً واحداً صحيحاً على الأقل');const {data,error}=await supabase.rpc('create_multi_financial_voucher',{p_voucher_type:voucherType,p_voucher_date:issueDate,p_payment_method:payMethod,p_lines:cleanLines.map(x=>({party_name:x.party_name.trim(),amount:Number(x.amount),description:x.description.trim(),payment_method:payMethod}))});
-      if(error) throw error;
-      ErrorMsg('تم إنشاء السند رقم '+data.voucher_number);
-    }
-    Show(false);await refresh();
-   }catch(e){ErrorMsg(e.message||'تعذر حفظ المستند');}
+     const cleanLines=voucherLines.filter(x=>x.party_name.trim()&&Number(x.amount)>0);
+     if(!cleanLines.length)throw new Error('أدخل اسم المستفيد والمبلغ على الأقل');
+     const {data,error}=await supabase.rpc('append_daily_multi_payment_voucher',{
+       p_voucher_date:issueDate,p_payment_method:payMethod,
+       p_lines:cleanLines.map(x=>({party_name:x.party_name.trim(),amount:Number(x.amount),description:x.description.trim()||'—',payment_method:payMethod}))
+     });
+     if(error)throw error;
+     ErrorMsg('تمت إضافة '+data.lines_added+' مستفيد إلى سند الصرف اليومي رقم '+data.voucher_number);
+     VoucherLines([{party_name:'',amount:'',description:''}]);
+     Show(false);await refresh();
+   }catch(e){ErrorMsg(e.message||'تعذر حفظ سند الصرف اليومي');}
    finally{Busy(false)}
  }
  function printLedgerList(){document.body.classList.add('print-ledger-list');window.print();document.body.classList.remove('print-ledger-list')}
  const statusText={draft:'مسودة',pending:'بانتظار الاعتماد',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'};
- return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>الأستاذ العام</h1><p>إدارة فواتير البيع والشراء وسندات القبض والصرف.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');VoucherLines([{party_name:'',amount:'',description:''}]);Show(true)}}><Plus/> مستند جديد</button></div>
- <div className="toolbar"><button className={tab==='invoices'?'soft selected':'soft'} onClick={()=>Tab('invoices')}>فواتير البيع والشراء</button><button className={tab==='vouchers'?'soft selected':'soft'} onClick={()=>Tab('vouchers')}>سندات القبض والصرف</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
- <section className="records ledger-list"><div className="records-head"><b>{tab==='invoices'?'الفواتير':'السندات المالية'}</b><small>{records[tab]?.length||0} مستند</small><button type="button" className="soft pdf-action" onClick={printLedgerList}><FileText/> حفظ / مشاركة PDF</button></div>
+ return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>الأستاذ العام</h1><p>سند صرف يومي متعدد المستفيدين.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');VoucherLines([{party_name:'',amount:'',description:''}]);Show(true)}}><Plus/> مستند جديد</button></div>
+ <div className="toolbar"><button className="soft selected">سند الصرف اليومي المتعدد</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
+ <section className="records ledger-list"><div className="records-head"><b>سندات الصرف اليومية</b><small>{records[tab]?.length||0} مستند</small><button type="button" className="soft pdf-action" onClick={printLedgerList}><FileText/> حفظ / مشاركة PDF</button></div>
  {(records[tab]||[]).length===0?<div className="empty"><FileText/><b>لا توجد مستندات بعد</b><small>ابدأ بإنشاء أول مستند.</small></div>:(records[tab]||[]).map(r=><div className="record" key={r.id}><FileText/><div><b>{r.invoice_number||r.voucher_number} · {r.customer_name||r.party_name}</b><small>{r.invoice_type==='delivery'?'فاتورة توصيل':r.invoice_type==='nutrition'?'فاتورة تغذية':r.invoice_type==='purchase'?'فاتورة مشتريات':r.voucher_type==='receipt'?'سند قبض':'سند صرف'} · {new Date(r.issue_date||r.voucher_date||r.created_at).toLocaleDateString('ar-YE')}</small>{r.financial_voucher_lines?.map(line=><small key={line.id}>{line.party_name} · {Number(line.amount).toLocaleString('en-US')} · {line.description}</small>)}</div><span className="status">{statusText[r.status]||r.status}</span><b>{Number(r.total??r.amount).toLocaleString('en-US')}</b></div>)}
  </section>
- {show&&<div className="overlay" onClick={()=>Show(false)}><form className="modal" onSubmit={submit} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><small>مستند جديد</small><h2>إنشاء {tab==='invoices'?'فاتورة':'سند مالي'}</h2></div><button type="button" onClick={()=>Show(false)}><X/></button></div>
- <label>نوع المستند<select value={tab==='invoices'?kind:voucherType} onChange={e=>tab==='invoices'?K(e.target.value):VT(e.target.value)}>{tab==='invoices'?<><option value="delivery">فاتورة توصيل</option><option value="nutrition">فاتورة تغذية</option><option value="purchase">فاتورة مشتريات</option></>:<><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></>}</select></label>
+ {show&&<div className="overlay" onClick={()=>Show(false)}><form className="modal" onSubmit={submit} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><small>مستند جديد</small><h2>إضافة مستفيد إلى سند الصرف اليومي</h2></div><button type="button" onClick={()=>Show(false)}><X/></button></div>
+ <div className="auto-note"><CheckCircle2/> جميع المستفيدين المضافين في هذا اليوم يُجمعون في سند صرف يومي واحد.</div>
  <label>التاريخ<input type="date" value={issueDate} onChange={e=>ID(e.target.value)} required/></label>
  {tab==='invoices'?<>
  <label>{kind==='purchase'?'اسم المورد':'اسم العميل / الجهة'}<input value={party} onChange={e=>N(e.target.value)} required/></label>
@@ -62,9 +59,9 @@ function Documents({profile}){
  <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option><option value="credit">آجل</option></select></label>
  <label>ملاحظات<textarea rows="2" value={notes} onChange={e=>D(e.target.value)}/></label>
  </>:<>
- <div className="section-title"><div><h2>{voucherType==='receipt'?'تفاصيل سند القبض':'تفاصيل سند الصرف المتعدد'}</h2><p>يمكن إضافة أكثر من طرف وبند في سند واحد.</p></div><button type="button" className="soft" onClick={()=>VoucherLines(old=>[...old,{party_name:'',amount:'',description:''}])}><Plus/> بند جديد</button></div>
+ <div className="section-title"><div><h2>تفاصيل المستفيد والمبلغ والملاحظات</h2><p>يمكن إضافة أكثر من طرف وبند في سند واحد.</p></div><button type="button" className="soft" onClick={()=>VoucherLines(old=>[...old,{party_name:'',amount:'',description:''}])}><Plus/> بند جديد</button></div>
  <button type="button" className="soft voice-voucher" disabled={voiceBusy} onClick={addVoucherVoice}><Mic/> {voiceBusy?'جارٍ الاستماع…':'إضافة بند بالصوت'}</button>
- {voucherLines.map((line,i)=><div className="voucher-line" key={i}><b>البند {i+1}</b><label>{voucherType==='receipt'?'استلمنا من':'صرفنا إلى'}<input value={line.party_name} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,party_name:e.target.value}:x))} required/></label><label>المبلغ<input type="number" min="0.01" step="0.01" value={line.amount} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))} required/></label><label>البيان<input value={line.description} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,description:e.target.value}:x))} required/></label>{voucherLines.length>1&&<button type="button" className="soft" onClick={()=>VoucherLines(old=>old.filter((x,j)=>j!==i))}><Trash2/> حذف البند</button>}</div>)}
+ {voucherLines.map((line,i)=><div className="voucher-line" key={i}><b>البند {i+1}</b><label>اسم المستفيد<input value={line.party_name} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,party_name:e.target.value}:x))} required/></label><label>المبلغ<input type="number" min="0.01" step="0.01" value={line.amount} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))} required/></label><label>ملاحظات<input value={line.description} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,description:e.target.value}:x))} required/></label>{voucherLines.length>1&&<button type="button" className="soft" onClick={()=>VoucherLines(old=>old.filter((x,j)=>j!==i))}><Trash2/> حذف البند</button>}</div>)}
  <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option></select></label>
  <div className="auto-note">إجمالي السند: <b>{voucherLines.reduce((a,x)=>a+(Number(x.amount)||0),0).toLocaleString('en-US')}</b></div>
  </>}
