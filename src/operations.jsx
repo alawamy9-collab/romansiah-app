@@ -12,7 +12,21 @@ export default function Operations({type,profile}){
  const isStock=type==='warehouse',isDelivery=type==='delivery';
  useEffect(()=>{loadItems();loadRecords()},[type]);
  useEffect(()=>{if(isStock)loadItems()},[category]);
- async function loadItems(){const table=isStock?'inventory_items':'menu_items';let query=supabase.from(table).select(isStock?'id,name,unit,category':'id,name,unit,unit_price').eq('is_active',true);if(isStock)query=query.eq('category',category);const {data,error}=await query.order('name').limit(500);if(!error)I(data||[]);else E('تعذر تحميل قائمة الأصناف: '+error.message)}
+ async function loadItems(){
+  if(isStock){
+   const {data,error}=await supabase.from('inventory_items').select('id,name,unit,category').eq('branch_id',profile.branch_id).eq('is_active',true).eq('category',category).order('name').limit(500);
+   if(error){E('تعذر تحميل قائمة أصناف المخزون: '+error.message);return}
+   I(data||[]);return;
+  }
+  const [menuResult,stockResult]=await Promise.all([
+   supabase.from('menu_items').select('id,name,unit,unit_price').eq('branch_id',profile.branch_id).eq('is_active',true).order('name').limit(500),
+   supabase.from('inventory_items').select('name').eq('branch_id',profile.branch_id).eq('is_active',true)
+  ]);
+  if(menuResult.error){E('تعذر تحميل قائمة الوجبات: '+menuResult.error.message);return}
+  if(stockResult.error){E('تعذر التحقق من أصناف المواد الأولية: '+stockResult.error.message);return}
+  const stockNames=new Set((stockResult.data||[]).map(x=>x.name.trim().toLocaleLowerCase()));
+  I((menuResult.data||[]).filter(x=>!stockNames.has(x.name.trim().toLocaleLowerCase())));
+ }
  async function loadRecords(){if(isStock){const {data,error}=await supabase.from('stock_daily_statements').select('id,statement_date,category,status,stock_daily_statement_items(id,item_name,unit,requested_quantity,received_quantity)').order('statement_date',{ascending:false}).limit(90);if(error)E('تعذر تحميل بيانات البضاعة: '+error.message);R(data||[])}else{const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,issue_date,total,delivery_phone,delivery_address,nutrition_employee,nutrition_meal').eq('invoice_type',type).eq('status','printed').order('created_at',{ascending:false}).limit(80);if(error)E('تعذر تحميل الفواتير: '+error.message);R(data||[])}}
  const filtered=useMemo(()=>items.filter(x=>x.name.toLowerCase().includes(search.toLowerCase())),[items,search]);
  function addItem(item){Sel(old=>{const found=old.find(x=>x.inventory_item_id===item.id);return found?old.map(x=>x.inventory_item_id===item.id?{...x,quantity:String(Number(x.quantity)+1)}:x):[...old,{inventory_item_id:item.id,item_name:item.name,unit:item.unit||'حبة',quantity:'1',unit_price:String(item.unit_price||0)}]})}
