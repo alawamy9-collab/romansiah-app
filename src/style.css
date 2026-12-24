@@ -142,3 +142,16 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
  .invoice-preview[data-paper-width="58mm"]{page:receipt58;width:58mm!important}
  .invoice-preview[data-paper-width="80mm"]{page:receipt80;width:80mm!important}
 }
+
+.stock-statement-head{display:grid;grid-template-columns:minmax(110px,1.5fr) 65px 80px minmax(90px,1fr);gap:8px;padding:9px 12px;background:#f5f1eb;color:#665c55;font-size:11px;font-weight:800;border-radius:9px;margin:8px 0}
+.stock-line-summary{display:grid;grid-template-columns:minmax(110px,1.5fr) 65px 80px minmax(90px,1fr);gap:8px;align-items:center;flex:1;min-width:0}
+.stock-line-summary>b{font-size:13px;font-weight:800}
+.stock-line-summary>span{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.stock-line-summary>small{font-size:11px;line-height:1.5;white-space:normal}
+.stock-line-extra{grid-column:1/-1;color:#8d8991}
+@media(max-width:600px){
+ .stock-statement-head,.stock-line-summary{grid-template-columns:minmax(95px,1.3fr) 48px 58px minmax(75px,1fr);gap:5px;padding:8px 6px}
+ .stock-statement-head{font-size:10px}
+ .stock-line-summary>b{font-size:12px}
+ .stock-line-summary>span{font-size:11px}
+}
