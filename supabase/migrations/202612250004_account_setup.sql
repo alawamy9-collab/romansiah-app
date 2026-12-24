@@ -18,9 +18,9 @@ drop policy if exists "branch managers manage chart accounts" on public.chart_of
 create policy "branch managers manage chart accounts" on public.chart_of_accounts
 for all to authenticated
 using(branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager')))
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager')))
 with check(branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager')));
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager')));
 grant select,insert,update,delete on public.chart_of_accounts to authenticated;
 
 drop policy if exists "branch users read cash boxes" on public.cash_boxes;
@@ -30,22 +30,22 @@ drop policy if exists "branch managers manage cash boxes" on public.cash_boxes;
 create policy "branch managers manage cash boxes" on public.cash_boxes
 for all to authenticated
 using(branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager')))
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager')))
 with check(branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager')));
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager')));
 grant select,insert,update,delete on public.cash_boxes to authenticated;
 
 drop policy if exists "branch managers read profiles" on public.profiles;
 create policy "branch managers read profiles" on public.profiles
 for select to authenticated using(
   branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager'))
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager'))
 );
 drop policy if exists "branch managers update profiles" on public.profiles;
 create policy "branch managers update profiles" on public.profiles
 for update to authenticated
 using(branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager')))
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager')))
 with check(branch_id=(select branch_id from public.my_profile()));
 grant update on public.profiles to authenticated;
 
@@ -66,9 +66,9 @@ drop policy if exists "managers manage section permissions" on public.user_secti
 create policy "managers manage section permissions" on public.user_section_permissions
 for all to authenticated
 using(branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager')))
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager')))
 with check(branch_id=(select branch_id from public.my_profile())
-  and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','manager')));
+  and exists(select 1 from public.my_profile() p where p.role in ('owner','manager')));
 grant select,insert,update,delete on public.user_section_permissions to authenticated;
 
 create or replace function public.save_user_section_permissions(p_user_id uuid,p_permissions jsonb)
