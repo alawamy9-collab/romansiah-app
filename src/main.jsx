@@ -106,10 +106,15 @@ function Documents({profile}){
  async function submit(e){
   e.preventDefault();Busy(true);ErrorMsg('');Success('');
   try{
-   const {data,error}=await supabase.rpc('append_daily_financial_voucher',{
+   const rpcName=voucherType==='payment'?'append_daily_multi_payment_voucher':'append_daily_financial_voucher';
+   const rpcArgs=voucherType==='payment'?{
+    p_voucher_date:issueDate,p_payment_method:payMethod,
+    p_lines:[{party_name:party.trim(),amount:Number(amount),description:description.trim(),payment_method:payMethod}]
+   }:{
     p_voucher_type:voucherType,p_voucher_date:issueDate,p_party_name:party.trim(),
     p_amount:Number(amount),p_description:description.trim(),p_payment_method:payMethod
-   });
+   };
+   const {data,error}=await supabase.rpc(rpcName,rpcArgs);
    if(error)throw error;
    Success('تمت إضافة المستفيد إلى سند '+(voucherType==='payment'?'الصرف':'القبض')+' اليومي رقم '+data.voucher_number);
    Party('');Amount('');Description('');Show(false);await refresh();
