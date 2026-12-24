@@ -176,3 +176,6 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
 .received-editor>.records-head b{color:#2e7650}
 .received-editor>.primary{background:linear-gradient(135deg,#347d55,#245f40)}
 .received-groups .stock-group{border-style:dashed}
+
+/* Readability and daily stock date selector */
+.invoice-search input{font-size:19px!important;font-weight:700;min-height:54px}.invoice-search>svg{width:24px;height:24px;flex:none}.stock-results button{font-size:17px!important;font-weight:700;min-height:54px}.stock-results button small{font-size:14px!important}.quantity-stepper input,.line-number{font-size:20px!important;font-weight:800;text-align:center;min-height:48px}.stock-line-summary b,.stock-line-summary span,.stock-line-summary small{font-size:16px!important}.stock-date-picker{display:flex;flex-direction:column;gap:6px;min-width:150px;font-weight:700;color:var(--ink)}.stock-date-picker input{font-size:15px;min-height:44px}
