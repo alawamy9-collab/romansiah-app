@@ -124,3 +124,9 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
  .stock-line-edit>b{grid-column:1/-1}
  .stock-search .voice-button{font-size:11px;padding:8px}
 }
+
+.voucher-line{border:1px solid #eee5dc;background:#fffdfa;border-radius:13px;padding:12px;margin:10px 0}
+.voucher-line>b{display:block;color:#8f2330;margin-bottom:8px}
+.voucher-line label{margin:6px 0}
+.voice-voucher{background:#f2e8f0;color:#75334e;margin:8px 0 12px}
+@media print{.voucher-line{break-inside:avoid}}
