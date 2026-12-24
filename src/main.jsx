@@ -1,27 +1,29 @@
 import React,{useEffect,useMemo,useState}from'react';
 import{createRoot}from'react-dom/client';
+import{SpeechRecognition}from'@capacitor-community/speech-recognition';
 import{configured,supabase}from'./supabase';
-import{Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X}from'lucide-react';
+import{Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2}from'lucide-react';
 import Operations from './operations';
 import'./style.css';
-const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Bike,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:UtensilsCrossed,color:'orange'},{id:'warehouse',title:'البضاعة',desc:'البضاعة المطلوبة والواصلة',icon:PackageOpen,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldCheck,color:'green'},{id:'documents',title:'السندات والفواتير',desc:'فواتير البيع والشراء وسندات القبض والصرف',icon:ReceiptText,color:'gold'}];
+const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Bike,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:UtensilsCrossed,color:'orange'},{id:'warehouse',title:'البضاعة',desc:'البضاعة المطلوبة والواصلة',icon:PackageOpen,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldCheck,color:'green'},{id:'documents',title:'الأستاذ العام',desc:'فواتير وسندات القبض والصرف والقيود المالية',icon:ReceiptText,color:'gold'}];
 const labels={draft:'مسودة',pending:'قيد الانتظار',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',partially_received:'استلام جزئي',received:'تم الاستلام',rejected:'مرفوض',open:'مفتوحة',reviewing:'قيد المراجعة',resolved:'تمت المعالجة',dismissed:'مغلقة'};
 
 function Documents({profile}){
  const [kind,K]=useState('delivery'),[party,N]=useState(''),[notes,D]=useState(''),[payMethod,PM]=useState('cash'),[issueDate,ID]=useState(new Date().toISOString().slice(0,10));
  const [items,Items]=useState([{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}]);
- const [voucherType,VT]=useState('receipt'),[amount,AM]=useState(''),[description,DS]=useState(''),[voucherParty,VP]=useState('');
+ const [voucherType,VT]=useState('receipt'),[amount,AM]=useState(''),[description,DS]=useState(''),[voucherParty,VP]=useState(''),[voucherLines,VoucherLines]=useState([{party_name:'',amount:'',description:''}]),[voiceBusy,VoiceBusy]=useState(false);
  const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[show,Show]=useState(false),[tab,Tab]=useState('invoices');
  async function refresh(){
    const [i,v]=await Promise.all([
      supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at').order('created_at',{ascending:false}).limit(40),
-     supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at').order('created_at',{ascending:false}).limit(40)
+     supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at,financial_voucher_lines(id,line_number,party_name,amount,description)').order('created_at',{ascending:false}).limit(40)
    ]);
    if(i.error||v.error) ErrorMsg('تعذر تحميل المستندات. تأكد من تنفيذ تحديث قاعدة البيانات. '+(i.error?.message||v.error?.message));
    Records({invoices:i.data||[],vouchers:v.data||[]});
  }
  useEffect(()=>{refresh()},[]);
  const total=items.reduce((a,x)=>a+(Number(x.quantity)||0)*(Number(x.unit_price)||0),0);
+ async function addVoucherVoice(){VoiceBusy(true);ErrorMsg('');try{const {available}=await SpeechRecognition.available();if(!available)throw new Error('التعرف الصوتي غير متاح على هذا الجهاز');const permission=await SpeechRecognition.requestPermissions();if(permission.speechRecognition!=='granted')throw new Error('يجب السماح باستخدام الميكروفون');const result=await SpeechRecognition.start({language:'ar-SA',maxResults:1,popup:true,partialResults:false});const phrase=((result.matches||[])[0]||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫،]/g,'.').trim();const match=phrase.match(/([0-9]+(?:\\.[0-9]+)?)/);if(!match)throw new Error('اذكر اسم الطرف ثم المبلغ، مثال: محمد أحمد 5000 نقداً بالمكتب');const amount=Number(match[1]);const party=phrase.slice(0,match.index).trim();const description=phrase.slice(match.index+match[1].length).trim()||'دفعة نقدية';if(!party||amount<=0)throw new Error('لم أستطع تحديد اسم الطرف والمبلغ');const method=/تحويل|بنك|حوالة/.test(description)?'bank':'cash';PM(method);VoucherLines(old=>[...old,{party_name:party,amount:String(amount),description}]);}catch(e){ErrorMsg(e.message||'تعذر تحويل الصوت إلى بند سند')}finally{VoiceBusy(false)}}
  async function submit(e){
    e.preventDefault();Busy(true);ErrorMsg('');
    try{
@@ -33,7 +35,7 @@ function Documents({profile}){
       if(error) throw error;
       ErrorMsg('تم إنشاء الفاتورة رقم '+data.invoice_number);
     }else{
-      const {data,error}=await supabase.rpc('create_financial_voucher',{p_voucher_type:voucherType,p_party_name:voucherParty,p_amount:Number(amount),p_description:description,p_voucher_date:issueDate,p_payment_method:payMethod,p_reference_number:null});
+      const cleanLines=voucherLines.filter(x=>x.party_name.trim()&&Number(x.amount)>0&&x.description.trim());if(!cleanLines.length)throw new Error('أدخل بنداً واحداً صحيحاً على الأقل');const {data,error}=await supabase.rpc('create_multi_financial_voucher',{p_voucher_type:voucherType,p_voucher_date:issueDate,p_payment_method:payMethod,p_lines:cleanLines.map(x=>({party_name:x.party_name.trim(),amount:Number(x.amount),description:x.description.trim(),payment_method:payMethod}))});
       if(error) throw error;
       ErrorMsg('تم إنشاء السند رقم '+data.voucher_number);
     }
@@ -42,7 +44,7 @@ function Documents({profile}){
    finally{Busy(false)}
  }
  const statusText={draft:'مسودة',pending:'بانتظار الاعتماد',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'};
- return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>السندات والفواتير</h1><p>إنشاء ومتابعة فواتير البيع والشراء وسندات القبض والصرف.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Show(true)}}><Plus/> مستند جديد</button></div>
+ return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>الأستاذ العام</h1><p>إدارة فواتير البيع والشراء وسندات القبض والصرف.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Show(true)}}><Plus/> مستند جديد</button></div>
  <div className="toolbar"><button className={tab==='invoices'?'soft selected':'soft'} onClick={()=>Tab('invoices')}>فواتير البيع والشراء</button><button className={tab==='vouchers'?'soft selected':'soft'} onClick={()=>Tab('vouchers')}>سندات القبض والصرف</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
  <section className="records"><div className="records-head"><b>{tab==='invoices'?'الفواتير':'السندات المالية'}</b><small>{records[tab]?.length||0} مستند</small></div>
  {(records[tab]||[]).length===0?<div className="empty"><FileText/><b>لا توجد مستندات بعد</b><small>ابدأ بإنشاء أول مستند.</small></div>:(records[tab]||[]).map(r=><div className="record" key={r.id}><FileText/><div><b>{r.invoice_number||r.voucher_number} · {r.customer_name||r.party_name}</b><small>{r.invoice_type==='delivery'?'فاتورة توصيل':r.invoice_type==='nutrition'?'فاتورة تغذية':r.invoice_type==='purchase'?'فاتورة مشتريات':r.voucher_type==='receipt'?'سند قبض':'سند صرف'} · {new Date(r.issue_date||r.voucher_date||r.created_at).toLocaleDateString('ar-YE')}</small></div><span className="status">{statusText[r.status]||r.status}</span><b>{Number(r.total??r.amount).toLocaleString('ar-YE')} ر.ي</b></div>)}
@@ -58,10 +60,11 @@ function Documents({profile}){
  <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option><option value="credit">آجل</option></select></label>
  <label>ملاحظات<textarea rows="2" value={notes} onChange={e=>D(e.target.value)}/></label>
  </>:<>
- <label>{voucherType==='receipt'?'استلمنا من':'صرفنا إلى'}<input value={voucherParty} onChange={e=>VP(e.target.value)} required/></label>
- <label>المبلغ<input type="number" min="0.01" step="0.01" value={amount} onChange={e=>AM(e.target.value)} required/></label>
+ <div className="section-title"><div><h2>{voucherType==='receipt'?'تفاصيل سند القبض':'تفاصيل سند الصرف المتعدد'}</h2><p>يمكن إضافة أكثر من طرف وبند في سند واحد.</p></div><button type="button" className="soft" onClick={()=>VoucherLines(old=>[...old,{party_name:'',amount:'',description:''}])}><Plus/> بند جديد</button></div>
+ <button type="button" className="soft voice-voucher" disabled={voiceBusy} onClick={addVoucherVoice}><Mic/> {voiceBusy?'جارٍ الاستماع…':'إضافة بند بالصوت'}</button>
+ {voucherLines.map((line,i)=><div className="voucher-line" key={i}><b>البند {i+1}</b><label>{voucherType==='receipt'?'استلمنا من':'صرفنا إلى'}<input value={line.party_name} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,party_name:e.target.value}:x))} required/></label><label>المبلغ<input type="number" min="0.01" step="0.01" value={line.amount} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,amount:e.target.value}:x))} required/></label><label>البيان<input value={line.description} onChange={e=>VoucherLines(old=>old.map((x,j)=>j===i?{...x,description:e.target.value}:x))} required/></label>{voucherLines.length>1&&<button type="button" className="soft" onClick={()=>VoucherLines(old=>old.filter((x,j)=>j!==i))}><Trash2/> حذف البند</button>}</div>)}
  <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option></select></label>
- <label>البيان<input value={description} onChange={e=>DS(e.target.value)} required/></label>
+ <div className="auto-note">إجمالي السند: <b>{voucherLines.reduce((a,x)=>a+(Number(x.amount)||0),0).toLocaleString('en-US')}</b></div>
  </>}
  <div className="auto-note"><CheckCircle2/> يربط النظام المستند تلقائياً بفرعك وقسمك وصندوقك. تحفظ المستندات بحالة «بانتظار الاعتماد».</div>
  {error&&<div className="alert">{error}</div>}
