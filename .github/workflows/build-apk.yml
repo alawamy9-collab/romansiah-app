@@ -62,7 +62,7 @@ jobs:
               <uses-feature android:name="android.hardware.camera" android:required="false" />
           """
           if "android.permission.RECORD_AUDIO" not in content:
-              content = content.replace("<application", permissions + "\\n    <application", 1)
+              content = content.replace("<application", permissions + "\n    <application", 1)
               p.write_text(content)
           PY
 
