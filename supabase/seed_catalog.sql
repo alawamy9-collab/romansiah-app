@@ -33,49 +33,63 @@ FROM (VALUES
 ) AS v(name, unit, unit_price)
 WHERE m.name = v.name AND m.unit = v.unit;
 
--- أصناف المخزن: الخضروات والفواكه بوحدتي الكيلو والجرام من شاشة الطلب.
-INSERT INTO public.inventory_items (name, unit, category, is_active)
-SELECT v.name, v.unit, v.category, true
-FROM (VALUES
-  ('طماط', 'كيلو', 'vegetables'),
-  ('بطاط', 'كيلو', 'vegetables'),
-  ('بصل', 'كيلو', 'vegetables'),
-  ('ليمون', 'كيلو', 'vegetables'),
-  ('ثوم يابس', 'كيلو', 'vegetables'),
-  ('رمان', 'كيلو', 'fruits'),
-  ('تفاح', 'كيلو', 'fruits'),
-  ('عنب', 'كيلو', 'fruits'),
-  ('عمباء فلفل', 'كيلو', 'fruits'),
-  ('فراولة', 'كيلو', 'fruits'),
-  ('سكر', 'كيلو', 'dry_goods'),
-  ('أرز الديوان', 'كيلو', 'dry_goods'),
-  ('شاهي الكابوس', 'علبة', 'dry_goods'),
-  ('حليب الرضيع', 'علبة', 'dry_goods')
-) AS v(name, unit, category)
-WHERE NOT EXISTS (
-  SELECT 1 FROM public.inventory_items i
-  WHERE i.name = v.name AND i.category = v.category
-);
+-- أصناف المخزن مرتبطة بالفرع الرئيسي الموجود في جدول branches.
+DO $$
+DECLARE
+  v_branch_id uuid;
+BEGIN
+  SELECT id INTO STRICT v_branch_id
+  FROM public.branches
+  WHERE name ILIKE '%الرومانسية%'
+    AND name ILIKE '%الرئيسي%';
 
-UPDATE public.inventory_items AS i
-SET is_active = true, unit = v.unit
-FROM (VALUES
-  ('طماط', 'كيلو', 'vegetables'),
-  ('بطاط', 'كيلو', 'vegetables'),
-  ('بصل', 'كيلو', 'vegetables'),
-  ('ليمون', 'كيلو', 'vegetables'),
-  ('ثوم يابس', 'كيلو', 'vegetables'),
-  ('رمان', 'كيلو', 'fruits'),
-  ('تفاح', 'كيلو', 'fruits'),
-  ('عنب', 'كيلو', 'fruits'),
-  ('عمباء فلفل', 'كيلو', 'fruits'),
-  ('فراولة', 'كيلو', 'fruits'),
-  ('سكر', 'كيلو', 'dry_goods'),
-  ('أرز الديوان', 'كيلو', 'dry_goods'),
-  ('شاهي الكابوس', 'علبة', 'dry_goods'),
-  ('حليب الرضيع', 'علبة', 'dry_goods')
-) AS v(name, unit, category)
-WHERE i.name = v.name AND i.category = v.category;
+  INSERT INTO public.inventory_items (branch_id, name, unit, category, is_active)
+  SELECT v_branch_id, v.name, v.unit, v.category, true
+  FROM (VALUES
+    ('طماط', 'كيلو', 'vegetables'),
+    ('بطاط', 'كيلو', 'vegetables'),
+    ('بصل', 'كيلو', 'vegetables'),
+    ('ليمون', 'كيلو', 'vegetables'),
+    ('ثوم يابس', 'كيلو', 'vegetables'),
+    ('رمان', 'كيلو', 'fruits'),
+    ('تفاح', 'كيلو', 'fruits'),
+    ('عنب', 'كيلو', 'fruits'),
+    ('عمباء فلفل', 'كيلو', 'fruits'),
+    ('فراولة', 'كيلو', 'fruits'),
+    ('سكر', 'كيلو', 'dry_goods'),
+    ('أرز الديوان', 'كيلو', 'dry_goods'),
+    ('شاهي الكابوس', 'علبة', 'dry_goods'),
+    ('حليب الرضيع', 'علبة', 'dry_goods')
+  ) AS v(name, unit, category)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.inventory_items i
+    WHERE i.branch_id = v_branch_id
+      AND i.name = v.name
+      AND i.category = v.category
+  );
+
+  UPDATE public.inventory_items AS i
+  SET is_active = true, unit = v.unit
+  FROM (VALUES
+    ('طماط', 'كيلو', 'vegetables'),
+    ('بطاط', 'كيلو', 'vegetables'),
+    ('بصل', 'كيلو', 'vegetables'),
+    ('ليمون', 'كيلو', 'vegetables'),
+    ('ثوم يابس', 'كيلو', 'vegetables'),
+    ('رمان', 'كيلو', 'fruits'),
+    ('تفاح', 'كيلو', 'fruits'),
+    ('عنب', 'كيلو', 'fruits'),
+    ('عمباء فلفل', 'كيلو', 'fruits'),
+    ('فراولة', 'كيلو', 'fruits'),
+    ('سكر', 'كيلو', 'dry_goods'),
+    ('أرز الديوان', 'كيلو', 'dry_goods'),
+    ('شاهي الكابوس', 'علبة', 'dry_goods'),
+    ('حليب الرضيع', 'علبة', 'dry_goods')
+  ) AS v(name, unit, category)
+  WHERE i.branch_id = v_branch_id
+    AND i.name = v.name
+    AND i.category = v.category;
+END $$;
 
 -- تنبيه: وحدات الخضروات والفواكه متاحة في التطبيق (كيلو / جرام)،
 -- ووحدات المواد الجافة (جرام / كيلو / علبة / حبة / كيس).
