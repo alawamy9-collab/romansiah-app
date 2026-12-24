@@ -171,3 +171,8 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
  body.print-ledger-list .ledger-list{page:ledgerA4;position:absolute!important;left:0!important;top:0!important;width:100%!important;max-width:none!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important}
  body.print-ledger-list .pdf-action{display:none!important}
 }
+
+.received-editor{border-color:#cfe1d4;background:linear-gradient(180deg,#f7fcf8,#fff)}
+.received-editor>.records-head b{color:#2e7650}
+.received-editor>.primary{background:linear-gradient(135deg,#347d55,#245f40)}
+.received-groups .stock-group{border-style:dashed}
