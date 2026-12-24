@@ -1,3 +1,7 @@
+alter table public.user_section_permissions drop constraint if exists user_section_permissions_section_key_check;
+alter table public.user_section_permissions add constraint user_section_permissions_section_key_check
+ check(section_key in ('delivery','nutrition','warehouse','violations','documents','settings','reports'));
+
 -- Persistent invoice number and daily receipt/payment voucher registers.
 alter table public.invoices add column if not exists global_invoice_sequence bigint;
 with numbered as (
