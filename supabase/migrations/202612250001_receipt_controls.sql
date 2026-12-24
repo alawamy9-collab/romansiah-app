@@ -316,7 +316,7 @@ create or replace function public.create_multi_financial_voucher(
 ) returns jsonb language plpgsql security definer set search_path=public
 as $$
 declare v_profile public.profiles; v_id uuid; v_number text; v_total numeric(12,2);
-  v_line jsonb; v_count integer; v_first_party text;
+  v_line jsonb; v_count integer; v_first_party text; v_idx integer:=0;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
   if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
@@ -338,9 +338,10 @@ begin
     v_profile.cash_box_id,case when v_count=1 then v_first_party else 'سند متعدد' end,v_total,
     coalesce(p_payment_method,'cash'),case when v_count=1 then (p_lines->0->>'description') else 'سند متعدد البنود ('||v_count||')' end,v_profile.id)
   returning id into v_id;
-  for v_line in select * from jsonb_array_elements(p_lines) with ordinality as t(value,ord) loop
+  for v_line in select value from jsonb_array_elements(p_lines) with ordinality as t(value,ord) loop
+    v_idx:=v_idx+1;
     insert into public.financial_voucher_lines(voucher_id,line_number,party_name,amount,description,payment_method)
-    values(v_id,(v_line->>'line_number')::integer,trim(v_line->>'party_name'),(v_line->>'amount')::numeric,
+    values(v_id,v_idx,trim(v_line->>'party_name'),(v_line->>'amount')::numeric,
       trim(v_line->>'description'),coalesce(nullif(trim(v_line->>'payment_method'),''),p_payment_method,'cash'));
   end loop;
   return jsonb_build_object('id',v_id,'voucher_number',v_number,'amount',v_total,'lines_count',v_count,'status','pending');
