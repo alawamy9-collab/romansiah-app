@@ -7,6 +7,7 @@ on:
       - 'index.html'
       - 'package.json'
       - 'vite.config.js'
+      - 'sw.js'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 permissions:
