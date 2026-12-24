@@ -185,6 +185,24 @@
     }
     .nav-btn { background: none; border: none; color: #CBD5E1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 20px; font-weight: 800; font-size: 0.78rem; cursor: pointer; }
     .nav-btn.active { background: linear-gradient(135deg, #DC2626, #991B1B); color: #fff; }
+/* واجهة حديثة للرومانسية */
+:root{--red:#9F1239;--red-dark:#881337;--red-soft:#FFF1F2;--green:#0F766E;--green-dark:#115E59;--green-soft:#ECFDF5;--bg:#F5F6F8;--card:#FFF;--text:#18212F;--muted:#778195;--border:#E8EAF0;--radius:22px;--shadow:0 8px 24px rgba(25,35,52,.055)}
+body{background:linear-gradient(180deg,#F8F3F4 0,#F5F6F8 240px);color:var(--text);padding-bottom:112px}
+.topbar{padding:17px 18px 19px;background:linear-gradient(120deg,#881337 0%,#BE123C 58%,#E11D48 100%);border-radius:0 0 27px 27px;box-shadow:0 12px 28px rgba(136,19,55,.18)}
+.brand-title{font-size:1.22rem}.brand-sub{opacity:.82;margin-top:4px}.container{max-width:760px;padding:18px 16px 26px}
+.home-intro{position:relative;overflow:hidden;padding:22px 20px;margin:2px 0 22px;color:#fff;border-radius:25px;background:linear-gradient(125deg,#27212B 0%,#4B1D31 55%,#9F1239 100%);box-shadow:0 14px 28px rgba(80,24,48,.16)}
+.home-intro:after{content:'';position:absolute;width:170px;height:170px;border-radius:50%;border:1px solid rgba(255,255,255,.12);left:-45px;top:-75px;box-shadow:0 0 0 22px rgba(255,255,255,.035),0 0 0 44px rgba(255,255,255,.025)}
+.home-kicker{font-size:.75rem;font-weight:800;color:#FDA4AF;margin-bottom:8px}.home-intro h2{margin:0;font-size:1.35rem;font-weight:900;position:relative;z-index:1}.home-intro p{margin:7px 0 0;color:#FCE7F3;font-size:.86rem;position:relative;z-index:1}
+.section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 13px}.section-heading span{font-weight:900;font-size:1rem;color:#273244}.section-heading small{font-size:.72rem;color:var(--muted)}
+.grid-6{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tile-clean{min-height:142px;border-radius:22px;padding:18px 12px;gap:11px;color:#253044;background:#fff!important;border:1px solid #ECEEF2;box-shadow:0 7px 20px rgba(24,33,47,.055);transition:transform .16s,box-shadow .16s}.tile-clean:active{transform:scale(.975)}
+.tile-pic{width:58px;height:58px;border-radius:18px;background:#FFF1F2!important;color:#9F1239;box-shadow:none;font-size:1.85rem}.tile-label{font-size:1rem;font-weight:900;color:#253044}
+.t1 .tile-pic{background:#FFF1F2!important;color:#BE123C}.t2 .tile-pic{background:#FFF7ED!important;color:#C2410C}.t3 .tile-pic{background:#EFF6FF!important;color:#1D4ED8}.t4 .tile-pic{background:#F5F3FF!important;color:#6D28D9}
+.quick-reports{margin-top:25px}.quick-reports h3{font-size:1rem!important;color:#273244!important;margin:0 2px 12px!important}.qr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.qr-card{border:1px solid #ECEEF2;border-radius:18px;padding:14px;background:#fff;box-shadow:0 5px 16px rgba(24,33,47,.035)}.qr-title{font-size:.74rem;color:#7B8494}.qr-val{font-size:1.25rem;color:#881337;margin-top:6px}
+.card{border:1px solid #E9EBF0;border-radius:21px;box-shadow:var(--shadow);padding:16px}.card h3{color:#881337}input,select,textarea{border-radius:13px;background:#FBFCFD;border-color:#E4E7ED}
+.btn{background:linear-gradient(120deg,#BE123C,#881337);border-radius:13px;box-shadow:0 5px 12px rgba(159,18,57,.14)}.btn-outline{border-radius:13px;border-color:#F1B7C5;color:#9F1239}
+.bottom-nav-wrap{bottom:12px;left:14px;right:14px}.bottom-nav{max-width:430px;background:#202735;border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:7px;box-shadow:0 12px 30px rgba(20,28,42,.25)}.nav-btn{min-height:49px;border-radius:16px;font-size:.78rem}.nav-btn.active{background:linear-gradient(130deg,#BE123C,#881337);box-shadow:0 4px 12px rgba(190,18,60,.25)}
+.login-wrap{background:radial-gradient(circle at 85% 10%,#E11D48 0,#9F1239 38%,#3B1728 100%)}.login-card{border-radius:26px;box-shadow:0 25px 65px rgba(30,10,20,.28)}
+@media(max-width:360px){.grid-6{gap:9px}.tile-clean{min-height:130px;padding:14px 8px}.tile-label{font-size:.92rem}}
   </style>
 </head>
 <body>
@@ -231,7 +249,7 @@
     <main class="container">
       <!-- الرئيسية: أربعة أقسام رئيسية -->
       <section id="view-home">
-        <div class="grid-6" id="homeGrid"></div>
+        <div class="home-intro"><div class="home-kicker">نظام إدارة العمليات</div><h2>مرحباً بك في الرومانسية</h2><p>كل أعمال الفرع في مكان واحد</p></div><div class="section-heading"><span>الأقسام الرئيسية</span><small>اختر القسم للمتابعة</small></div><div class="grid-6" id="homeGrid"></div>
         <div class="quick-reports">
           <h3 style="margin:0 0 10px;color:var(--red-dark);font-size:1rem;">تقارير مختصرة</h3>
           <div class="qr-grid" id="quickReportsGrid"></div>
@@ -533,8 +551,8 @@
     <div class="bottom-nav-wrap">
       <nav class="bottom-nav">
         <button class="nav-btn active" id="nav-home" onclick="goHome()"><span>الرئيسية</span></button>
-        <button class="nav-btn" id="nav-reports" onclick="openTab('reports')"><span>التقارير</span></button>
         <button class="nav-btn" id="nav-profile" onclick="openTab('profile')"><span>الملف</span></button>
+        <button class="nav-btn" id="nav-reports" onclick="openTab('reports')"><span>التقارير</span></button>
       </nav>
     </div>
   </div>
