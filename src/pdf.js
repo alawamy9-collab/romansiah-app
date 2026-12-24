@@ -7,13 +7,17 @@ import { Share } from '@capacitor/share';
 export async function shareElementAsPdf(element, { filename = 'romansiah-report', title = 'تقرير الرومانسية' } = {}) {
   if (!element) throw new Error('لم يتم العثور على البيانات المطلوب حفظها');
   if (document.fonts?.ready) await document.fonts.ready;
-  const canvas = await html2canvas(element, {
+  const hidden = [...element.querySelectorAll('.pdf-action,.stock-line-actions,.voice-button')];
+  const previous = hidden.map(node => node.style.visibility);
+  hidden.forEach(node => { node.style.visibility = 'hidden'; });
+  let canvas;
+  try { canvas = await html2canvas(element, {
     scale: Math.min(2, window.devicePixelRatio || 1.5),
     backgroundColor: '#ffffff',
     useCORS: true,
     logging: false,
     windowWidth: Math.max(element.scrollWidth, document.documentElement.clientWidth),
-  });
+  }); } finally { hidden.forEach((node, i) => { node.style.visibility = previous[i]; }); }
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
   const pageWidth = 190;
   const maxPageHeight = 277;
