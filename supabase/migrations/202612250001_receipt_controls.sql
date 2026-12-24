@@ -234,3 +234,57 @@ begin
   where s.id=p_statement_id;
   return jsonb_build_object('id',p_statement_id,'status','updated');
 end $$;
+
+
+create or replace function public.edit_daily_stock_statement_item(
+  p_item_id uuid,p_item_name text,p_unit text,p_requested_quantity numeric,
+  p_requested_notes text default null,p_received_quantity numeric default null,p_received_notes text default null
+) returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_line public.stock_daily_statement_items; v_status text;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  select i.* into v_line from public.stock_daily_statement_items i
+  join public.stock_daily_statements s on s.id=i.statement_id
+  where i.id=p_item_id and s.branch_id=v_profile.branch_id for update of i;
+  if not found then raise exception 'الصنف غير موجود'; end if;
+  if coalesce(trim(p_item_name),'')='' or coalesce(p_requested_quantity,0)<=0 then raise exception 'اسم الصنف والكمية المطلوبة إلزاميان'; end if;
+  if coalesce(p_received_quantity,v_line.received_quantity)<0 or coalesce(p_received_quantity,v_line.received_quantity)>p_requested_quantity then
+    raise exception 'الكمية الواصلة لا يمكن أن تتجاوز الكمية المطلوبة'; end if;
+  update public.stock_daily_statement_items set item_name=trim(p_item_name),unit=coalesce(nullif(trim(p_unit),''),'حبة'),
+    requested_quantity=p_requested_quantity,requested_notes=nullif(trim(p_requested_notes),''),
+    received_quantity=coalesce(p_received_quantity,received_quantity),received_notes=nullif(trim(p_received_notes),'')
+  where id=p_item_id;
+  update public.stock_daily_statements s set status=case
+    when not exists(select 1 from public.stock_daily_statement_items i where i.statement_id=s.id and i.received_quantity<i.requested_quantity) then 'received'
+    when exists(select 1 from public.stock_daily_statement_items i where i.statement_id=s.id and i.received_quantity>0) then 'partially_received'
+    else 'open' end where s.id=v_line.statement_id;
+  return jsonb_build_object('id',p_item_id,'success',true);
+end $$;
+
+create or replace function public.delete_daily_stock_statement_item(p_item_id uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_statement_id uuid;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  select i.statement_id into v_statement_id from public.stock_daily_statement_items i
+  join public.stock_daily_statements s on s.id=i.statement_id
+  where i.id=p_item_id and s.branch_id=v_profile.branch_id for update of i;
+  if not found then raise exception 'الصنف غير موجود'; end if;
+  delete from public.stock_daily_statement_items where id=p_item_id;
+  if not exists(select 1 from public.stock_daily_statement_items where statement_id=v_statement_id) then
+    delete from public.stock_daily_statements where id=v_statement_id;
+  else
+    update public.stock_daily_statements s set status=case
+      when not exists(select 1 from public.stock_daily_statement_items i where i.statement_id=s.id and i.received_quantity<i.requested_quantity) then 'received'
+      when exists(select 1 from public.stock_daily_statement_items i where i.statement_id=s.id and i.received_quantity>0) then 'partially_received'
+      else 'open' end where s.id=v_statement_id;
+  end if;
+  return jsonb_build_object('id',p_item_id,'deleted',true);
+end $$;
+
+grant execute on function public.edit_daily_stock_statement_item(uuid,text,text,numeric,text,numeric,text) to authenticated;
+grant execute on function public.delete_daily_stock_statement_item(uuid) to authenticated;
