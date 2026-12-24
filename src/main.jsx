@@ -5,11 +5,12 @@ import{configured,supabase}from'./supabase';
 import{Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2}from'lucide-react';
 import Operations from './operations';
 import'./style.css';
+const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:Bike,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:UtensilsCrossed,color:'orange'},{id:'warehouse',title:'البضاعة',desc:'البضاعة المطلوبة والواصلة',icon:PackageOpen,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ShieldCheck,color:'green'},{id:'documents',title:'الأستاذ العام',desc:'فواتير وسندات القبض والصرف والقيود المالية',icon:ReceiptText,color:'gold'}];
 const labels={draft:'مسودة',pending:'قيد الانتظار',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',partially_received:'استلام جزئي',received:'تم الاستلام',rejected:'مرفوض',open:'مفتوحة',reviewing:'قيد المراجعة',resolved:'تمت المعالجة',dismissed:'مغلقة'};
 
 function Documents({profile}){
- const [kind,K]=useState('delivery'),[party,N]=useState(''),[notes,D]=useState(''),[payMethod,PM]=useState('cash'),[issueDate,ID]=useState(new Date().toISOString().slice(0,10));
+ const [kind,K]=useState('delivery'),[party,N]=useState(''),[notes,D]=useState(''),[payMethod,PM]=useState('cash'),[issueDate,ID]=useState(localDate());
  const [items,Items]=useState([{item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}]);
  const [voucherType,VT]=useState('receipt'),[amount,AM]=useState(''),[description,DS]=useState(''),[voucherParty,VP]=useState(''),[voucherLines,VoucherLines]=useState([{party_name:'',amount:'',description:''}]),[voiceBusy,VoiceBusy]=useState(false);
  const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[show,Show]=useState(false),[tab,Tab]=useState('invoices');
@@ -44,7 +45,7 @@ function Documents({profile}){
    finally{Busy(false)}
  }
  const statusText={draft:'مسودة',pending:'بانتظار الاعتماد',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'};
- return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>الأستاذ العام</h1><p>إدارة فواتير البيع والشراء وسندات القبض والصرف.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Show(true)}}><Plus/> مستند جديد</button></div>
+ return <><div className="page-title"><div><small>المستندات المالية والتشغيلية</small><h1>الأستاذ العام</h1><p>إدارة فواتير البيع والشراء وسندات القبض والصرف.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');VoucherLines([{party_name:'',amount:'',description:''}]);Show(true)}}><Plus/> مستند جديد</button></div>
  <div className="toolbar"><button className={tab==='invoices'?'soft selected':'soft'} onClick={()=>Tab('invoices')}>فواتير البيع والشراء</button><button className={tab==='vouchers'?'soft selected':'soft'} onClick={()=>Tab('vouchers')}>سندات القبض والصرف</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
  <section className="records"><div className="records-head"><b>{tab==='invoices'?'الفواتير':'السندات المالية'}</b><small>{records[tab]?.length||0} مستند</small></div>
  {(records[tab]||[]).length===0?<div className="empty"><FileText/><b>لا توجد مستندات بعد</b><small>ابدأ بإنشاء أول مستند.</small></div>:(records[tab]||[]).map(r=><div className="record" key={r.id}><FileText/><div><b>{r.invoice_number||r.voucher_number} · {r.customer_name||r.party_name}</b><small>{r.invoice_type==='delivery'?'فاتورة توصيل':r.invoice_type==='nutrition'?'فاتورة تغذية':r.invoice_type==='purchase'?'فاتورة مشتريات':r.voucher_type==='receipt'?'سند قبض':'سند صرف'} · {new Date(r.issue_date||r.voucher_date||r.created_at).toLocaleDateString('ar-YE')}</small>{r.financial_voucher_lines?.map(line=><small key={line.id}>{line.party_name} · {Number(line.amount).toLocaleString('en-US')} · {line.description}</small>)}</div><span className="status">{statusText[r.status]||r.status}</span><b>{Number(r.total??r.amount).toLocaleString('en-US')}</b></div>)}
