@@ -3,7 +3,7 @@ import {supabase} from './supabase';
 import {Plus,Search,Printer,Trash2,PackageCheck,ClipboardList,RefreshCw,ArrowRight,CheckCircle2,Truck,Apple,Carrot,Boxes} from 'lucide-react';
 
 const groups=[{id:'vegetables',name:'الخضروات',icon:Carrot,color:'green'},{id:'fruits',name:'الفواكه',icon:Apple,color:'orange'},{id:'dry_goods',name:'المواد الجافة',icon:Boxes,color:'blue'}];
-const stockUnits=category=>['vegetables','fruits'].includes(category)?['كيلو','جرام']:['حبة','كيس','علبة','كرتون'];
+const stockUnits=category=>category==='dry_goods'?['جرام','كيلو','علبة','حبة','كيس']:['كيلو','جرام'];
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString('ar-YE');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
