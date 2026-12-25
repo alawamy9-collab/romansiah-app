@@ -1279,3 +1279,9 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 @media(max-width:1100px){.dashboard-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:23px}.dashboard-kpi{min-height:82px;padding:10px 9px;gap:8px;border-radius:14px}.dashboard-kpi-icon{flex-basis:37px;width:37px;height:37px;border-radius:12px}.dashboard-kpi-icon svg{width:19px;height:19px}.dashboard-kpi small{font-size:9px}.dashboard-kpi b{font-size:19px}.dashboard-kpi em{font-size:8px}}
 @media(max-width:360px){.dashboard-kpis{gap:6px}.dashboard-kpi{padding:9px 7px}.dashboard-kpi-icon{flex-basis:33px;width:33px;height:33px}}
+
+
+/* Received stock entry confirmation marker */
+.entered-mark{display:inline-flex;align-items:center;margin-inline-start:8px;padding:3px 8px;border-radius:20px;background:#e7efff;color:#234f91;font-size:10px;font-style:normal;font-weight:900;white-space:nowrap}
+.entry-mark-button{background:#edf3ff!important;color:#28518b!important;border:1px solid #c7d7f3!important}
+.entry-mark-button.is-purchased{background:#e4f3e9!important;color:#155b34!important;border-color:#b7d9c2!important}
