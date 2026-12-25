@@ -35,6 +35,14 @@ order by branch_id,delivery_phone,created_at desc
 on conflict (branch_id,phone) where phone is not null and phone <> ''
 do update set customer_name=excluded.customer_name,address=excluded.address,updated_at=now();
 
+insert into public.customers(branch_id,customer_name,phone,address)
+select distinct on (branch_id,customer_name)
+  branch_id,trim(customer_name),null,nullif(trim(delivery_address),'')
+from public.invoices
+where invoice_type='delivery' and nullif(trim(customer_name),'') is not null
+  and nullif(trim(delivery_phone),'') is null
+order by branch_id,customer_name,created_at desc;
+
 create or replace function public.sync_delivery_customer_directory()
 returns trigger language plpgsql security definer set search_path=public
 as $$
@@ -45,6 +53,11 @@ begin
       nullif(trim(new.delivery_phone),''),nullif(trim(new.delivery_address),''))
     on conflict (branch_id,phone) where phone is not null and phone <> ''
     do update set customer_name=excluded.customer_name,address=excluded.address,updated_at=now();
+  elsif new.invoice_type='delivery' and nullif(trim(new.customer_name),'') is not null then
+    insert into public.customers(branch_id,customer_name,address)
+    select new.branch_id,trim(new.customer_name),nullif(trim(new.delivery_address),'')
+    where not exists(select 1 from public.customers c where c.branch_id=new.branch_id
+      and c.phone is null and lower(c.customer_name)=lower(trim(new.customer_name)));
   end if;
   return new;
 end $$;
