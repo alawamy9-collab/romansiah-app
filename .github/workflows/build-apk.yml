@@ -76,8 +76,7 @@ jobs:
           import android.bluetooth.BluetoothAdapter;
           import android.bluetooth.BluetoothDevice;
           import android.bluetooth.BluetoothSocket;
-          import android.content.pm.PackageManager;
-          import android.os.Build;
+                    import android.os.Build;
           import android.util.Base64;
           
           import com.getcapacitor.JSArray;
@@ -85,7 +84,8 @@ jobs:
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.Permission;
+          import com.getcapacitor.PermissionState;
+          import com.getcapacitor.annotation.Permission;
           import com.getcapacitor.annotation.CapacitorPlugin;
           import com.getcapacitor.annotation.PermissionCallback;
           
@@ -221,7 +221,10 @@ jobs:
           main = Path("android/app/src/main/java/com/romansiah/app/MainActivity.java")
           source = main.read_text()
           if "RongtaPrinterPlugin.class" not in source:
-              source = re.sub(r"(public class MainActivity extends BridgeActivity\\s*\\{)", r"\\1\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(RongtaPrinterPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }", source, count=1)
+              needle = "public class MainActivity extends BridgeActivity {"
+              if needle not in source:
+                  raise SystemExit("MainActivity template changed; plugin registration not applied")
+              source = source.replace(needle, needle + "\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(RongtaPrinterPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }", 1)
               main.write_text(source)
           PY
 
