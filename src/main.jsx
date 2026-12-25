@@ -54,7 +54,8 @@ async function printVoucherThermal(data,profile){
   await printEscPos({deviceName:printer.name,dataBase64:btoa(binary)});
  }finally{node.remove()}
 }
-\nfunction FileCenter({profile,logout}){
+
+function FileCenter({profile,logout}){
  const [section,Section]=useState('home'),[users,Users]=useState([]),[permissions,Permissions]=useState([]),[itemPermissions,ItemPermissions]=useState([]),[customers,Customers]=useState([]),[customerEdit,CustomerEdit]=useState(null),[customerSearch,CustomerSearch]=useState(''),[editing,Editing]=useState(null),[passwordChange,PasswordChange]=useState(''),[receipt,Receipt]=useState({restaurant_name:'الرومانسية',restaurant_phone:'',restaurant_address:'',paper_width:'80mm'}),[newUser,NewUser]=useState({full_name:'',username:'',password:'',role:'employee'}),[newUserPermissions,NewUserPermissions]=useState(['delivery','nutrition','warehouse','violations','documents','reports']),[addingUser,AddingUser]=useState(false),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
  const manager=['owner','manager'].includes(profile.role);
  const sections=[['delivery','التوصيل'],['nutrition','التغذية'],['warehouse','البضاعة'],['violations','المخالفات'],['documents','الأستاذ العام'],['reports','التقارير'],['settings','الإعدادات']];
