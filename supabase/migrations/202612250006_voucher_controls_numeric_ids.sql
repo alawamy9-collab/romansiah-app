@@ -1,3 +1,6 @@
+alter table public.profiles add column if not exists phone text;
+create unique index if not exists profiles_branch_phone_uidx on public.profiles(branch_id,phone) where phone is not null;
+
 -- Daily vouchers are scoped to the signed-in user's cash box and can be edited while pending.
 create or replace function public.append_daily_financial_voucher(
   p_voucher_type text,p_voucher_date date,p_party_name text,p_amount numeric,
