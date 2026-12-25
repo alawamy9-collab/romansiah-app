@@ -152,7 +152,7 @@ function FileCenter({profile,logout}){
 
 function Documents({profile}){
  const [documentView,DV]=useState('home'),[purchaseInvoices,PurchaseInvoices]=useState([]);
- const [purchaseSupplier,PurchaseSupplier]=useState(''),[purchaseDate,PurchaseDate]=useState(localDate()),[purchaseMethod,PurchaseMethod]=useState('cash'),[purchaseNotes,PurchaseNotes]=useState(''),[purchaseItems,PurchaseItems]=useState([]),[purchaseCatalog,PurchaseCatalog]=useState([]),[purchaseSearch,PurchaseSearch]=useState('');
+ const [purchaseSupplier,PurchaseSupplier]=useState(''),[purchaseDate,PurchaseDate]=useState(localDate()),[purchaseMethod,PurchaseMethod]=useState('cash'),[purchaseNotes,PurchaseNotes]=useState(''),[purchaseItems,PurchaseItems]=useState([]),[purchaseCatalog,PurchaseCatalog]=useState([]),[purchaseSearch,PurchaseSearch]=useState(''),[dailyPurchaseInvoice,DailyPurchaseInvoice]=useState(null),[editingPurchaseLine,EditingPurchaseLine]=useState(null);
  const [voucherType,VT]=useState('payment'),[issueDate,ID]=useState(localDate()),[party,Party]=useState(''),[amount,Amount]=useState(''),[description,Description]=useState(''),[payMethod,PM]=useState('cash'),[voiceBusy,VoiceBusy]=useState(false);
  const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false),[editingLine,EditingLine]=useState(null),[cashBoxName,CashBoxName]=useState('');
  async function refresh(){
@@ -164,7 +164,7 @@ function Documents({profile}){
  useEffect(()=>{refresh()},[issueDate]);
  async function loadPurchaseInvoices(){
   Busy(true);ErrorMsg('');
-  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);
+  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at,notes,payment_method,created_by,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);
   if(error)ErrorMsg('تعذر تحميل فواتير الشراء: '+error.message);else PurchaseInvoices(data||[]);
   Busy(false);
  }
@@ -181,23 +181,49 @@ function Documents({profile}){
   if(key==='quantity')nextValue=String(value).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫،]/g,'.').replace(/[^0-9.]/g,'');
   PurchaseItems(old=>old.map((x,i)=>i===index?{...x,[key]:nextValue}:x))
  }
+ async function loadDailyPurchaseInvoice(date){
+  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,total,issue_date,notes,payment_method,created_by,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').eq('issue_date',date).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(error){ErrorMsg('تعذر تحميل فاتورة اليوم: '+error.message);return}
+  DailyPurchaseInvoice(data||null);
+  if(data){PurchaseNotes(data.notes||'');PurchaseMethod(data.payment_method||'cash')}
+ }
  async function savePurchaseInvoice(e){
   e.preventDefault();ErrorMsg('');Success('');
   if(!purchaseItems.length)return ErrorMsg('أضف صنفاً واحداً على الأقل');
   if(purchaseItems.some(x=>Number(x.quantity)<=0||Number(x.unit_price)<0))return ErrorMsg('تحقق من الكميات والأسعار');
   Busy(true);
   try{
-   const {data,error}=await supabase.rpc('create_invoice_with_items',{
-    p_invoice_type:'purchase',p_customer_name:null,p_issue_date:purchaseDate,
-    p_payment_method:purchaseMethod,p_notes:purchaseNotes.trim(),
-    p_items:purchaseItems.map(x=>({item_name:x.item_name,quantity:Number(x.quantity),unit:x.unit,unit_price:Number(x.unit_price)}))
-   });
-   if(error)throw error;
-   Success('تم إنشاء فاتورة الشراء رقم '+(data?.invoice_number||''));
-   PurchaseSupplier('');PurchaseNotes('');PurchaseItems([]);PurchaseSearch('');
-   await loadPurchaseInvoices();DV('purchases');
+   if(dailyPurchaseInvoice?.id){
+    for(const item of purchaseItems){
+     const {error}=await supabase.rpc('add_daily_purchase_item',{p_invoice_id:dailyPurchaseInvoice.id,p_item_name:item.item_name,p_quantity:Number(item.quantity),p_unit:item.unit,p_unit_price:Number(item.unit_price),p_notes:purchaseNotes.trim(),p_payment_method:purchaseMethod});
+     if(error)throw error;
+    }
+    Success('تمت إضافة الأصناف إلى فاتورة اليوم نفسها رقم '+dailyPurchaseInvoice.invoice_number);
+   }else{
+    const {data,error}=await supabase.rpc('create_invoice_with_items',{
+     p_invoice_type:'purchase',p_customer_name:null,p_issue_date:purchaseDate,
+     p_payment_method:purchaseMethod,p_notes:purchaseNotes.trim(),
+     p_items:purchaseItems.map(x=>({item_name:x.item_name,quantity:Number(x.quantity),unit:x.unit,unit_price:Number(x.unit_price)}))
+    });
+    if(error)throw error;
+    Success('تم إنشاء فاتورة الشراء اليومية رقم '+(data?.invoice_number||''));
+   }
+   PurchaseItems([]);PurchaseSearch('');
+   await loadPurchaseInvoices();await loadDailyPurchaseInvoice(purchaseDate);DV('purchases');
   }catch(e){ErrorMsg(e.message||'تعذر حفظ فاتورة الشراء')}
   finally{Busy(false)}
+ }
+ async function savePurchaseLineEdit(e){
+  e.preventDefault();Busy(true);ErrorMsg('');
+  const {error}=await supabase.rpc('edit_daily_purchase_item',{p_line_id:editingPurchaseLine.id,p_item_name:editingPurchaseLine.item_name,p_quantity:Number(editingPurchaseLine.quantity),p_unit:editingPurchaseLine.unit||'',p_unit_price:Number(editingPurchaseLine.unit_price)});
+  if(error)ErrorMsg(error.message);else{Success('تم تعديل الصنف في الفاتورة');EditingPurchaseLine(null);await loadPurchaseInvoices();await loadDailyPurchaseInvoice(purchaseDate)}
+  Busy(false);
+ }
+ async function removePurchaseLine(line){
+  if(!window.confirm('هل تريد حذف هذا الصنف من فاتورة الشراء؟'))return;
+  Busy(true);const {error}=await supabase.rpc('delete_daily_purchase_item',{p_line_id:line.id});
+  if(error)ErrorMsg(error.message);else{Success('تم حذف الصنف من الفاتورة');await loadPurchaseInvoices();await loadDailyPurchaseInvoice(purchaseDate)}
+  Busy(false);
  }
  useEffect(()=>{if(!profile.cash_box_id){CashBoxName('غير مربوط');return}supabase.from('cash_boxes').select('name').eq('id',profile.cash_box_id).maybeSingle().then(({data})=>CashBoxName(data?.name||'صندوق المستخدم'))},[profile.cash_box_id]);
  async function addVoucherVoice(){
