@@ -479,11 +479,11 @@ function Reports({profile}){
 
 function WalletHub(){
  const wallets=[
-  {id:'kuraimi',name:'الكريمي – أم فلوس',packageName:'wallet.mfloos.com.mflooswallet.customer',storeUrl:'https://play.google.com/store/apps/details?id=wallet.mfloos.com.mflooswallet.customer'},
-  {id:'jeeb',name:'جيب',packageName:'com.ahd.jaib',storeUrl:'https://play.google.com/store/apps/details?id=com.ahd.jaib'},
-  {id:'flousak',name:'فلوسك',packageName:'co.ysys.floosak',storeUrl:'https://play.google.com/store/apps/details?id=co.ysys.floosak'},
-  {id:'jawali',name:'جوالي',packageName:'com.ama.wecashmobileapp',storeUrl:'https://play.google.com/store/apps/details?id=com.ama.wecashmobileapp'},
-  {id:'onecash',name:'ون كاش',packageName:'com.one.onecustomer',storeUrl:'https://play.google.com/store/apps/details?id=com.one.onecustomer'}
+  {id:'kuraimi',name:'الكريمي – أم فلوس',packageName:'wallet.mfloos.com.mflooswallet.customer',storeUrl:'https://play.google.com/store/apps/details?id=wallet.mfloos.com.mflooswallet.customer',logo:'https://play-lh.googleusercontent.com/KJ9gWWojVRQ_-pEK2-4RYOLu6fvbAIuaPPMLCC5TNwDq7NKtYilo-4k9Pgqe-_jU-0xHrDvDuOor2ceHpwX0Pw=w240-h480'},
+  {id:'jeeb',name:'جيب',packageName:'com.ahd.jaib',storeUrl:'https://play.google.com/store/apps/details?id=com.ahd.jaib',logo:'https://play-lh.googleusercontent.com/DD6sJ8x9gQZ0uu84r5xD7-yUR2Ckc8CotMJmAhTrTM5pl8NEUdZA0rqBtXUqOyzoSzWC0OfuMvyvoDRRO6EpjQ=w240-h480'},
+  {id:'flousak',name:'فلوسك',packageName:'co.ysys.floosak',storeUrl:'https://play.google.com/store/apps/details?id=co.ysys.floosak',logo:'https://play-lh.googleusercontent.com/zFQM3P20sCb90Z6JHrp7vHAPJAPxXNDyMzVHxABxSMTWVA6i2mCKPQJhtLf3FUlV01jkVS87iDT_wa80NUaQLw=w240-h480'},
+  {id:'jawali',name:'جوالي',packageName:'com.ama.wecashmobileapp',storeUrl:'https://play.google.com/store/apps/details?id=com.ama.wecashmobileapp',logo:'https://play-lh.googleusercontent.com/cdKHQ0C8LHUZ957w5cNWEXtZzCwntobKsfM4cipF0KR9_1Tv9ys0_5oNh0RCSwjpTzosfJ5J-fQGFvBq3vH2YA=w240-h480'},
+  {id:'onecash',name:'ون كاش',packageName:'com.one.onecustomer',storeUrl:'https://play.google.com/store/apps/details?id=com.one.onecustomer',logo:'https://play-lh.googleusercontent.com/WqrsU_pFeqT63UuvAH8vavDeee22oJWtrp6TuVyqbWddB8EtkSToVwPUzp-arwD_3em6VnzDHF-8STWhujko1Q=w240-h480'}
  ];
  const [opening,setOpening]=useState(null);
  const [message,setMessage]=useState('');
@@ -500,7 +500,7 @@ function WalletHub(){
  return <div className="wallet-hub">
   <div className="page-title"><div><h1>المحافظ الإلكترونية</h1></div></div>
   <div className="wallet-icon-grid">{wallets.map(w=><button type="button" className={'wallet-icon-tile wallet-icon-'+w.id} key={w.id} onClick={()=>openWallet(w)} disabled={opening!==null} aria-label={'فتح '+w.name}>
-   <span className="wallet-brand-symbol">{({kuraimi:'mF',jeeb:'جيب',flousak:'F',jawali:'J',onecash:'ONE'})[w.id]}</span><b>{w.name}</b>{opening===w.id&&<small>جارٍ الفتح</small>}
+   <img className="wallet-official-logo" src={w.logo} alt={w.name} loading="lazy"/><b>{w.name}</b>{opening===w.id&&<small>جارٍ الفتح</small>}
   </button>)}</div>
   {message&&<div className="wallet-hub-note"><b>{message}</b></div>}
  </div>;
