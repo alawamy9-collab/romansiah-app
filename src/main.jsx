@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState,useRef}from'react';
+import { AppLauncher } from '@capacitor/app-launcher';
 import{createRoot}from'react-dom/client';
 import{SpeechRecognition}from'@capacitor-community/speech-recognition';
 import{configured,supabase}from'./supabase';
@@ -403,13 +404,32 @@ function Reports({profile}){
 }
 
 function WalletHub(){
- const wallets=[{id:'kuraimi',name:'الكريمي – أم فلوس'},{id:'jeeb',name:'جيب'},{id:'flousak',name:'فلوسك'},{id:'jawali',name:'جوالي'},{id:'onecash',name:'ون كاش'}];
+ const wallets=[
+  {id:'kuraimi',name:'الكريمي – أم فلوس',packageName:'wallet.mfloos.com.mflooswallet.customer',storeUrl:'https://play.google.com/store/apps/details?id=wallet.mfloos.com.mflooswallet.customer'},
+  {id:'jeeb',name:'جيب',packageName:'com.ahd.jaib',storeUrl:'https://play.google.com/store/apps/details?id=com.ahd.jaib'},
+  {id:'flousak',name:'فلوسك',packageName:'co.ysys.floosak',storeUrl:'https://play.google.com/store/apps/details?id=co.ysys.floosak'},
+  {id:'jawali',name:'جوالي',packageName:'com.ama.wecashmobileapp',storeUrl:'https://play.google.com/store/apps/details?id=com.ama.wecashmobileapp'},
+  {id:'onecash',name:'ون كاش',packageName:'com.one.onecustomer',storeUrl:'https://play.google.com/store/apps/details?id=com.one.onecustomer'}
+ ];
+ const [opening,setOpening]=useState(null);
+ const [message,setMessage]=useState('');
+ async function openWallet(wallet){
+  setOpening(wallet.id);setMessage('');
+  try{
+   const result=await AppLauncher.openUrl({url:wallet.packageName});
+   if(result?.completed===false)throw new Error('التطبيق غير مثبت');
+  }catch(error){
+   setMessage('لم يتم العثور على التطبيق أو تعذر فتحه. سيتم فتح صفحة تحميله.');
+   window.location.href=wallet.storeUrl;
+  }finally{setOpening(null)}
+ }
  return <div className="wallet-hub">
-  <div className="page-title"><div><small>القسم السادس · للمدير فقط</small><h1>المحافظ الإلكترونية</h1><p>مركز موحّد لإدارة حساباتك الشخصية ومتابعة ربط المحافظ.</p></div><span className="status">حسابات شخصية</span></div>
-  <section className="wallet-hub-summary"><div><CircleDollarSign/><b>ملخص الأرصدة</b><strong>بانتظار الربط الرسمي</strong><small>لن نعرض أرصدة تقديرية أو غير مؤكدة.</small></div><div><ArrowLeftRight/><b>العمليات المالية</b><strong>بانتظار تفعيل التكامل</strong><small>التحويل والسداد والشحن بعد موافقة مزوّد الخدمة.</small></div></section>
-  <div className="records-head"><b>حسابات المحافظ</b><small>5 محافظ</small></div>
-  <div className="wallet-hub-list">{wallets.map(w=><article className="wallet-hub-card" key={w.id}><span className="wallet-hub-icon"><Smartphone/></span><div className="wallet-hub-info"><b>{w.name}</b><small>حساب شخصي · رقم الهاتف قابل للمشاركة مع محافظ أخرى</small><em>لم يتم الربط بعد</em></div><span className="wallet-hub-pending">بانتظار الربط</span></article>)}</div>
-  <div className="wallet-hub-note"><ShieldCheck/><div><b>حماية الحسابات</b><p>لن نخزّن الرقم السري أو PIN أو رموز التحقق. تنفيذ التحويلات والسداد وقراءة الأرصدة يتطلب واجهة رسمية وموافقة كل شركة محفظة.</p></div></div>
+  <div className="page-title"><div><small>القسم السادس · للمدير فقط</small><h1>المحافظ الإلكترونية</h1><p>افتح أي محفظة مباشرة من هنا وسجّل الدخول في تطبيقها الرسمي.</p></div><span className="status">حسابات شخصية</span></div>
+  <section className="wallet-hub-summary"><div><CircleDollarSign/><b>المحافظ الشخصية</b><strong>5 تطبيقات</strong><small>كل محفظة تفتح في تطبيقها الرسمي بشكل مستقل.</small></div><div><ArrowLeftRight/><b>تسجيل الدخول</b><strong>داخل التطبيق الرسمي</strong><small>بيانات الدخول لا تُحفظ في تطبيق الرومانسية.</small></div></section>
+  <div className="records-head"><b>اختر المحفظة لفتحها</b><small>5 محافظ</small></div>
+  <div className="wallet-hub-list">{wallets.map(w=><button type="button" className="wallet-hub-card" key={w.id} onClick={()=>openWallet(w)} disabled={opening!==null}><span className="wallet-hub-icon"><Smartphone/></span><span className="wallet-hub-info"><b>{w.name}</b><small>اضغط لفتح التطبيق الرسمي وتسجيل الدخول</small><em>{opening===w.id?'جارٍ فتح التطبيق…':'فتح المحفظة'}</em></span><span className="wallet-hub-pending">{opening===w.id?'انتظر…':'فتح التطبيق ←'}</span></button>)}</div>
+  {message&&<div className="wallet-hub-note"><ShieldCheck/><div><b>تنبيه</b><p>{message}</p></div></div>}
+  <div className="wallet-hub-note"><ShieldCheck/><div><b>حماية الحسابات</b><p>تسجيل الدخول يتم داخل تطبيق المحفظة الأصلي. لا تدخل أو تحفظ كلمات المرور أو رموز التحقق في الرومانسية.</p></div></div>
  </div>;
 }
 function App(){
