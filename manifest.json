@@ -4,13 +4,13 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#430914",
-  "theme_color": "#65101c",
+  "background_color": "#3b0711",
+  "theme_color": "#650d1b",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
     {
-      "src": "./icon.svg?v=3",
+      "src": "./icon.svg?v=6",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
