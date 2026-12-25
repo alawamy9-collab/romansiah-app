@@ -1880,3 +1880,6 @@ tr:nth-child(even) td{background:#fbfdfb}
 .wallet-icon-jawali .wallet-brand-symbol{background:linear-gradient(145deg,#ef8b2c,#a84d13);border-radius:18px 18px 25px 18px}
 .wallet-icon-onecash .wallet-brand-symbol{background:linear-gradient(145deg,#ff8a28,#dc4c13);border-radius:50% 50% 20px 20px}
 @media(max-width:650px){.wallet-icon-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.wallet-icon-tile{min-height:112px;border-radius:16px;padding:10px 4px;gap:8px}.wallet-brand-symbol{width:54px;height:54px;border-radius:16px;font-size:18px}.wallet-icon-tile b{font-size:11px}}
+
+.wallet-official-logo{width:68px;height:68px;object-fit:cover;border-radius:19px;box-shadow:0 7px 16px #14251b20;border:1px solid #ffffff}
+@media(max-width:650px){.wallet-official-logo{width:54px;height:54px;border-radius:15px}}
