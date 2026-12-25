@@ -1018,3 +1018,7 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .dashboard-tile-icon.green{background:linear-gradient(145deg,#eef5ed,#dce9dc);color:#4e7558}
 .dashboard-tile-icon.gold{background:linear-gradient(145deg,#f8f1e4,#ebdfc7);color:#8e7041}
 @media(max-width:700px){.dashboard-tile-icon{width:51px;height:51px}.dashboard-tile-icon svg{width:30px;height:30px}}
+
+
+/* Receipt layout refinements */
+.invoice-number-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.invoice-number-head>b{font-size:14px;font-weight:900}.invoice-preview .invoice-table{min-width:0;width:100%;border-collapse:collapse;table-layout:auto}.invoice-preview .invoice-table th,.invoice-preview .invoice-table td{border:1.5px solid #111!important;text-align:center!important;vertical-align:middle}.invoice-preview .invoice-table th:first-child,.invoice-preview .invoice-table td:first-child{text-align:right!important}.invoice-user-name{margin-top:18px;padding-top:10px;border-top:1px dashed #222;text-align:right;font-size:15px;font-weight:700;color:#000}.invoice-user-name b{font-weight:900}
