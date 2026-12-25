@@ -1107,3 +1107,58 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
  .stock-statement .stock-line-summary>small{font-size:9px!important}
  .stock-statement .stock-line-actions button{padding:4px!important}
 }
+
+
+/* Warehouse receipt: dark green visual identity and readable notes */
+.received-switch.selected,
+.received-editor .records-head,
+.received-editor .primary,
+.received-groups .stock-group.selected{
+ background:linear-gradient(135deg,#174b35,#0c3526)!important;
+ border-color:#0b3828!important;
+ color:#f5fff8!important;
+}
+.received-editor .stock-search input:focus,
+.received-editor input:focus,
+.received-editor textarea:focus,
+.received-editor select:focus{
+ border-color:#276b4b!important;
+ box-shadow:0 0 0 3px #174b3520!important;
+}
+.received-editor .stock-results button,
+.received-editor .stock-lines .doc-line{
+ border-color:#c8dbd0!important;
+ background:#f4faf6!important;
+}
+.received-editor .stock-results button svg,
+.received-editor .stock-line-actions svg{color:#174b35!important}
+.received-groups .stock-group{
+ border-color:#b8d0c2!important;
+ color:#174b35!important;
+ background:#f0f7f2!important;
+}
+.received-groups .stock-group.selected{
+ color:#fff!important;
+}
+.received-editor .stock-line-edit .line-note,
+.received-editor .stock-line-edit input,
+.received-editor .stock-line-edit select{
+ border-color:#b9d0c2!important;
+}
+.received-groups .stock-group:hover,
+.received-editor button.soft:hover{
+ background:#dcece2!important;
+ color:#103d2b!important;
+}
+.stock-statement .stock-line-summary>small{
+ color:#282f2b!important;
+ font-size:12px!important;
+ font-weight:700!important;
+ line-height:1.55!important;
+ overflow-wrap:anywhere;
+}
+.stock-statement .stock-line-summary>b,
+.stock-statement .stock-line-summary>span{
+ color:#202923!important;
+}
+.received-groups .stock-group.selected{background:#174b35!important}
