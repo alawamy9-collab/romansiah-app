@@ -33,7 +33,7 @@ function FileCenter({profile,logout}){
  useEffect(()=>{refresh()},[]);
  async function saveUser(){
   if(!editing)return;Busy(true);ErrorMsg('');Success('');
-  const {error}=await supabase.from('profiles').update({full_name:editing.full_name,phone:editing.phone||null,role:editing.role,is_active:editing.is_active,cash_box_id:undefined}).eq('id',editing.id);
+  const {error}=await supabase.from('profiles').update({full_name:editing.full_name,phone:editing.phone||null,role:editing.role,is_active:editing.is_active}).eq('id',editing.id);
   if(error)ErrorMsg(error.message);else{Success('تم تحديث بيانات المستخدم');await refresh()}
   Busy(false);
  }
@@ -292,7 +292,7 @@ function Reports({profile}){
     <tr key="r"><td>سندات القبض</td><td>{receipts.length}</td><td>{fmt(receiptTotal)}</td></tr>,
     <tr key="v"><td>المخالفات</td><td>{data.violations.length}</td><td>—</td></tr>
    ])}</section>
-   <section className="records report-section"><h2>فواتير التوصيل والتغذية</h2>{table(['التاريخ','رقم الفاتورة','العميل / العامل','الوجبة','الحالة','الإجمالي','التفاصيل'],invoiceRows(invoices))}</section>
+   <section className="records report-section"><h2>فواتير التوصيل والتغذية</h2>{table(['التاريخ','رقم الفاتورة','العميل / العامل','الوجبة','الحالة','الإجمالي','التفاصيل'],invoiceRows(invoices.filter(x=>x.invoice_type!=='purchase')))}</section><section className="records report-section"><h2>فواتير الشراء في الأستاذ العام</h2>{table(['التاريخ','رقم الفاتورة','المورد','الحالة','الإجمالي','التفاصيل'],invoiceRows(invoices.filter(x=>x.invoice_type==='purchase')))}</section>
    <section className="records report-section"><h2>حركة المخازن</h2>{table(['التاريخ','القسم','الصنف','الوحدة','المطلوب','المستلم'],requested.map((x,i)=><tr key={x.id||i}><td>{x.date}</td><td>{categoryName[x.category]||x.category}</td><td>{x.item_name}</td><td>{x.unit}</td><td>{fmt(x.requested_quantity)}</td><td>{fmt(x.received_quantity)}</td></tr>))}</section>
    <section className="records report-section"><h2>الأستاذ العام</h2>{table(['التاريخ','رقم السند','النوع','المستفيد','البيان','طريقة الدفع','المبلغ'],voucherRows)}</section>
    <section className="records report-section"><h2>المخالفات</h2>{table(['التاريخ','اسم المخالف','الوصف','الحالة'],violations.filter(x=>filter.rank==='topViolator'?x.violator_name===rankCount(data.violations,'violator_name')[0]?.[0]:filter.rank==='lowViolator'?x.violator_name===rankCount(data.violations,'violator_name').at(-1)?.[0]:true).map(x=><tr key={x.id}><td>{dateText(x.created_at)}</td><td>{x.violator_name||x.subject}</td><td>{x.description}</td><td>{statusText(x.status)}</td></tr>))}</section>
