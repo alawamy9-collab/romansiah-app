@@ -1858,3 +1858,25 @@ tr:nth-child(even) td{background:#fbfdfb}
 @media(prefers-reduced-motion:reduce){
  .dashboard-tile-icon:before,.dashboard-tile-icon svg{animation:none!important}
 }
+
+/* Requested stock: dark red identity */
+.content .requested-switch.selected,.content .stock-editor:not(.received-editor) .primary,.content .stock-editor:not(.received-editor) .records-head{background:linear-gradient(135deg,#8f1725,#5d0c18)!important;border-color:#75101d!important;color:#fff!important}
+.content .requested-switch.selected{box-shadow:0 6px 16px #6d102533!important}
+.content .stock-editor:not(.received-editor) .records-head b,.content .stock-editor:not(.received-editor) .records-head small{color:#fff!important}
+.content .stock-editor:not(.received-editor) .primary{background:linear-gradient(135deg,#9b1c2b,#650d1a)!important}
+.content .stock-editor:not(.received-editor) .stock-search{border-color:#e7c9cd}
+.content .stock-editor:not(.received-editor) .stock-lines .doc-line{border-color:#f0dfe1}
+.content .page-title p{display:none!important}
+/* Wallet app launcher tiles */
+.wallet-icon-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:4px 0 18px}
+.wallet-icon-tile{min-height:142px;border:1px solid #e4ebe5;border-radius:20px;background:linear-gradient(155deg,#fff,#f7faf8);box-shadow:0 7px 20px #173d280c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;color:#203b2f;padding:14px 8px;font:inherit;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.wallet-icon-tile:hover{transform:translateY(-4px);box-shadow:0 13px 25px #173d2818}
+.wallet-brand-symbol{width:68px;height:68px;border-radius:21px;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:1000;letter-spacing:-1px;box-shadow:inset 0 1px 0 #ffffff65,0 7px 15px #14251b22}
+.wallet-icon-tile b{font-size:13px;font-weight:900;text-align:center}
+.wallet-icon-tile small{font-size:10px;color:#6b7e72}
+.wallet-icon-kuraimi .wallet-brand-symbol{background:linear-gradient(145deg,#5b4ba5,#29216c)}
+.wallet-icon-jeeb .wallet-brand-symbol{background:linear-gradient(145deg,#f04445,#b91524);border-radius:50%}
+.wallet-icon-flousak .wallet-brand-symbol{background:linear-gradient(145deg,#85203f,#4a1028)}
+.wallet-icon-jawali .wallet-brand-symbol{background:linear-gradient(145deg,#ef8b2c,#a84d13);border-radius:18px 18px 25px 18px}
+.wallet-icon-onecash .wallet-brand-symbol{background:linear-gradient(145deg,#ff8a28,#dc4c13);border-radius:50% 50% 20px 20px}
+@media(max-width:650px){.wallet-icon-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.wallet-icon-tile{min-height:112px;border-radius:16px;padding:10px 4px;gap:8px}.wallet-brand-symbol{width:54px;height:54px;border-radius:16px;font-size:18px}.wallet-icon-tile b{font-size:11px}}
