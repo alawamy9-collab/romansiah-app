@@ -1162,3 +1162,12 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
  color:#202923!important;
 }
 .received-groups .stock-group.selected{background:#174b35!important}
+
+
+/* General ledger home with three clear document entry points */
+.ledger-home-menu{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ledger-home-menu .module{min-height:140px}
+.ledger-home-menu .module-icon{width:54px;height:54px}
+.ledger-home-menu .module-text b{font-size:15px}
+.ledger-home-menu .module-text small{font-size:11px;line-height:1.7}
+@media(max-width:700px){.ledger-home-menu{grid-template-columns:1fr}.ledger-home-menu .module{min-height:100px;flex-direction:row;align-items:center}.ledger-home-menu .module>svg{position:static;margin-right:auto}}
