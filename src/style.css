@@ -1258,3 +1258,24 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .wallet-hub-info em{display:inline-block;margin-top:6px;font-size:11px;color:var(--wine,#6c1b2b);font-style:normal;font-weight:800}
 .wallet-hub-pending{display:flex;align-items:center}
 @media(max-width:640px){.purchase-daily-line{grid-template-columns:minmax(0,1fr) auto}.purchase-daily-line>div{grid-column:1/-1}.reports-hero-actions{width:100%}.reports-hero-actions button{flex:1}.purchase-daily-foot button{flex:1}}
+
+
+/* Premium compact live dashboard indicators */
+.dashboard-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin:2px 0 26px}
+.dashboard-kpi{display:flex;align-items:center;gap:11px;min-width:0;min-height:91px;padding:13px 12px;border:1px solid #e9e5df;border-radius:17px;background:linear-gradient(145deg,#fff 0%,#fbfaf8 100%);box-shadow:0 7px 20px #2b243008}
+.dashboard-kpi-icon{display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;border-radius:14px;background:#f2eee8;color:#8c6b43}
+.dashboard-kpi-icon svg{width:21px;height:21px;stroke-width:2.15}
+.dashboard-kpi>div{display:grid;gap:4px;min-width:0}
+.dashboard-kpi small{font-size:10px;font-weight:800;color:#77716b;line-height:1.45}
+.dashboard-kpi b{font-size:21px;line-height:1.15;font-weight:950;color:#272a2d;direction:ltr;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dashboard-kpi em{font-size:9px;font-style:normal;color:#9a938c;white-space:nowrap}
+.dashboard-kpi.cash .dashboard-kpi-icon{background:#e8f3ec;color:#216342}
+.dashboard-kpi.delivery .dashboard-kpi-icon{background:#edf3f9;color:#426b91}
+.dashboard-kpi.purchase .dashboard-kpi-icon{background:#f8f0e4;color:#9b7138}
+.dashboard-kpi.requested .dashboard-kpi-icon{background:#f1edfa;color:#7256a4}
+.dashboard-kpi.received .dashboard-kpi-icon{background:#eaf4f1;color:#397b6b}
+.dashboard-stats-error{margin:-13px 0 20px;padding:10px 13px;border-radius:11px;background:#fff5f3;color:#9c3932;font-size:11px}
+.dashboard-stats-error button{margin-inline-start:8px;border:0;background:transparent;color:inherit;font-weight:900;text-decoration:underline}
+@media(max-width:1100px){.dashboard-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:23px}.dashboard-kpi{min-height:82px;padding:10px 9px;gap:8px;border-radius:14px}.dashboard-kpi-icon{flex-basis:37px;width:37px;height:37px;border-radius:12px}.dashboard-kpi-icon svg{width:19px;height:19px}.dashboard-kpi small{font-size:9px}.dashboard-kpi b{font-size:19px}.dashboard-kpi em{font-size:8px}}
+@media(max-width:360px){.dashboard-kpis{gap:6px}.dashboard-kpi{padding:9px 7px}.dashboard-kpi-icon{flex-basis:33px;width:33px;height:33px}}
