@@ -1,7 +1,8 @@
 -- MANUAL, DESTRUCTIVE RESET — run only after the owner confirms.
 -- Removes operational/test transactions across ALL branches.
 -- Preserves: branches, user accounts, departments, cash boxes, inventory/menu catalogs,
--- chart of accounts, customer directory, receipt settings, and permission settings.
+-- chart of accounts, receipt settings, and permission settings. The customer directory
+-- is cleared too because it may have been populated by experimental delivery invoices.
 -- Also resets document numbering sequences so new operations start cleanly.
 begin;
 
@@ -25,6 +26,7 @@ delete from public.financial_voucher_lines;
 delete from public.financial_vouchers;
 
 delete from public.violations;
+delete from public.customers;
 
 alter sequence if exists public.invoice_number_seq restart with 1;
 alter sequence if exists public.invoice_global_number_seq restart with 1;
