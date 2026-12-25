@@ -66,6 +66,165 @@ jobs:
               p.write_text(content)
           PY
 
+      - name: Add Rongta RPP300 Bluetooth printer bridge
+        run: |
+          mkdir -p android/app/src/main/java/com/romansiah/app
+          cat > android/app/src/main/java/com/romansiah/app/RongtaPrinterPlugin.java <<'EOF'
+          package com.romansiah.app;
+          
+          import android.Manifest;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.bluetooth.BluetoothSocket;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.util.Base64;
+          
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.Permission;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.PermissionCallback;
+          
+          import java.io.OutputStream;
+          import java.util.Set;
+          import java.util.UUID;
+          
+          @CapacitorPlugin(
+              name = "RongtaPrinter",
+              permissions = {
+                  @Permission(alias = "bluetooth", strings = { Manifest.permission.BLUETOOTH_CONNECT })
+              }
+          )
+          public class RongtaPrinterPlugin extends Plugin {
+              private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+          
+              @PluginMethod
+              public void getPairedDevices(PluginCall call) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getPermissionState("bluetooth") != PermissionState.GRANTED) {
+                      requestPermissionForAlias("bluetooth", call, "pairedPermissionCallback");
+                      return;
+                  }
+                  listPaired(call);
+              }
+          
+              @PermissionCallback
+              private void pairedPermissionCallback(PluginCall call) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getPermissionState("bluetooth") != PermissionState.GRANTED) {
+                      call.reject("يلزم السماح للتطبيق بالوصول إلى أجهزة Bluetooth المقترنة.");
+                      return;
+                  }
+                  listPaired(call);
+              }
+          
+              private void listPaired(PluginCall call) {
+                  try {
+                      BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                      if (adapter == null) { call.reject("هذا الجهاز لا يدعم Bluetooth."); return; }
+                      if (!adapter.isEnabled()) { call.reject("فعّل Bluetooth في الهاتف أولاً."); return; }
+                      JSArray devices = new JSArray();
+                      Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                      if (bonded != null) {
+                          for (BluetoothDevice device : bonded) {
+                              JSObject item = new JSObject();
+                              item.put("name", device.getName() == null ? "Bluetooth printer" : device.getName());
+                              item.put("address", device.getAddress());
+                              devices.put(item);
+                          }
+                      }
+                      JSObject result = new JSObject();
+                      result.put("devices", devices);
+                      call.resolve(result);
+                  } catch (SecurityException e) {
+                      call.reject("لا توجد صلاحية للوصول إلى أجهزة Bluetooth.", e);
+                  } catch (Exception e) {
+                      call.reject("تعذر قراءة أجهزة Bluetooth المقترنة: " + e.getMessage(), e);
+                  }
+              }
+          
+              @PluginMethod
+              public void print(PluginCall call) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getPermissionState("bluetooth") != PermissionState.GRANTED) {
+                      requestPermissionForAlias("bluetooth", call, "printPermissionCallback");
+                      return;
+                  }
+                  sendToPrinter(call);
+              }
+          
+              @PermissionCallback
+              private void printPermissionCallback(PluginCall call) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getPermissionState("bluetooth") != PermissionState.GRANTED) {
+                      call.reject("يلزم السماح للتطبيق بالوصول إلى أجهزة Bluetooth المقترنة.");
+                      return;
+                  }
+                  sendToPrinter(call);
+              }
+          
+              private void sendToPrinter(PluginCall call) {
+                  String wantedName = call.getString("deviceName");
+                  String encoded = call.getString("dataBase64");
+                  if (wantedName == null || encoded == null) { call.reject("بيانات الطباعة غير مكتملة."); return; }
+                  BluetoothSocket socket = null;
+                  try {
+                      BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                      if (adapter == null || !adapter.isEnabled()) { call.reject("Bluetooth غير مفعّل."); return; }
+                      BluetoothDevice target = null;
+                      Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                      if (bonded != null) {
+                          for (BluetoothDevice device : bonded) {
+                              String name = device.getName();
+                              if (name != null && name.equals(wantedName)) { target = device; break; }
+                          }
+                      }
+                      if (target == null) { call.reject("الطابعة لم تعد ضمن الأجهزة المقترنة. أعد ربطها من إعدادات Bluetooth."); return; }
+                      adapter.cancelDiscovery();
+                      socket = target.createRfcommSocketToServiceRecord(SPP_UUID);
+                      socket.connect();
+                      byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+                      OutputStream output = socket.getOutputStream();
+                      output.write(bytes);
+                      output.flush();
+                      Thread.sleep(350);
+                      JSObject result = new JSObject();
+                      result.put("success", true);
+                      result.put("deviceName", wantedName);
+                      result.put("bytesSent", bytes.length);
+                      call.resolve(result);
+                  } catch (SecurityException e) {
+                      call.reject("رفض Android الوصول إلى Bluetooth. تحقق من صلاحية الأجهزة القريبة.", e);
+                  } catch (Exception e) {
+                      call.reject("تعذر الاتصال بالطابعة أو إرسال الفاتورة: " + e.getMessage(), e);
+                  } finally {
+                      if (socket != null) {
+                          try { socket.close(); } catch (Exception ignored) {}
+                      }
+                  }
+              }
+          }
+          EOF
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          permissions = '''
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+          '''
+          if "android.permission.BLUETOOTH_CONNECT" not in text:
+              text = text.replace("<application", permissions + "\n    <application", 1)
+              manifest.write_text(text)
+          main = Path("android/app/src/main/java/com/romansiah/app/MainActivity.java")
+          source = main.read_text()
+          if "RongtaPrinterPlugin.class" not in source:
+              source = re.sub(r"(public class MainActivity extends BridgeActivity\\s*\\{)", r"\\1\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(RongtaPrinterPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }", source, count=1)
+              main.write_text(source)
+          PY
+
       - name: Apply Arabic launcher icon
         run: |
           npm install --no-save sharp
