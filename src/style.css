@@ -1231,3 +1231,30 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .receipt-current{background:#e5f2e9!important;color:#174b35!important}
 .cashbox-balance-summary{margin-top:14px}
 .cashbox-balance-summary .report-card{border-color:#cbded0}
+
+
+/* Daily purchase invoice */
+.purchase-daily-card{border:1px solid var(--border,#e8e3dc);border-radius:16px;padding:15px;margin:12px 0;background:#fff}
+.purchase-daily-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid #eee}
+.purchase-daily-head>div{display:grid;gap:5px}.purchase-daily-head small,.purchase-daily-line small{display:block;color:#888;font-size:11px;margin-top:4px}
+.purchase-daily-head>strong{font-size:18px;color:var(--wine,#6c1b2b)}
+.purchase-daily-lines{padding:4px 0}
+.purchase-daily-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed #eee}
+.purchase-daily-line>div{display:flex;gap:6px;flex-wrap:wrap}.purchase-daily-line button{padding:7px 9px;font-size:11px}
+.purchase-daily-foot{display:flex;gap:8px;flex-wrap:wrap;padding-top:12px}
+.purchase-daily-foot button{font-size:12px}
+.reports-hero-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.reports-hero-actions button{font-size:12px}
+.wallet-app-logo{width:58px;height:58px;flex:none;border-radius:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#fff;box-shadow:0 5px 14px #17212b22;letter-spacing:-.5px}
+.wallet-app-logo b{font-size:19px;line-height:1.1;font-weight:950}
+.wallet-app-logo small{font-size:9px;line-height:1;font-weight:900;opacity:.92}
+.wallet-logo-kuraimi{background:linear-gradient(145deg,#087c55,#06452f)}
+.wallet-logo-jeeb{background:linear-gradient(145deg,#1e8dce,#14517e)}
+.wallet-logo-flousak{background:linear-gradient(145deg,#e4a52c,#a35c12)}
+.wallet-logo-jawali{background:linear-gradient(145deg,#e64c52,#922e3a)}
+.wallet-logo-onecash{background:linear-gradient(145deg,#7350b9,#39236f)}
+.wallet-hub-card{display:flex;align-items:center;gap:14px}
+.wallet-hub-info{flex:1;min-width:0}
+.wallet-hub-info em{display:inline-block;margin-top:6px;font-size:11px;color:var(--wine,#6c1b2b);font-style:normal;font-weight:800}
+.wallet-hub-pending{display:flex;align-items:center}
+@media(max-width:640px){.purchase-daily-line{grid-template-columns:minmax(0,1fr) auto}.purchase-daily-line>div{grid-column:1/-1}.reports-hero-actions{width:100%}.reports-hero-actions button{flex:1}.purchase-daily-foot button{flex:1}}
