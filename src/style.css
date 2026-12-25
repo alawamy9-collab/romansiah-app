@@ -1200,3 +1200,34 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .wallet-hub-note b{font-size:13px}
 .wallet-hub-note p{font-size:11px;line-height:1.7;margin:5px 0 0}
 @media(max-width:560px){.wallet-hub-summary{grid-template-columns:1fr}.wallet-hub-card{gap:9px;padding:11px}.wallet-hub-icon{flex-basis:40px;height:40px}.wallet-hub-info b{font-size:13px}.wallet-hub-pending{font-size:9px;padding:5px 7px}}
+
+
+/* Purchased marker and purchase invoice editor */
+.purchased-mark{display:inline-flex;align-items:center;margin-inline-start:8px;padding:3px 8px;border-radius:20px;background:#e4f3e9;color:#155b34;font-size:10px;font-style:normal;font-weight:900;white-space:nowrap}
+.purchase-mark-button{background:#fff5df!important;color:#8a5b0a!important;border:1px solid #ead29a!important;font-size:10px!important;font-weight:850!important;white-space:nowrap}
+.purchase-mark-button.is-purchased{background:#e4f3e9!important;color:#155b34!important;border-color:#b7d9c2!important}
+.stock-line-summary .stock-line-actions{flex-wrap:wrap}
+.purchase-invoice-form{display:grid;gap:15px}
+.purchase-item-line{display:grid;grid-template-columns:minmax(100px,1.3fr) repeat(3,minmax(78px,.8fr)) auto auto;gap:9px;align-items:end;padding:12px;border:1px solid var(--border,#e5e7eb);border-radius:12px}
+.purchase-item-line label{font-size:11px}
+.purchase-item-line input{min-width:0;width:100%}
+.purchase-item-line>strong{white-space:nowrap;padding:10px 0}
+@media(max-width:650px){.purchase-item-line{grid-template-columns:1fr 1fr;align-items:center}.purchase-item-line>b{grid-column:1/-1}.purchase-item-line>strong{padding:0}.purchase-item-line>button{justify-self:end}}
+/* Dark green receipt voucher identity */
+.receipt-voucher-module .receipt-module-icon{background:linear-gradient(145deg,#174b35,#0b3022)!important;color:#f4fff7!important;box-shadow:0 7px 18px #123f2d28}
+.receipt-voucher-module .module-text b{color:#174b35}
+.ledger-current-type{display:inline-flex;align-items:center;padding:9px 14px;border-radius:11px;font-weight:900;font-size:12px;background:#f4f5f6;color:#3b4650}
+.ledger-current-type.receipt-current{background:#e5f2e9;color:#174b35;border:1px solid #c3ddcb}
+.receipt-vouchers .records-head{background:#edf6ef!important;color:#174b35!important;border-color:#d1e4d6!important}
+.receipt-vouchers .daily-voucher{border-color:#c6ddce!important;box-shadow:0 5px 16px #123f2d0b}
+.receipt-vouchers .daily-voucher-head{background:linear-gradient(110deg,#e5f2e9,#f8fcf9)!important;border-color:#cfe2d5!important}
+.receipt-vouchers .daily-voucher-head>b:first-child{background:#d5eadb!important;color:#174b35!important}
+.receipt-vouchers .daily-voucher-head>b:last-child{color:#174b35!important}
+.receipt-vouchers .voucher-table-head{background:#174b35!important;color:#f4fff7!important}
+.receipt-vouchers .voucher-table-row{border-color:#e0ece3!important}
+.receipt-vouchers .voucher-table-row>b:nth-child(2){color:#174b35}
+.receipt-vouchers .voucher-line-actions .soft{border-color:#c9ddcf;color:#174b35}
+.receipt-vouchers .voucher-line-actions .danger-soft{color:#a52c35}
+.receipt-current{background:#e5f2e9!important;color:#174b35!important}
+.cashbox-balance-summary{margin-top:14px}
+.cashbox-balance-summary .report-card{border-color:#cbded0}
