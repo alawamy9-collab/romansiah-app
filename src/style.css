@@ -485,3 +485,132 @@ input:focus,textarea:focus,.input-icon:focus-within{border-color:#d45a6c;box-sha
 .violation-card{border-color:#f0e4e7;background:#fff;box-shadow:0 7px 22px #a51f3507}
 .violation-card-foot select{border-color:#eadde0;background:#fff;color:#332a30}
 @media(max-width:760px){.sidebar{background:#fff}}
+
+
+/* Romansiah visual identity — inspired by the supplied Jaib reference */
+:root{
+ --wine:#ed1238;--wine2:#c90f31;--gold:#ed1238;
+ --ink:#20212a;--muted:#898995;--line:#ecebf1;--paper:#fff;--green:#ed1238;
+ color:#20212a;background:#f3f2f7;
+}
+html,body,.app{background:#f3f2f7;color:#20212a}
+body{background:#f3f2f7}
+header{background:#fff;border-bottom:1px solid #efedf3;box-shadow:0 3px 14px #27243a08}
+header b{color:#20212a}
+header>div>small{color:#92919c}
+.head-actions span{background:#fff0f3;color:#d61034}
+.head-actions i,.side-user>span{background:#fff0f3;color:#e31338;box-shadow:0 0 0 1px #f5d7df}
+.sidebar{background:#fff;color:#20212a;border-left:1px solid #eceaf0;box-shadow:-8px 0 30px #29253b0b}
+.sidebrand b{color:#20212a}.sidebrand small{color:#92919c}
+.sidebar .mark,.mark{background:linear-gradient(145deg,#ff3153,#d90d32);color:#fff;box-shadow:0 8px 20px #e3133828}
+.nav-caption{color:#a3a2ac}
+.navitem{color:#5e5e6a}
+.navitem.chosen,.navitem:hover{background:#fff0f3;border-color:#f8dce2;color:#e31338}
+.navitem .arr{color:#e31338}
+.side-user{border-top-color:#efedf2}
+.side-user b{color:#292833}.side-user small{color:#92919c}
+.side-user button{background:#fff0f3;color:#df1437}
+.content{background:transparent}
+.hero,.hero-premium{
+ background:linear-gradient(125deg,#f0183c 0%,#df1036 58%,#bd0b2d 100%);
+ color:#fff;border:0;border-radius:25px;
+ box-shadow:0 16px 34px #df12352b;
+}
+.hero:after,.hero-premium:after{border-color:#ffffff28;box-shadow:0 0 0 25px #ffffff0c,0 0 0 50px #ffffff08}
+.hero-premium:before{border-color:#ffffff22}
+.hero>small,.hero-premium>.hero-copy>small,.hero-eyebrow{color:#ffe5ea}
+.hero h1,.hero-premium h1{color:#fff}
+.hero p,.hero-premium p{color:#ffe8ec}
+.hero-eyebrow i{background:#fff;box-shadow:0 0 0 5px #ffffff25}
+.hero-foot{color:#ffe4e9}.hero-foot svg{color:#fff}
+.hero-art .hero-orbit{border-color:#ffffff35}
+.hero-seal{background:#ffffff18;border-color:#ffffff55;color:#fff;box-shadow:inset 0 0 24px #ffffff10,0 10px 28px #8e092533}
+.hero-seal svg,.hero-star{color:#fff}
+.section-title h2{color:#20212a}
+.section-title p{color:#92919c}
+.section-title>span{background:#fff0f3;color:#dc1236}
+.modules:not(.file-center-menu) .module{
+ background:#fff;border:1px solid #eeedf2;border-radius:21px;
+ box-shadow:0 7px 22px #24213b0a;
+}
+.modules:not(.file-center-menu) .module:hover{border-color:#f0aab9;box-shadow:0 12px 28px #d4143517}
+.module-text b{color:#22232c}
+.module-text small{color:#92919c}
+.modules:not(.file-center-menu) .module-icon,
+.module-icon.red,.module-icon.orange,.module-icon.blue,.module-icon.green,.module-icon.gold,.module-icon.purple{
+ background:#fff0f3;color:#df1237;
+}
+.modules:not(.file-center-menu) .module>svg{color:#e31338}
+.module em{color:#c9c8d0}
+.notice,.records,.search,.record,.modal,.card,.profile,.report,.report-card{
+ background:#fff;border-color:#eeedf2;
+}
+.notice{box-shadow:0 5px 16px #29243b08}
+.notice>svg{color:#e31338}
+.page-title small,.modal-head small{color:#e31338}
+.page-title h1{color:#20212a}
+.primary{background:linear-gradient(135deg,#f31b40,#d80d33);box-shadow:0 7px 17px #df12352b}
+.primary:hover{background:linear-gradient(135deg,#df1036,#bd0b2d)}
+.link{color:#e31338}
+input,textarea,.input-icon,.search{border-color:#e9e8ef;background:#fff}
+input:focus,textarea:focus,.input-icon:focus-within{border-color:#ed7188;box-shadow:0 0 0 4px #ed123817}
+.soft{background:#f7f6fa;border:1px solid #e9e7ef;color:#4e4d58}
+.soft:hover{background:#fff0f3;color:#d81035}
+.records-head{border-bottom-color:#efedf2}
+.record{border-bottom-color:#efedf2}
+.record>svg{color:#e31338}
+.record>span,.status,.badge,.pill{background:#fff0f3;color:#d61034}
+.stock-statement-list>.records-head,.daily-voucher-head{background:#fff5f6}
+.stock-statement .records-head,.stock-statement-head,.voucher-table-head{background:#f5f4f8;color:#575663}
+.stock-statement,.daily-voucher,.voucher-line{background:#fff;border-color:#eceaf0}
+.daily-voucher-head>b:first-child{background:#fff0f3;color:#d61034}
+.daily-voucher-head>b:last-child,.stock-line-summary>b,.voucher-line>b{color:#c90f31}
+.danger-soft{background:#fff0f2;color:#c90f31;border-color:#f4d6dc}
+.stock-group{background:#fff;border-color:#eceaf0;color:#555461}
+.stock-group.selected,.stock-group.green.selected,.stock-group.orange.selected,.stock-group.blue.selected{background:#fff0f3;border-color:#ef9dad;color:#d61034}
+.requested-switch.selected,.received-switch.selected,.ledger-type-tabs .selected.payment-selected,.ledger-type-tabs .selected.receipt-selected{background:#fff0f3;color:#d61034;border-color:#ed9bab}
+.received-editor{background:#fff8f9;border-color:#f0cbd3}
+.received-editor>.records-head b,.received-editor>.primary{color:#d61034}
+.invoice-meta>div{background:#f8f7fa;border-color:#eeedf2}
+.invoice-table th,.report-table th{background:#f5f4f8;color:#565562}
+.invoice-grand-total{background:#fff0f3;color:#b90d2d}
+.invoice-grand-total b{color:#c90f31}
+.receipt-brand>b{color:#c90f31}
+.notification-trigger{color:#e31338}
+.notification-trigger b{background:#ed1238}
+.notification-panel{border-color:#efdae0}
+.notification-item.unread{background:#fff4f6}
+.notification-panel-head button{color:#d61034}
+.violation-mark{background:#fff0f3;color:#d61034}
+.severity-pill,.severity-منخفضة{background:#fff0f3;color:#d61034}
+.severity-عالية,.severity-جسيمة{background:#ffe4e9;color:#bd0b2d}
+.violation-card{background:#fff;border-color:#eeedf2;box-shadow:0 7px 22px #25213b0a}
+.violation-card-foot select{border-color:#e9e7ef;background:#fff}
+.profile-avatar{background:#fff0f3;color:#d61034}
+.profile>span{background:#fff0f3;color:#d61034}
+.mobile-nav{background:#fff;border-top:1px solid #eeedf2;box-shadow:0 -8px 24px #25213b0d}
+.mobile-nav button{color:#9a99a3}
+.mobile-nav button.on{color:#ed1238}
+.toast{background:#252631;color:#fff}
+.auth-screen{background:#f3f2f7}
+.auth-intro{background:linear-gradient(135deg,#f0183c,#c90f31);color:#fff}
+.auth-intro small,.auth-card>small{color:#ed1238}
+.auth-intro p{color:#ffe8ec}
+.auth-card{background:#fff}
+.auth-card>.mark{background:linear-gradient(145deg,#ff3153,#d90d32)}
+.password-toggle{color:#e31338}
+@media(max-width:650px){
+ body,.app{background:#f3f2f7}
+ header{height:68px;padding:0 17px}
+ .content{padding:20px 17px 104px}
+ .hero-premium{min-height:205px;padding:23px 18px;border-radius:24px}
+ .modules:not(.file-center-menu){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .modules:not(.file-center-menu) .module{min-height:136px;padding:15px 13px;border-radius:19px;background:#fff}
+ .modules:not(.file-center-menu) .module-icon{width:53px;height:53px;border-radius:17px;background:#fff0f3;color:#e31338}
+ .section-title{margin:25px 0 15px}
+ .mobile-nav{height:76px;padding-bottom:env(safe-area-inset-bottom)}
+ .mobile-nav button{font-size:10px;gap:5px}
+ .mobile-nav button.on svg{stroke-width:2.7}
+ .auth-screen{background:linear-gradient(155deg,#f3f2f7,#f3f2f7)}
+ .auth-card{background:#fff;border:1px solid #eeedf2;box-shadow:0 16px 40px #29243b12}
+}
