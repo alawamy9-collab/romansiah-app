@@ -72,7 +72,12 @@ jobs:
           node --input-type=module -e "import sharp from 'sharp'; await sharp('public/icon.svg').resize(512,512).png().toFile('/tmp/romansiah-icon.png')"
           mkdir -p android/app/src/main/res/drawable-nodpi
           cp /tmp/romansiah-icon.png android/app/src/main/res/drawable-nodpi/romansiah_launcher.png
-          find android/app/src/main/res -type d -name 'mipmap-*' ! -name 'mipmap-anydpi-v26' -exec sh -c 'cp /tmp/romansiah-icon.png "$1/ic_launcher.png"; cp /tmp/romansiah-icon.png "$1/ic_launcher_round.png"' _ {} \\;
+          for dir in android/app/src/main/res/mipmap-*; do
+            [ -d "$dir" ] || continue
+            [ "$(basename "$dir")" = "mipmap-anydpi-v26" ] && continue
+            cp /tmp/romansiah-icon.png "$dir/ic_launcher.png"
+            cp /tmp/romansiah-icon.png "$dir/ic_launcher_round.png"
+          done
           for icon in android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml; do
             if [ -f "$icon" ]; then
               cat > "$icon" <<'EOF'
