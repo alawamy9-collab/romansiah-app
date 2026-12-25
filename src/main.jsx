@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState}from'react';
+import React,{useEffect,useMemo,useState,useRef}from'react';
 import{createRoot}from'react-dom/client';
 import{SpeechRecognition}from'@capacitor-community/speech-recognition';
 import{configured,supabase}from'./supabase';
@@ -257,6 +257,10 @@ function Reports({profile}){
 function App(){
 const[session,S]=useState(null),[profile,P]=useState(null),[sectionPermissions,SetSectionPermissions]=useState([]),[loading,L]=useState(true),[username,E]=useState(()=>localStorage.getItem('romansiah_last_username')||''),[password,W]=useState(''),[error,X]=useState(''),[busy,B]=useState(false),[page,T]=useState(()=>localStorage.getItem('romansiah_page')||'home'),[active,A]=useState(()=>localStorage.getItem('romansiah_active')||null),[rows,R]=useState([]),[query,Q]=useState(''),[modal,M]=useState(false),[toast,Z]=useState(''),[form,F]=useState({subject:'',description:'',customer:'',total:'',notes:''}),[violationFile,ViolationFile]=useState(null);
 useEffect(()=>{if(session?.user?.id){localStorage.setItem('romansiah_page',page);if(active)localStorage.setItem('romansiah_active',active);else localStorage.removeItem('romansiah_active');}},[page,active,session?.user?.id]);
+const suppressHistory=useRef(false);
+useEffect(()=>{if(suppressHistory.current){suppressHistory.current=false;return}window.history.pushState({romansiah:true,page,active},'',window.location.pathname+window.location.search+'#'+page+(active?'-'+active:''))},[page,active]);
+useEffect(()=>{const onBack=e=>{suppressHistory.current=true;if(e.state?.romansiah){T(e.state.page||'home');A(e.state.active||null)}else{T('home');A(null)}};window.addEventListener('popstate',onBack);return()=>window.removeEventListener('popstate',onBack)},[]);
+useEffect(()=>{if(session?.user?.id&&profile){Z('أهلاً يارومانسي');const t=setTimeout(()=>Z(''),3500);return()=>clearTimeout(t)}},[session?.user?.id,profile?.id]);
 useEffect(()=>{if(!supabase){L(false);return}supabase.auth.getSession().then(({data})=>{S(data.session);if(data.session)loadProfile(data.session.user.id);else L(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{S(s);if(s)loadProfile(s.user.id);else{P(null);L(false)}});return()=>subscription.unsubscribe()},[]);
 async function loadProfile(id){L(true);const{data,error}=await supabase.from('profiles').select('id,full_name,role,is_active,branch_id,department_id,cash_box_id').eq('id',id).maybeSingle();P(data||null);if(error)X(error.message);const{data:perms}=await supabase.from('user_section_permissions').select('section_key,can_access').eq('user_id',id);SetSectionPermissions(perms||[]);L(false)}
 async function auth(e){e.preventDefault();B(true);X('');try{const raw=username.trim();const phone=raw.replace(/[^0-9]/g,'');const clean=/^\d{7,15}$/.test(phone)?phone:raw.toLowerCase();if(!/^\d{7,15}$/.test(clean)&&!/^[a-z0-9._-]{3,32}$/.test(clean))throw new Error('أدخل رقم الهاتف الصحيح.');localStorage.setItem('romansiah_last_username',raw);const{error}=await supabase.auth.signInWithPassword({email:clean+'@romansiah.app',password});if(error)throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة.')}catch(e){X(e.message)}finally{B(false)}}
