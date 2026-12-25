@@ -149,6 +149,7 @@ async function printVoucherThermal(data,profile){
 }
 
 function Documents({profile}){
+ const [documentView,DV]=useState('home'),[purchaseInvoices,PurchaseInvoices]=useState([]);
  const [voucherType,VT]=useState('payment'),[issueDate,ID]=useState(localDate()),[party,Party]=useState(''),[amount,Amount]=useState(''),[description,Description]=useState(''),[payMethod,PM]=useState('cash'),[voiceBusy,VoiceBusy]=useState(false);
  const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false),[editingLine,EditingLine]=useState(null),[cashBoxName,CashBoxName]=useState('');
  async function refresh(){
@@ -158,6 +159,12 @@ function Documents({profile}){
   if(error)ErrorMsg('تعذر تحميل السندات: '+error.message);else Records(data||[]);
  }
  useEffect(()=>{refresh()},[issueDate]);
+ async function loadPurchaseInvoices(){
+  Busy(true);ErrorMsg('');
+  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);
+  if(error)ErrorMsg('تعذر تحميل فواتير الشراء: '+error.message);else PurchaseInvoices(data||[]);
+  Busy(false);
+ }
  useEffect(()=>{if(!profile.cash_box_id){CashBoxName('غير مربوط');return}supabase.from('cash_boxes').select('name').eq('id',profile.cash_box_id).maybeSingle().then(({data})=>CashBoxName(data?.name||'صندوق المستخدم'))},[profile.cash_box_id]);
  async function addVoucherVoice(){
   VoiceBusy(true);ErrorMsg('');
@@ -187,7 +194,10 @@ function Documents({profile}){
    const {data,error}=await supabase.rpc(rpcName,rpcArgs);
    if(error)throw error;
    Success('تمت إضافة المستفيد إلى سند '+(voucherType==='payment'?'الصرف':'القبض')+' اليومي رقم '+data.voucher_number);
+   const receiptData={type:voucherType==='payment'?'سند صرف متعدد':'سند قبض متعدد',number:data.voucher_number,date:issueDate,party:party.trim(),amount:Number(amount),description:description.trim(),method:payMethod==='bank'?'تحويل بنكي':'نقداً',box:cashBoxName};
    Party('');Amount('');Description('');Show(false);await refresh();
+   try{await printVoucherThermal(receiptData,profile);Success('تمت الإضافة وطباعة سند المستفيد بنجاح')}
+   catch(printError){ErrorMsg('تم حفظ المستفيد، لكن تعذرت الطباعة: '+(printError.message||'تحقق من اتصال الطابعة'))}
   }catch(e){ErrorMsg(e.message||'تعذر حفظ السند')}
   finally{Busy(false)}
  }
@@ -203,7 +213,9 @@ function Documents({profile}){
  }
  async function printLedgerList(){try{await shareElementAsPdf(document.querySelector('.ledger-list'),{filename:'ledger-'+issueDate,title:'الأستاذ العام - '+issueDate})}catch(e){ErrorMsg(e.message||'تعذر إنشاء أو مشاركة ملف PDF')}}
  const shown=records.filter(r=>r.voucher_type===voucherType);
- return <><div className="page-title"><div><small>الحركة المالية اليومية</small><h1>الأستاذ العام</h1><p>سند قبض يومي وسند صرف يومي، مرتبطان بصندوقك: {cashBoxName||'جارٍ تحديد الصندوق'}.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Success('');Party('');Amount('');Description('');Show(true)}}><Plus/> إضافة مستفيد</button></div>
+ if(documentView==='home')return <><div className="page-title"><div><small>الإدارة المالية</small><h1>الأستاذ العام</h1><p>اختر نوع المستند الذي تريد العمل عليه.</p></div></div><div className="modules ledger-home-menu"><button className="module" onClick={()=>{DV('purchases');loadPurchaseInvoices()}}><span className="module-icon orange"><ReceiptText/></span><span className="module-text"><b>فواتير الشراء</b><small>استعراض فواتير الموردين وحركتها</small></span><ChevronLeft/></button><button className="module" onClick={()=>{VT('receipt');DV('vouchers');ErrorMsg('');Success('')}}><span className="module-icon green"><Wallet/></span><span className="module-text"><b>سند قبض متعدد</b><small>إضافة مستفيدين إلى سند القبض اليومي</small></span><ChevronLeft/></button><button className="module" onClick={()=>{VT('payment');DV('vouchers');ErrorMsg('');Success('')}}><span className="module-icon red"><FileText/></span><span className="module-text"><b>سند صرف متعدد</b><small>إضافة مستفيدين إلى سند الصرف اليومي</small></span><ChevronLeft/></button></div></>;
+ if(documentView==='purchases')return <><div className="page-title"><div><small>الأستاذ العام</small><h1>فواتير الشراء</h1><p>استعراض فواتير الشراء المسجلة في الفرع.</p></div><button className="soft" onClick={()=>DV('home')}><ArrowUpLeft/> رجوع</button></div><section className="records"><div className="records-head"><b>فواتير الشراء</b><small>{purchaseInvoices.length} فاتورة</small><button className="soft" onClick={loadPurchaseInvoices}><RefreshCw/> تحديث</button></div>{purchaseInvoices.length?purchaseInvoices.map(x=><div className="record" key={x.id}><ReceiptText/><div><b>{x.invoice_number||'فاتورة شراء'}</b><small>{x.customer_name||'مورد غير محدد'} · {x.issue_date} · {labels[x.status]||x.status}</small></div><strong>{Number(x.total||0).toLocaleString('en-US')}</strong></div>):<div className="empty"><FileText/><b>لا توجد فواتير شراء</b></div>}</section></>;
+ return <><div className="page-title"><div><small>الحركة المالية اليومية</small><h1>{voucherType==='payment'?'سند صرف متعدد':'سند قبض متعدد'}</h1><p>الحركة المالية اليومية، مرتبطة بصندوقك: {cashBoxName||'جارٍ تحديد الصندوق'}.</p></div><div><button className="soft" onClick={()=>DV('home')}><ArrowUpLeft/> رجوع</button> <button className="primary add" onClick={()=>{ErrorMsg('');Success('');Party('');Amount('');Description('');Show(true)}}><Plus/> إضافة مستفيد</button></div></div>
  <div className="ledger-date-bar"><label>تاريخ السندات<input type="date" value={issueDate} onChange={e=>ID(e.target.value)}/></label><button className="soft" onClick={()=>ID(localDate())}>اليوم</button></div>
  <div className="toolbar ledger-type-tabs"><button className={'soft '+(voucherType==='payment'?'selected payment-selected':'')} onClick={()=>VT('payment')}>سند الصرف اليومي</button><button className={'soft '+(voucherType==='receipt'?'selected receipt-selected':'')} onClick={()=>VT('receipt')}>سند القبض اليومي</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
  <section className="records ledger-list"><div className="records-head"><b>{voucherType==='payment'?'بيان سند الصرف':'بيان سند القبض'} · {issueDate}</b><button type="button" className="soft pdf-action" onClick={printLedgerList}><FileText/> حفظ / مشاركة PDF</button></div>
@@ -219,7 +231,7 @@ function Documents({profile}){
  <label>طريقة الدفع<select value={payMethod} onChange={e=>PM(e.target.value)}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option></select></label>
  <button type="button" className="soft voice-voucher" disabled={voiceBusy} onClick={addVoucherVoice}><Mic/> {voiceBusy?'جارٍ الاستماع…':'إدخال بالصوت'}</button>
  {error&&<div className="alert">{error}</div>}
- <div className="modal-actions"><button type="button" className="soft" onClick={()=>Show(false)}>إلغاء</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'إضافة إلى السند اليومي'}</button></div>
+ <div className="modal-actions"><button type="button" className="soft" onClick={()=>Show(false)}>إلغاء</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'إضافة وطباعة'}</button></div>
  </form></div>}
  </>;
 }
