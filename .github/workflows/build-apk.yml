@@ -76,17 +76,17 @@ jobs:
           import android.bluetooth.BluetoothAdapter;
           import android.bluetooth.BluetoothDevice;
           import android.bluetooth.BluetoothSocket;
-                    import android.os.Build;
+          import android.os.Build;
           import android.util.Base64;
           
           import com.getcapacitor.JSArray;
           import com.getcapacitor.JSObject;
+          import com.getcapacitor.PermissionState;
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.PermissionState;
-          import com.getcapacitor.annotation.Permission;
           import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
           import com.getcapacitor.annotation.PermissionCallback;
           
           import java.io.OutputStream;
@@ -164,44 +164,45 @@ jobs:
               }
           
               private void sendToPrinter(PluginCall call) {
-                  String wantedName = call.getString("deviceName");
-                  String encoded = call.getString("dataBase64");
+                  final String wantedName = call.getString("deviceName");
+                  final String encoded = call.getString("dataBase64");
                   if (wantedName == null || encoded == null) { call.reject("بيانات الطباعة غير مكتملة."); return; }
-                  BluetoothSocket socket = null;
-                  try {
-                      BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                      if (adapter == null || !adapter.isEnabled()) { call.reject("Bluetooth غير مفعّل."); return; }
-                      BluetoothDevice target = null;
-                      Set<BluetoothDevice> bonded = adapter.getBondedDevices();
-                      if (bonded != null) {
-                          for (BluetoothDevice device : bonded) {
-                              String name = device.getName();
-                              if (name != null && name.equals(wantedName)) { target = device; break; }
+                  new Thread(() -> {
+                      BluetoothSocket socket = null;
+                      try {
+                          BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                          if (adapter == null || !adapter.isEnabled()) { call.reject("Bluetooth غير مفعّل."); return; }
+                          BluetoothDevice target = null;
+                          Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                          if (bonded != null) {
+                              for (BluetoothDevice device : bonded) {
+                                  String name = device.getName();
+                                  if (name != null && name.equals(wantedName)) { target = device; break; }
+                              }
+                          }
+                          if (target == null) { call.reject("الطابعة لم تعد ضمن الأجهزة المقترنة. أعد ربطها من إعدادات Bluetooth."); return; }
+                          socket = target.createRfcommSocketToServiceRecord(SPP_UUID);
+                          socket.connect();
+                          byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+                          OutputStream output = socket.getOutputStream();
+                          output.write(bytes);
+                          output.flush();
+                          Thread.sleep(350);
+                          JSObject result = new JSObject();
+                          result.put("success", true);
+                          result.put("deviceName", wantedName);
+                          result.put("bytesSent", bytes.length);
+                          call.resolve(result);
+                      } catch (SecurityException e) {
+                          call.reject("رفض Android الوصول إلى Bluetooth. تحقق من صلاحية الأجهزة القريبة.", e);
+                      } catch (Exception e) {
+                          call.reject("تعذر الاتصال بالطابعة أو إرسال الفاتورة: " + e.getMessage(), e);
+                      } finally {
+                          if (socket != null) {
+                              try { socket.close(); } catch (Exception ignored) {}
                           }
                       }
-                      if (target == null) { call.reject("الطابعة لم تعد ضمن الأجهزة المقترنة. أعد ربطها من إعدادات Bluetooth."); return; }
-                      adapter.cancelDiscovery();
-                      socket = target.createRfcommSocketToServiceRecord(SPP_UUID);
-                      socket.connect();
-                      byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
-                      OutputStream output = socket.getOutputStream();
-                      output.write(bytes);
-                      output.flush();
-                      Thread.sleep(350);
-                      JSObject result = new JSObject();
-                      result.put("success", true);
-                      result.put("deviceName", wantedName);
-                      result.put("bytesSent", bytes.length);
-                      call.resolve(result);
-                  } catch (SecurityException e) {
-                      call.reject("رفض Android الوصول إلى Bluetooth. تحقق من صلاحية الأجهزة القريبة.", e);
-                  } catch (Exception e) {
-                      call.reject("تعذر الاتصال بالطابعة أو إرسال الفاتورة: " + e.getMessage(), e);
-                  } finally {
-                      if (socket != null) {
-                          try { socket.close(); } catch (Exception ignored) {}
-                      }
-                  }
+                  }, "rongta-printer").start();
               }
           }
           EOF
@@ -224,7 +225,7 @@ jobs:
               needle = "public class MainActivity extends BridgeActivity {"
               if needle not in source:
                   raise SystemExit("MainActivity template changed; plugin registration not applied")
-              source = source.replace(needle, needle + "\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        registerPlugin(RongtaPrinterPlugin.class);\\n        super.onCreate(savedInstanceState);\\n    }", 1)
+              source = source.replace(needle, needle + "\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(RongtaPrinterPlugin.class);\n        super.onCreate(savedInstanceState);\n    }", 1)
               main.write_text(source)
           PY
 
