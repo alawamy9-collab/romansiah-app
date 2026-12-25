@@ -1035,3 +1035,16 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .invoice-footer-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid #222}
 .invoice-footer-meta .invoice-user-name,.invoice-date-time{margin:0;padding:0;border:0;font-size:13px;font-weight:800;white-space:nowrap}
 .invoice-date-time{text-align:left}
+
+
+/* Granular user permissions */
+.permission-section{border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:12px;margin:10px 0;background:var(--surface,#fff)}
+.permission-section>summary{font-weight:900;cursor:pointer;padding:5px;list-style-position:inside}
+.permission-item{border-top:1px solid var(--line,#e5e7eb);margin-top:12px;padding-top:12px}
+.permission-item>b{display:block;margin-bottom:10px;color:var(--text,#17212b)}
+.permission-action{display:grid;grid-template-columns:minmax(78px,110px) 1fr;gap:10px;align-items:center;padding:8px 0;border-top:1px dashed var(--line,#e5e7eb)}
+.permission-action>strong{font-size:13px}
+.permission-options{display:flex;flex-wrap:wrap;gap:8px 16px}
+.permission-options .inline-check{font-size:12px;margin:0}
+.permission-options input{accent-color:var(--primary,#9b7443)}
+@media(max-width:560px){.permission-action{grid-template-columns:1fr;gap:5px}.permission-options{gap:8px 12px}}
