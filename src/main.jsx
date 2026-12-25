@@ -5,6 +5,8 @@ import{configured,supabase}from'./supabase';
 import{Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,Eye,EyeOff,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2,Wallet,Pencil}from'lucide-react';
 import Operations from './operations';
 import { shareElementAsPdf } from './pdf';
+import html2canvas from 'html2canvas';
+import { getPairedPrinters, printEscPos } from './printer';
 import'./style.css';
 const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function DeliveryMark(){return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 29h23l5-10h5l3 10v5H7z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/><path d="M13 29l4-9h11l4 9M9 17h10M12 12h7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/><circle cx="15" cy="35" r="4" fill="none" stroke="currentColor" strokeWidth="2.4"/><circle cx="36" cy="35" r="4" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M33 13h7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>}
@@ -28,7 +30,31 @@ const defaultItemPermission=(action,scope)=>action==='create'||action==='print'|
 const buildItemPermissionDefaults=(sectionKeys)=>permissionCatalog.filter(s=>sectionKeys.includes(s.key)).flatMap(s=>s.items.flatMap(item=>item.actions.flatMap(action=>permissionScopesFor(action).map(scope=>({section_key:s.key,item_key:item.key,action_key:action,scope_key:scope,allowed:defaultItemPermission(action,scope)})))));
 const labels={draft:'مسودة',pending:'قيد الانتظار',approved:'معتمد',completed:'مكتمل',cancelled:'ملغي',partially_received:'استلام جزئي',received:'تم الاستلام',rejected:'مرفوض',open:'مفتوحة',reviewing:'قيد المراجعة',resolved:'تمت المعالجة',dismissed:'مغلقة'};
 
-function FileCenter({profile,logout}){
+
+async function printVoucherThermal(data,profile){
+ const node=document.createElement('div');
+ const safe=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ node.style.cssText='position:fixed;left:-10000px;top:0;width:576px;padding:20px;box-sizing:border-box;background:#fff;color:#000;direction:rtl;font-family:Tahoma,Arial,sans-serif';
+ node.innerHTML='<div style="text-align:center;font-size:30px;font-weight:900;border-bottom:2px solid #000;padding:8px 0 14px">الرومانسية</div><h2 style="text-align:center;font-size:25px;margin:16px 0">'+safe(data.type)+'</h2><div style="font-size:19px;font-weight:800;line-height:2.1"><div>رقم السند: '+safe(data.number)+'</div><div>التاريخ: '+safe(data.date)+'</div><hr style="border:0;border-top:1px solid #000"><div>اسم المستفيد: '+safe(data.party)+'</div><div>المبلغ: '+safe(Number(data.amount).toLocaleString("en-US"))+'</div><div>البيان: '+safe(data.description)+'</div><div>طريقة الدفع: '+safe(data.method)+'</div><div>الصندوق: '+safe(data.box)+'</div><div>المستخدم: '+safe(profile.full_name)+'</div></div><div style="border-top:2px dashed #000;margin-top:35px;padding-top:22px;display:flex;justify-content:space-between;font-size:20px;font-weight:900"><span>توقيع المستفيد:</span><span>........................</span></div><div style="margin-top:26px;text-align:center;font-size:15px">حُرر هذا السند لإثبات الاستلام / الصرف</div>';
+ document.body.appendChild(node);
+ try{
+  const canvas=await html2canvas(node,{backgroundColor:'#fff',scale:2,logging:false});
+  const width=576,height=Math.max(1,Math.round(canvas.height*width/canvas.width));
+  if(height>65535)throw new Error('نموذج السند طويل جداً للطباعة');
+  const scaled=document.createElement('canvas');scaled.width=width;scaled.height=height;
+  const ctx=scaled.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(canvas,0,0,width,height);
+  const pixels=ctx.getImageData(0,0,width,height).data,rowBytes=width/8,out=new Uint8Array(10+rowBytes*height+3);
+  out.set([0x1b,0x40,0x1d,0x76,0x30,0x00,rowBytes&255,(rowBytes>>8)&255,height&255,(height>>8)&255]);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){const p=(y*width+x)*4,gray=(pixels[p]*299+pixels[p+1]*587+pixels[p+2]*114)/1000;if(gray<180)out[10+y*rowBytes+(x>>3)]|=0x80>>(x&7)}
+  out.set([10,10,10],10+rowBytes*height);
+  let binary='';for(let i=0;i<out.length;i+=0x8000)binary+=String.fromCharCode(...out.subarray(i,Math.min(i+0x8000,out.length)));
+  const printers=await getPairedPrinters();if(!printers.length)throw new Error('لا توجد طابعة Bluetooth مقترنة');
+  const printer=printers.find(x=>/RPP.?300|Rongta/i.test(x.name||''))||(printers.length===1?printers[0]:null);
+  if(!printer)throw new Error('اختر طابعة Rongta RPP300 وحدها من الأجهزة المقترنة');
+  await printEscPos({deviceName:printer.name,dataBase64:btoa(binary)});
+ }finally{node.remove()}
+}
+\nfunction FileCenter({profile,logout}){
  const [section,Section]=useState('home'),[users,Users]=useState([]),[permissions,Permissions]=useState([]),[itemPermissions,ItemPermissions]=useState([]),[customers,Customers]=useState([]),[customerEdit,CustomerEdit]=useState(null),[customerSearch,CustomerSearch]=useState(''),[editing,Editing]=useState(null),[passwordChange,PasswordChange]=useState(''),[receipt,Receipt]=useState({restaurant_name:'الرومانسية',restaurant_phone:'',restaurant_address:'',paper_width:'80mm'}),[newUser,NewUser]=useState({full_name:'',username:'',password:'',role:'employee'}),[newUserPermissions,NewUserPermissions]=useState(['delivery','nutrition','warehouse','violations','documents','reports']),[addingUser,AddingUser]=useState(false),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
  const manager=['owner','manager'].includes(profile.role);
  const sections=[['delivery','التوصيل'],['nutrition','التغذية'],['warehouse','البضاعة'],['violations','المخالفات'],['documents','الأستاذ العام'],['reports','التقارير'],['settings','الإعدادات']];
