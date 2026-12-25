@@ -338,3 +338,45 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
   .daily-voucher .voucher-line-actions{gap:6px}
   .daily-voucher .voucher-line-actions button{min-height:32px;font-size:10px;padding:5px 2px}
 }
+
+
+/* Stock requested/received rows: vertical edit/delete rail at far left */
+.stock-statement .stock-line-summary{
+  direction:rtl;
+  grid-template-columns:minmax(88px,1.25fr) 62px 68px minmax(70px,1fr) 58px;
+  column-gap:8px;
+  align-items:center;
+}
+.stock-statement .stock-line-actions{
+  grid-column:5;
+  grid-row:1;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:center;
+  gap:6px;
+  margin:0;
+  min-width:0;
+}
+.stock-statement .stock-line-actions button{
+  width:100%;
+  min-height:34px;
+  padding:6px 3px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.stock-statement .stock-line-actions svg{width:17px;height:17px}
+.stock-statement .stock-line-summary>b,
+.stock-statement .stock-line-summary>span,
+.stock-statement .stock-line-summary>small{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .stock-statement .stock-line-summary{
+    grid-template-columns:minmax(78px,1.15fr) 48px 52px minmax(48px,.8fr) 48px;
+    column-gap:5px;
+    padding:9px 4px;
+  }
+  .stock-statement .stock-line-actions{gap:5px}
+  .stock-statement .stock-line-actions button{min-height:31px;padding:4px 2px}
+  .stock-statement .stock-line-actions svg{width:15px;height:15px}
+}
