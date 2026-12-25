@@ -140,7 +140,3 @@ begin
  return new;
 end $$;
 
-update public.invoices
-set invoice_number=global_invoice_sequence::text,
-    daily_order_number=invoice_sequence::text
-where global_invoice_sequence is not null and invoice_sequence is not null;
