@@ -588,7 +588,13 @@ return <div className="app"><aside className="sidebar"><div className="sidebrand
 {page==='home'&&<div className="dashboard-premium">
  <section className="dashboard-welcome" aria-label="ترحيب">
   <div className="dashboard-welcome-copy"><small>نظام الإدارة والتشغيل</small><h1>أهلاً وسهلاً بك</h1><p>في نظام الرومانسية للمطاعم والوجبات السريعة</p><span><i/> إدارة أسهل · متابعة أسرع · تحكم أوضح</span></div>
-  <div className="dashboard-welcome-art" aria-hidden="true"><div className="welcome-plate"><UtensilsCrossed/></div><b>الرومانسية</b><small>طعم يجمعنا</small></div>
+  <div className="dashboard-welcome-art dashboard-food-carousel" aria-label="صور متنوعة من أكلات المطعم">
+  <img className="food-slide food-slide-one" src="https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=700&q=85" alt="دجاج بروست مقرمش"/>
+  <img className="food-slide food-slide-two" src="https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=700&q=85" alt="دجاج مشوي"/>
+  <img className="food-slide food-slide-three" src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=700&q=85" alt="وجبة طعام"/>
+  <img className="food-slide food-slide-four" src="https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=700&q=85" alt="عصائر طازجة"/>
+  <span className="food-carousel-label">أطيب المذاقات</span>
+ </div>
  </section>
  <section className="dashboard-kpis" aria-label="ملخص مؤشرات العمل">
   <div className="dashboard-kpi cash"><span className="dashboard-kpi-icon"><Wallet/></span><div><small>أرصدة الصناديق</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.cashBalance.toLocaleString('en-US')}</b><em>{dashboardStats.cashboxCount} صناديق · رصيد فوري</em></div></div>
