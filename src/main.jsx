@@ -43,10 +43,16 @@ function FileCenter({profile}){
  async function createUser(e){
   e.preventDefault();Busy(true);ErrorMsg('');Success('');
   try{
-   const {data,error}=await supabase.functions.invoke('admin-create-user',{body:{...newUser,phone:newUser.username,permissions:['delivery','nutrition','warehouse','violations','documents','reports','settings'].map(section_key=>({section_key,can_access:newUserPermissions.includes(section_key)})),cash_box_id:newUser.cash_box_id||null}});
+   const phoneClean=newUser.username.replace(/[^0-9]/g,'');
+   const {data,error}=await supabase.functions.invoke('admin-create-user',{body:{...newUser,username:phoneClean,phone:phoneClean,cash_box_id:newUser.cash_box_id||null}});
    if(error)throw error;
    if(data?.error)throw new Error(data.error);
-   Success('تم إنشاء المستخدم. اسم الدخول: '+newUser.username);
+   const {error:phoneError}=await supabase.from('profiles').update({phone:phoneClean}).eq('id',data.user_id);
+   if(phoneError)throw phoneError;
+   const permissionPayload=['delivery','nutrition','warehouse','violations','documents','reports','settings'].map(section_key=>({section_key,can_access:newUserPermissions.includes(section_key)}));
+   const {error:permissionError}=await supabase.rpc('save_user_section_permissions',{p_user_id:data.user_id,p_permissions:permissionPayload});
+   if(permissionError)throw permissionError;
+   Success('تم إنشاء المستخدم. اسم الدخول: '+phoneClean);
    NewUser({full_name:'',username:'',password:'',role:'employee',cash_box_id:''});NewUserPermissions(['delivery','nutrition','warehouse','violations','documents','reports']);AddingUser(false);await refresh();
   }catch(e){ErrorMsg(e.message||'تعذر إنشاء المستخدم')}
   finally{Busy(false)}
