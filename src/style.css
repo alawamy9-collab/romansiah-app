@@ -1495,3 +1495,128 @@ input:focus,textarea:focus{border-color:#77a58a;box-shadow:0 0 0 4px #2b76501a}
  .dashboard-tile-copy small{font-size:8px}
  .dashboard-tile-arrow{width:25px;height:25px}
 }
+
+
+/* FULL APPLICATION REDESIGN — Romansiah premium green & gold system */
+:root{
+ --wine:#174b35;--wine2:#226747;--gold:#c7a66b;--ink:#172b21;--muted:#78877e;
+ --line:#e5ece6;--paper:#fff;--green:#26744c;color-scheme:light
+}
+body{background:#f3f6f3;color:#172b21}
+button{font-family:inherit}
+.app{background:#f3f6f3}
+.sidebar{
+ width:270px;padding:24px 17px;background:
+ radial-gradient(ellipse at 0 0,#2a6748 0%,transparent 42%),
+ linear-gradient(180deg,#123b2a 0%,#0e3022 100%);
+ border-left:1px solid #ffffff12;box-shadow:-10px 0 34px #102e2012
+}
+.sidebrand{padding:4px 8px 29px;border-bottom:1px solid #ffffff17;margin-bottom:19px}
+.sidebrand .mark{background:linear-gradient(145deg,#e3c68e,#b58a4d);border:1px solid #f5e4bf;box-shadow:0 6px 18px #061c1240}
+.sidebrand b{font-size:17px;letter-spacing:.2px}
+.sidebrand small{color:#b8d0c0}
+.nav-caption{color:#8eae9a;font-size:10px;letter-spacing:.7px}
+.navitem{height:47px;margin:4px 0;border-radius:13px;color:#d5e3da;padding:0 13px;font-weight:600}
+.navitem svg{color:#a9c8b5}
+.navitem.chosen,.navitem:hover{background:linear-gradient(100deg,#d7b87926,#ffffff0c);border-color:#d7b87940;color:#f2d9a7;box-shadow:inset -3px 0 #d5b477}
+.navitem.chosen svg,.navitem:hover svg{color:#e5c98e}
+.navitem .arr{color:#b9cdbf}
+.side-user{border-top:1px solid #ffffff20}
+.side-user>span{background:linear-gradient(145deg,#e3c68e,#a87c40);color:#173c2a}
+.side-user small{color:#a9c6b5}
+.side-user button{background:#ffffff12;color:#dce8df}
+.main{margin-right:270px;min-width:0}
+header{height:74px;background:#ffffffed;border-bottom:1px solid #e4ebe5;box-shadow:0 3px 16px #173d2810;padding:0 4%}
+header>div>small{color:#8a9a8f}
+header b{color:#193b2a}
+.head-actions span{background:#e9f4ec;color:#27734a}
+.head-actions i{border-radius:12px;background:#e1efe5;color:#1e6540;display:grid;place-items:center;font-style:normal;font-weight:900}
+.content{max-width:1440px;padding:30px 3.8% 84px}
+.page-title{margin-bottom:20px}
+.page-title h1{color:#173b2a;font-weight:900;letter-spacing:-.3px}
+.page-title p{color:#718178;line-height:1.8}
+.page-title small,.modal-head small,.auth-card>small{color:#a27c42}
+.primary{background:linear-gradient(135deg,#26734b,#164b32);box-shadow:0 6px 16px #174b3526;color:#fff;border:1px solid #2c7952}
+.primary:hover{background:linear-gradient(135deg,#1e6240,#103b28);box-shadow:0 9px 22px #174b3530}
+.soft{background:#f1f6f2;border:1px solid #dce8df;color:#315a42}
+.soft:hover{background:#e6f0e8;border-color:#c5d9ca}
+input,textarea,select,.operation-fields select,.modal select{
+ border:1px solid #dfe8e1;background:#fff;border-radius:12px;color:#20382a
+}
+input:focus,textarea:focus,select:focus{border-color:#79a88a;box-shadow:0 0 0 4px #26734b18}
+.search{background:#fff;border-color:#e0e9e2;border-radius:13px}
+.search input{background:transparent}
+.records,.report,.profile,.stock-editor,.operation-form{
+ background:#fff;border:1px solid #e4ece5;border-radius:18px;box-shadow:0 7px 24px #173d2808
+}
+.records-head{background:#fbfdfb;border-bottom:1px solid #eaf0eb;color:#234432;padding:18px 21px}
+.records-head small{color:#84958a}
+.record{border-bottom:1px solid #edf2ee;transition:background .18s}
+.record:hover{background:#f8fbf8}
+.record>svg{color:#47815d}
+.record>span,.status{background:#edf5ee;color:#34714a;border-radius:20px}
+.empty>svg{background:#edf5ef;color:#367650}
+.empty b{color:#284b36}
+.toolbar{gap:11px;margin-bottom:18px}
+.page-title .add{border-radius:13px;padding:12px 18px}
+.table-wrap,.invoice-table-wrap{border-radius:13px}
+table{border-color:#e6eee7}
+th{background:#edf4ee!important;color:#315b40!important;font-weight:800}
+td,th{border-color:#e7eee8!important}
+tr:nth-child(even) td{background:#fbfdfb}
+.modal,.overlay .modal{background:#fff;border:1px solid #e3ece4;border-radius:20px;box-shadow:0 26px 90px #102f1e38}
+.modal-head button{background:#edf4ee;color:#315b40}
+.modal-actions{padding-top:14px;border-top:1px solid #edf1ed}
+.auto-note{background:#edf6ef;color:#286443;border:1px solid #d9eadc}
+.alert{background:#fff2ef;color:#a23b2d;border:1px solid #f1d8d2;border-radius:12px}
+.toast{background:#174b35;border:1px solid #397b59}
+.invoice-grand-total{background:#f3f7f1;color:#315b40;border:1px solid #e1eadf}
+.invoice-grand-total b{color:#1d6740}
+.invoice-table th{background:#edf4ee!important}
+.invoice-table td{background:#fff}
+.invoice-meta>div{background:#f8fbf8;border:1px solid #e8efe9;border-radius:12px}
+.wallet-hub-summary>div,.wallet-hub-card{border-color:#e3ece4;background:#fff;box-shadow:0 6px 20px #183b2809}
+.wallet-hub-summary svg,.wallet-hub-summary strong{color:#28724a}
+.wallet-hub .page-title>span{background:#f7f1e5;border-color:#ead9b9;color:#866532}
+.mobile-nav{background:#fff;border-top:1px solid #e0e9e2;box-shadow:0 -8px 24px #163b250c}
+.mobile-nav button{color:#829188}
+.mobile-nav button.on{color:#1c6942}
+.mobile-nav button.on svg{filter:drop-shadow(0 3px 5px #1c694233)}
+.profile{padding:26px}
+.profile-avatar{background:linear-gradient(145deg,#d8bd85,#26734b);color:#fff}
+.profile h2{color:#1d422e}
+.violation-card,.stock-group,.stock-item,.wallet-hub-card{border-color:#e3ece4}
+.stock-group{background:#fff;color:#385d45}
+.stock-group.green.selected,.stock-group.orange.selected,.stock-group.blue.selected{background:#eaf4ec;color:#226740;border-color:#9fc5a8}
+.operation-form{padding:22px}
+.operation-fields{gap:8px 16px}
+.operation-fields label{color:#345440}
+.module-icon{background:#eaf4ec;color:#28724a}
+.mobile-nav{z-index:8}
+@media(max-width:900px){
+ .sidebar{width:225px}.main{margin-right:225px}
+ .content{padding:24px 3% 82px}
+}
+@media(max-width:650px){
+ .sidebar{display:none}.main{margin-right:0}
+ header{height:60px;padding:0 15px}
+ .content{padding:17px 13px 92px}
+ .page-title{gap:10px;margin-bottom:15px}
+ .page-title h1{font-size:23px}
+ .page-title p{font-size:11px}
+ .toolbar{gap:7px}
+ .toolbar .soft{padding:10px 11px}
+ .records{border-radius:15px}
+ .records-head{padding:14px}
+ .record{padding:12px 13px;gap:8px;flex-wrap:wrap}
+ .record div{min-width:calc(100% - 42px)}
+ .record>span{margin-right:28px}
+ .operation-form{padding:14px}
+ .operation-fields{grid-template-columns:1fr}
+ .modal{padding:17px;border-radius:17px}
+ .modal-actions{gap:7px}
+ .modal-actions button{flex:1}
+ .wallet-hub-summary{gap:8px}
+ .wallet-hub-summary>div{padding:13px}
+ .mobile-nav{padding-bottom:env(safe-area-inset-bottom);min-height:65px}
+}
