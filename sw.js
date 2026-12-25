@@ -1,4 +1,4 @@
-const CACHE_NAME = 'romansiah-v4';
+const CACHE_NAME = 'romansiah-v5';
 const ASSETS = ['./index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
