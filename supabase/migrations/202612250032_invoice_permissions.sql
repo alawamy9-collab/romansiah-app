@@ -58,7 +58,7 @@ grant execute on function public.save_draft_operational_invoice_items(uuid,jsonb
 create or replace function public.create_operational_invoice(
   p_invoice_type text,p_customer_name text,p_phone text,p_address text,p_map_url text,p_meal text,p_items jsonb
 ) returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_profile public.profiles; v_id uuid; v_number text; v_sequence integer; v_order text; v_total numeric(12,2); v_item jsonb;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
@@ -79,12 +79,12 @@ begin
     values(v_id,trim(v_item->>'item_name'),(v_item->>'quantity')::numeric,coalesce(nullif(trim(v_item->>'unit'),''),'حبة'),coalesce((v_item->>'unit_price')::numeric,0),nullif(trim(v_item->>'notes'),''));
   end loop;
   return jsonb_build_object('id',v_id,'invoice_number',v_number,'invoice_sequence',v_sequence,'daily_order_number',v_order,'total',v_total,'status','draft');
-end $;
+end $$;
 grant execute on function public.create_operational_invoice(text,text,text,text,text,text,jsonb) to authenticated;
 
 create or replace function public.mark_operational_invoice_printed(p_invoice_id uuid)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_profile public.profiles; v_invoice public.invoices; v_action text;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
@@ -103,7 +103,7 @@ begin
   values(v_profile.branch_id,v_profile.id,case when v_action='reprint' then 'invoice_reprinted' else 'invoice_printed' end,'invoice',p_invoice_id,
     jsonb_build_object('invoice_number',v_invoice.invoice_number));
   return jsonb_build_object('id',p_invoice_id,'status','printed','action',v_action);
-end $;
+end $$;
 grant execute on function public.mark_operational_invoice_printed(uuid) to authenticated;
 
 create or replace function public.admin_update_invoice(
