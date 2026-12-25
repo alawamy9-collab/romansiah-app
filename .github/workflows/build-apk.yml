@@ -298,7 +298,7 @@ jobs:
           p = Path("android/app/build.gradle")
           s = p.read_text()
           version = int(os.environ["VERSION_CODE"])
-          s, count = re.subn(r'(defaultConfig\\s*\\{)', r'\\1\\n        versionCode ' + str(version), s, count=1)
+          s, count = re.subn(r'(defaultConfig\s*\{)', r'\1\n        versionCode ' + str(version), s, count=1)
           if count != 1: raise SystemExit("Could not set Android versionCode")
           s += """\n\nandroid {\n    signingConfigs {\n        release {\n            storeFile file(\"romansiah-release.jks\")\n            storePassword System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")\n            keyAlias System.getenv(\"ANDROID_KEY_ALIAS\")\n            keyPassword System.getenv(\"ANDROID_KEY_PASSWORD\")\n        }\n    }\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n        }\n    }\n}\n"""
           p.write_text(s)
