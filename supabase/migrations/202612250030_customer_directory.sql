@@ -119,3 +119,24 @@ begin
   return jsonb_build_object('id',p_invoice_id,'total',v_total,'updated',true);
 end $$;
 grant execute on function public.admin_update_invoice(uuid,text,text,text,text,text,text,jsonb) to authenticated;
+
+create or replace function public.admin_delete_invoice(p_invoice_id uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_profile public.profiles; v_invoice public.invoices;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.role not in ('owner','manager') then
+    raise exception 'حذف الفواتير متاح للمدير فقط';
+  end if;
+  select * into v_invoice from public.invoices
+  where id=p_invoice_id and branch_id=v_profile.branch_id for update;
+  if not found then raise exception 'الفاتورة غير موجودة في هذا الفرع'; end if;
+  if v_invoice.status='printed' then raise exception 'الفاتورة المطبوعة نهائية ولا يمكن حذفها'; end if;
+  delete from public.invoices where id=p_invoice_id;
+  insert into public.activity_logs(branch_id,user_id,action,entity_type,entity_id,details)
+  values(v_profile.branch_id,v_profile.id,'invoice_admin_deleted','invoice',p_invoice_id,
+    jsonb_build_object('invoice_number',v_invoice.invoice_number));
+  return jsonb_build_object('id',p_invoice_id,'deleted',true);
+end $$;
+grant execute on function public.admin_delete_invoice(uuid) to authenticated;
