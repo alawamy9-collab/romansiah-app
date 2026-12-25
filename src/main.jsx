@@ -3,7 +3,7 @@ import { AppLauncher } from '@capacitor/app-launcher';
 import{createRoot}from'react-dom/client';
 import{SpeechRecognition}from'@capacitor-community/speech-recognition';
 import{configured,supabase}from'./supabase';
-import{Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,Eye,EyeOff,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2,Wallet,Pencil,Smartphone,ArrowLeftRight,CircleDollarSign}from'lucide-react';
+import{Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,Eye,EyeOff,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2,Wallet,Pencil,Smartphone,ArrowLeftRight,CircleDollarSign,Printer}from'lucide-react';
 import Operations from './operations';
 import { shareElementAsPdf } from './pdf';
 import html2canvas from 'html2canvas';
