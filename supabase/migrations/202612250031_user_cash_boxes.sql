@@ -1,6 +1,6 @@
 -- Give every branch user a dedicated cash box named after that user.
 alter table public.cash_boxes
-  add column if not exists owner_user_id uuid references public.profiles(id) on delete cascade;
+  add column if not exists owner_user_id uuid references public.profiles(id) on delete set null;
 
 create unique index if not exists cash_boxes_branch_owner_unique
   on public.cash_boxes(branch_id, owner_user_id)
