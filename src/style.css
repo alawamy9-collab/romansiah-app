@@ -690,3 +690,116 @@ header{background:#fffdf9;border-bottom:1px solid #e8dfd3;box-shadow:0 3px 15px 
  .auth-card>.mark{margin-bottom:10px}
  .hero{padding:23px 20px}
 }
+
+
+/* ROMANSIAH LUXE — complete internal screens */
+:root{
+ --wine:#641522;--wine2:#8d2635;--gold:#c49a55;--gold-light:#f2e6d0;
+ --ink:#30242a;--muted:#81767a;--line:#e9dfd2;--paper:#fffdf9;
+}
+.content{max-width:1360px}
+.content>section,.content>.records,.content>.report,.content>.operation-form{border-radius:20px}
+.page-title{padding:4px 2px 17px;border-bottom:1px solid #e7dccd}
+.page-title h1{font-weight:800;letter-spacing:-.35px}
+.page-title p{line-height:1.9}
+.records,.report,.profile,.stock-editor,.stock-statement,.daily-voucher,.invoice-preview,.violation-card{
+ background:linear-gradient(180deg,#fffefa,#fffdf9);border:1px solid #e8dccb;
+ border-radius:18px;box-shadow:0 9px 26px #3b1c2509;overflow:hidden
+}
+.records-head,.stock-statement .records-head,.stock-statement-head,.voucher-table-head{
+ background:linear-gradient(90deg,#f7f0e5,#fffaf1);border-bottom:1px solid #eadcc6;
+ color:#48212b;padding:17px 20px;align-items:center;gap:12px
+}
+.records-head>b,.records-head>strong{font-size:14px;font-weight:800}
+.records-head small{color:#967c5b;font-weight:700}
+.record{background:transparent;border-bottom:1px solid #f0e9df;min-height:62px;transition:background .18s}
+.record:last-child{border-bottom:0}
+.record:hover{background:#fbf6ed}
+.record>svg{color:#a67b3d}
+.record div b{color:#38262b;font-size:13px}
+.record small{color:#8d8281}
+.operation-form{background:#fffdf9;border:1px solid #e8dccb;border-radius:19px;box-shadow:0 8px 25px #3b1c2508}
+.operation-form label,.operation-fields label{color:#57434a;font-weight:700}
+input,textarea,select,.operation-fields select,.modal select{
+ color:#34252b;background:#fffefa;border:1px solid #e4d8c8;border-radius:12px;
+ min-height:44px;transition:border-color .18s,box-shadow .18s
+}
+input::placeholder,textarea::placeholder{color:#b4a8a1}
+input:focus,textarea:focus,select:focus,.operation-fields select:focus,.modal select:focus{
+ border-color:#bd9658;box-shadow:0 0 0 3px #c49a5520;outline:0
+}
+button.primary{background:linear-gradient(135deg,#8d2635,#531522);border:1px solid #9d6b48;color:#fff8ec;box-shadow:0 7px 17px #64152222}
+button.primary:hover{background:linear-gradient(135deg,#75202e,#3d101b);box-shadow:0 10px 23px #64152230}
+button.soft{background:linear-gradient(180deg,#fbf6ed,#f0e6d7);border:1px solid #e4d4bd;color:#674a35}
+button.soft:hover{background:#eee0c9;border-color:#c7a46c;color:#501925}
+button.danger-soft{background:#fbefed;color:#9a2936;border:1px solid #efd4d0}
+button:focus-visible{outline:3px solid #c49a5570;outline-offset:2px}
+.toolbar{align-items:center;gap:10px;margin-bottom:18px}
+.toolbar button,.page-title button{border-radius:12px}
+.section-title{padding:0 2px}
+.section-title h2{font-size:18px;font-weight:800;color:#48212b}
+.section-title p{line-height:1.8}
+.modules .module{border:1px solid #e9dece;background:linear-gradient(145deg,#fffefa,#faf5ec);box-shadow:0 7px 20px #3b1c2508}
+.modules .module:hover{border-color:#c9a66d;box-shadow:0 13px 27px #3b1c2512}
+.module-icon{border:1px solid #e8d9bf;box-shadow:0 5px 13px #4a20200b}
+.module-text b{font-size:14px;font-weight:800}
+.module-text small{line-height:1.7}
+.stock-group-tabs,.ledger-type-tabs,.requested-switch,.received-switch{gap:9px}
+.stock-group,.ledger-type-tabs button,.requested-switch button,.received-switch button{
+ border:1px solid #e5d8c6;border-radius:13px;background:#fffdf9;color:#674b3c;
+ box-shadow:0 3px 10px #32151a07
+}
+.stock-group.selected,.stock-group.green.selected,.stock-group.orange.selected,.stock-group.blue.selected,
+.requested-switch.selected,.received-switch.selected,
+.ledger-type-tabs .selected.payment-selected,.ledger-type-tabs .selected.receipt-selected{
+ background:linear-gradient(135deg,#6a1928,#8c2b39);border-color:#b88b52;color:#f8e6c3;
+ box-shadow:0 6px 15px #64152220
+}
+.stock-search,.search{background:#fffefa;border:1px solid #e5d9c9;border-radius:13px}
+.stock-results button{background:#fffefa;border:1px solid #e9dfd1;border-radius:12px;min-height:46px}
+.stock-results button:hover{border-color:#c49a55;background:#fbf5eb}
+.doc-line{padding:10px;background:#faf6ef;border:1px solid #eee4d6;border-radius:13px}
+.doc-line input{background:#fffefa}
+.invoice-meta>div{background:linear-gradient(145deg,#faf5eb,#fffefa);border:1px solid #eadfce;border-radius:13px}
+.invoice-table th,.report-table th{
+ background:linear-gradient(90deg,#eee2ce,#f8f1e5);color:#512432;font-weight:800;
+ border-bottom:1px solid #dfc9a6
+}
+.invoice-table td,.report-table td{border-bottom:1px solid #eee7dd;color:#43343a}
+.invoice-grand-total{background:linear-gradient(110deg,#f5ead7,#fff8ec);border:1px solid #e7d2ad;color:#684b30}
+.invoice-grand-total b{color:#701d2b}
+.modal{background:#fffdf8;border:1px solid #d9bd8e;border-radius:21px;box-shadow:0 25px 90px #1f111b55}
+.modal-head{padding-bottom:13px;border-bottom:1px solid #eee3d4}
+.modal-head h2{color:#4a1d29;font-weight:800}
+.modal-head button{background:#f2e8da;color:#674a35;border:1px solid #e6d6bf}
+.overlay{background:#24151dcc;backdrop-filter:blur(7px)}
+.auto-note{background:#eef4eb;color:#3d704e;border:1px solid #d6e5d3;border-radius:12px}
+.alert{border-radius:12px}
+.status,.badge,.pill,.record>span{border:1px solid #ead9bd;background:#f6eddf;color:#805b2b;font-weight:700}
+.profile{border-radius:22px}
+.profile hr{border-color:#eee3d5}
+.profile p{line-height:1.9}
+.violation-card{padding:16px}
+.stock-statement-list>.records-head,.daily-voucher-head{background:#f6eddf;border-bottom:1px solid #e6d5b9}
+.stock-statement,.daily-voucher,.voucher-line{border-color:#e9dece}
+.received-editor{background:#fbf5eb;border:1px solid #ead8bd;border-radius:16px}
+.stock-line-summary>b,.voucher-line>b,.daily-voucher-head>b:last-child{color:#741f2e}
+.notification-panel{background:#fffdf9;border:1px solid #e5d7c5;box-shadow:0 15px 40px #2a151b1c}
+.notification-item.unread{background:#f8f0e4}
+.mobile-nav{background:#fffdf9;border-top:1px solid #dfd1bd;box-shadow:0 -8px 28px #32151a12}
+.mobile-nav button{color:#968985}
+.mobile-nav button.on{color:#751f2e}
+.mobile-nav button.on svg{filter:drop-shadow(0 2px 3px #c49a5540)}
+.toast{background:linear-gradient(120deg,#35141f,#64202d);border:1px solid #c49a5566;box-shadow:0 10px 28px #32151a30}
+@media(max-width:650px){
+ .content{padding:20px 14px 108px}
+ .page-title{padding-bottom:14px}
+ .records,.report,.operation-form,.profile{border-radius:16px}
+ .records-head{padding:14px}
+ .operation-form{padding:15px}
+ .stock-group-tabs{gap:6px}
+ .stock-group{border-radius:12px}
+ .doc-line{padding:9px;gap:7px}
+ .modal{padding:18px;border-radius:18px}
+ .invoice-table{min-width:500px}
+}
