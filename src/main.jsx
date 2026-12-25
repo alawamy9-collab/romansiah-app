@@ -121,6 +121,16 @@ function Documents({profile}){
   }catch(e){ErrorMsg(e.message||'تعذر حفظ السند')}
   finally{Busy(false)}
  }
+ async function saveEditedLine(e){
+  e.preventDefault();if(!editingLine)return;Busy(true);ErrorMsg('');
+  const {error}=await supabase.rpc('edit_daily_voucher_line',{p_line_id:editingLine.id,p_party_name:editingLine.party_name,p_amount:Number(editingLine.amount),p_description:editingLine.description,p_payment_method:editingLine.payment_method||'cash'});
+  if(error)ErrorMsg(error.message);else{Success('تم تعديل بيانات السند');EditingLine(null);await refresh()}Busy(false);
+ }
+ async function deleteLine(line){
+  if(!window.confirm('هل تريد حذف هذا البند من السند اليومي؟'))return;Busy(true);ErrorMsg('');
+  const {error}=await supabase.rpc('delete_daily_voucher_line',{p_line_id:line.id});
+  if(error)ErrorMsg(error.message);else{Success('تم حذف البند من السند');await refresh()}Busy(false);
+ }
  async function printLedgerList(){try{await shareElementAsPdf(document.querySelector('.ledger-list'),{filename:'ledger-'+issueDate,title:'الأستاذ العام - '+issueDate})}catch(e){ErrorMsg(e.message||'تعذر إنشاء أو مشاركة ملف PDF')}}
  const shown=records.filter(r=>r.voucher_type===voucherType);
  return <><div className="page-title"><div><small>الحركة المالية اليومية</small><h1>الأستاذ العام</h1><p>سند قبض يومي وسند صرف يومي، ويضاف كل مستفيد كبند مستقل.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Success('');Party('');Amount('');Description('');Show(true)}}><Plus/> إضافة مستفيد</button></div>
@@ -130,6 +140,7 @@ function Documents({profile}){
  {shown.length===0?<div className="empty"><FileText/><b>لا توجد بنود لهذا التاريخ</b><small>اختر تاريخاً آخر لعرض سندات الأيام السابقة.</small></div>:shown.map(r=><div className="daily-voucher" key={r.id}><div className="daily-voucher-head"><b>{r.voucher_number}</b><span>{r.voucher_type==='payment'?'سند صرف يومي':'سند قبض يومي'}</span><b>{Number(r.amount).toLocaleString('en-US')}</b></div><div className="voucher-table-head"><span>اسم المستفيد</span><span>المبلغ</span><span>البيان</span></div>{(r.financial_voucher_lines||[]).sort((a,b)=>a.line_number-b.line_number).map(line=><div className="voucher-table-row" key={line.id}><b>{line.party_name}</b><b>{Number(line.amount).toLocaleString('en-US')}</b><span>{line.description}</span></div>)}</div>)}
  </section>
  {success&&<div className="auto-note">{success}</div>}{error&&<div className="alert">{error}</div>}
+ {editingLine&&<div className="overlay" onClick={()=>EditingLine(null)}><form className="modal" onSubmit={saveEditedLine} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><small>تعديل بند السند</small><h2>تعديل بيانات المستفيد</h2></div><button type="button" onClick={()=>EditingLine(null)}><X/></button></div><label>اسم المستفيد<input required value={editingLine.party_name} onChange={e=>EditingLine({...editingLine,party_name:e.target.value})}/></label><label>المبلغ<input required type="number" min="0.01" step="0.01" value={editingLine.amount} onChange={e=>EditingLine({...editingLine,amount:e.target.value})}/></label><label>البيان<input required value={editingLine.description} onChange={e=>EditingLine({...editingLine,description:e.target.value})}/></label><label>طريقة الدفع<select value={editingLine.payment_method} onChange={e=>EditingLine({...editingLine,payment_method:e.target.value})}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option></select></label><div className="modal-actions"><button type="button" className="soft" onClick={()=>EditingLine(null)}>إلغاء</button><button className="primary" disabled={busy}>حفظ التعديل</button></div></form></div>}
  {show&&<div className="overlay" onClick={()=>Show(false)}><form className="modal" onSubmit={submit} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><small>{issueDate}</small><h2>{voucherType==='payment'?'إضافة مستفيد لسند الصرف اليومي':'إضافة مستفيد لسند القبض اليومي'}</h2></div><button type="button" onClick={()=>Show(false)}><X/></button></div>
  <div className="auto-note"><CheckCircle2/> كل عملية حفظ تضيف مستفيداً واحداً إلى سند اليوم نفسه، ولا تنشئ سنداً جديداً.</div>
  <label>اسم المستفيد<input value={party} onChange={e=>Party(e.target.value)} required placeholder="اسم المستفيد"/></label>
@@ -244,7 +255,7 @@ function Reports({profile}){
 }
 
 function App(){
-const[session,S]=useState(null),[profile,P]=useState(null),[sectionPermissions,SetSectionPermissions]=useState([]),[loading,L]=useState(true),[username,E]=useState(''),[password,W]=useState(''),[error,X]=useState(''),[busy,B]=useState(false),[page,T]=useState(()=>localStorage.getItem('romansiah_page')||'home'),[active,A]=useState(()=>localStorage.getItem('romansiah_active')||null),[rows,R]=useState([]),[query,Q]=useState(''),[modal,M]=useState(false),[toast,Z]=useState(''),[form,F]=useState({subject:'',description:'',customer:'',total:'',notes:''}),[violationFile,ViolationFile]=useState(null);
+const[session,S]=useState(null),[profile,P]=useState(null),[sectionPermissions,SetSectionPermissions]=useState([]),[loading,L]=useState(true),[username,E]=useState(()=>localStorage.getItem('romansiah_last_username')||''),[password,W]=useState(''),[error,X]=useState(''),[busy,B]=useState(false),[page,T]=useState(()=>localStorage.getItem('romansiah_page')||'home'),[active,A]=useState(()=>localStorage.getItem('romansiah_active')||null),[rows,R]=useState([]),[query,Q]=useState(''),[modal,M]=useState(false),[toast,Z]=useState(''),[form,F]=useState({subject:'',description:'',customer:'',total:'',notes:''}),[violationFile,ViolationFile]=useState(null);
 useEffect(()=>{if(session?.user?.id){localStorage.setItem('romansiah_page',page);if(active)localStorage.setItem('romansiah_active',active);else localStorage.removeItem('romansiah_active');}},[page,active,session?.user?.id]);
 useEffect(()=>{if(!supabase){L(false);return}supabase.auth.getSession().then(({data})=>{S(data.session);if(data.session)loadProfile(data.session.user.id);else L(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{S(s);if(s)loadProfile(s.user.id);else{P(null);L(false)}});return()=>subscription.unsubscribe()},[]);
 async function loadProfile(id){L(true);const{data,error}=await supabase.from('profiles').select('id,full_name,role,is_active,branch_id,department_id,cash_box_id').eq('id',id).maybeSingle();P(data||null);if(error)X(error.message);const{data:perms}=await supabase.from('user_section_permissions').select('section_key,can_access').eq('user_id',id);SetSectionPermissions(perms||[]);L(false)}
