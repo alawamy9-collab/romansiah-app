@@ -49,6 +49,30 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Declare wallet apps for Android package visibility
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          content = p.read_text()
+          packages = [
+              "wallet.mfloos.com.mflooswallet.customer",
+              "com.ahd.jaib",
+              "co.ysys.floosak",
+              "com.ama.wecashmobileapp",
+              "com.one.onecustomer",
+          ]
+          block = "    <queries>\\n" + "".join(f'        <package android:name="{name}" />\\n' for name in packages) + "    </queries>\\n"
+          if "<queries>" not in content:
+              content = content.replace("<application", block + "    <application", 1)
+          else:
+              for name in packages:
+                  entry = f'<package android:name="{name}" />'
+                  if entry not in content:
+                      content = content.replace("<queries>", "<queries>\\n        " + entry, 1)
+          p.write_text(content)
+          PY
+
       - name: Enable runtime permissions for microphone, camera and media
         run: |
           python - <<'PY'
