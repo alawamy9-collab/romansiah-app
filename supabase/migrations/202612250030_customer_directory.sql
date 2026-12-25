@@ -52,3 +52,70 @@ drop trigger if exists sync_delivery_customer_directory_trigger on public.invoic
 create trigger sync_delivery_customer_directory_trigger
 after insert on public.invoices
 for each row execute function public.sync_delivery_customer_directory();
+
+-- Manager-only editing for unprinted invoices, including their line items.
+create or replace function public.admin_update_invoice(
+  p_invoice_id uuid,
+  p_customer_name text,
+  p_phone text,
+  p_address text,
+  p_employee text,
+  p_meal text,
+  p_notes text,
+  p_items jsonb
+) returns jsonb
+language plpgsql security definer set search_path=public
+as $$
+declare
+  v_profile public.profiles;
+  v_invoice public.invoices;
+  v_item jsonb;
+  v_total numeric(12,2);
+begin
+  select * into v_profile from public.profiles
+  where id=auth.uid() and is_active=true;
+  if not found or v_profile.role not in ('owner','manager') then
+    raise exception 'هذه العملية متاحة للمدير فقط';
+  end if;
+  select * into v_invoice from public.invoices
+  where id=p_invoice_id and branch_id=v_profile.branch_id
+  for update;
+  if not found then raise exception 'الفاتورة غير موجودة في هذا الفرع'; end if;
+  if v_invoice.status='printed' then
+    raise exception 'الفاتورة المطبوعة نهائية ولا يمكن تعديلها';
+  end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then
+    raise exception 'يجب أن تحتوي الفاتورة على صنف واحد على الأقل';
+  end if;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce(trim(v_item->>'item_name'),'')='' or
+       coalesce((v_item->>'quantity')::numeric,0)<=0 or
+       coalesce((v_item->>'unit_price')::numeric,-1)<0 then
+      raise exception 'تحقق من اسم الصنف والكمية والسعر';
+    end if;
+  end loop;
+  select coalesce(sum((x->>'quantity')::numeric*(x->>'unit_price')::numeric),0)
+    into v_total from jsonb_array_elements(p_items) x;
+  update public.invoices set
+    customer_name=nullif(trim(p_customer_name),''),
+    delivery_phone=nullif(trim(p_phone),''),
+    delivery_address=nullif(trim(p_address),''),
+    nutrition_employee=case when invoice_type='nutrition' then nullif(trim(p_employee),'') else nutrition_employee end,
+    nutrition_meal=case when invoice_type='nutrition' then nullif(trim(p_meal),'') else nutrition_meal end,
+    notes=nullif(trim(p_notes),''),
+    total=v_total,
+    updated_at=now()
+  where id=p_invoice_id;
+  delete from public.invoice_items where invoice_id=p_invoice_id;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    insert into public.invoice_items(invoice_id,item_name,quantity,unit,unit_price,notes)
+    values(p_invoice_id,trim(v_item->>'item_name'),(v_item->>'quantity')::numeric,
+      nullif(trim(v_item->>'unit'),''),(v_item->>'unit_price')::numeric,
+      nullif(trim(v_item->>'notes'),''));
+  end loop;
+  insert into public.activity_logs(branch_id,user_id,action,entity_type,entity_id,details)
+  values(v_profile.branch_id,v_profile.id,'invoice_admin_updated','invoice',p_invoice_id,
+    jsonb_build_object('invoice_number',v_invoice.invoice_number,'new_total',v_total));
+  return jsonb_build_object('id',p_invoice_id,'total',v_total,'updated',true);
+end $$;
+grant execute on function public.admin_update_invoice(uuid,text,text,text,text,text,text,jsonb) to authenticated;
