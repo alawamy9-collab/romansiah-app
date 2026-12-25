@@ -34,6 +34,7 @@ begin
   where id=p_invoice_id and branch_id=v_profile.branch_id and created_by=v_profile.id
     and invoice_type in ('delivery','nutrition') for update;
   if not found then raise exception 'الفاتورة غير موجودة أو لا تملك صلاحية تعديلها'; end if;
+  if not public.has_item_permission(v_invoice.invoice_type,'invoices','edit',v_invoice.created_by) then raise exception 'ليس لديك صلاحية تعديل هذه الفاتورة'; end if;
   if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'يجب أن تحتوي الفاتورة على صنف واحد على الأقل'; end if;
   select coalesce(sum((x->>'quantity')::numeric*coalesce((x->>'unit_price')::numeric,0)),0)
     into v_total from jsonb_array_elements(p_items) x;
@@ -54,6 +55,57 @@ begin
 end $$;
 grant execute on function public.save_draft_operational_invoice_items(uuid,jsonb) to authenticated;
 
+create or replace function public.create_operational_invoice(
+  p_invoice_type text,p_customer_name text,p_phone text,p_address text,p_map_url text,p_meal text,p_items jsonb
+) returns jsonb language plpgsql security definer set search_path=public
+as $
+declare v_profile public.profiles; v_id uuid; v_number text; v_sequence integer; v_order text; v_total numeric(12,2); v_item jsonb;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  if p_invoice_type not in ('delivery','nutrition') then raise exception 'نوع الفاتورة غير صحيح'; end if;
+  if not public.has_item_permission(p_invoice_type,'invoices','create',v_profile.id) then raise exception 'ليس لديك صلاحية إنشاء هذه الفاتورة'; end if;
+  if p_invoice_type='delivery' and (coalesce(trim(p_phone),'')='' or coalesce(trim(p_address),'')='') then raise exception 'رقم الهاتف والعنوان إجباريان'; end if;
+  if p_invoice_type='nutrition' and (coalesce(trim(p_customer_name),'')='' or p_meal not in ('breakfast','lunch','dinner')) then raise exception 'اسم العامل ونوع الوجبة مطلوبان'; end if;
+  if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'أضف صنفاً واحداً على الأقل'; end if;
+  select coalesce(sum((x->>'quantity')::numeric*coalesce((x->>'unit_price')::numeric,0)),0) into v_total from jsonb_array_elements(p_items) x;
+  if v_total<=0 then raise exception 'قيمة الفاتورة غير صحيحة'; end if;
+  insert into public.invoices(branch_id,department_id,cash_box_id,created_by,invoice_type,status,customer_name,total,issue_date,payment_method,delivery_phone,delivery_address,delivery_map_url,nutrition_employee,nutrition_meal)
+  values(v_profile.branch_id,v_profile.department_id,v_profile.cash_box_id,v_profile.id,p_invoice_type,'draft',nullif(trim(p_customer_name),''),v_total,timezone('Asia/Aden',now())::date,'cash',nullif(trim(p_phone),''),nullif(trim(p_address),''),nullif(trim(p_map_url),''),case when p_invoice_type='nutrition' then nullif(trim(p_customer_name),'') end,p_meal)
+  returning id,invoice_number,invoice_sequence,daily_order_number into v_id,v_number,v_sequence,v_order;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce(trim(v_item->>'item_name'),'')='' or coalesce((v_item->>'quantity')::numeric,0)<=0 then raise exception 'اسم الصنف والكمية الصحيحة مطلوبان'; end if;
+    insert into public.invoice_items(invoice_id,item_name,quantity,unit,unit_price,notes)
+    values(v_id,trim(v_item->>'item_name'),(v_item->>'quantity')::numeric,coalesce(nullif(trim(v_item->>'unit'),''),'حبة'),coalesce((v_item->>'unit_price')::numeric,0),nullif(trim(v_item->>'notes'),''));
+  end loop;
+  return jsonb_build_object('id',v_id,'invoice_number',v_number,'invoice_sequence',v_sequence,'daily_order_number',v_order,'total',v_total,'status','draft');
+end $;
+grant execute on function public.create_operational_invoice(text,text,text,text,text,text,jsonb) to authenticated;
+
+create or replace function public.mark_operational_invoice_printed(p_invoice_id uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare v_profile public.profiles; v_invoice public.invoices; v_action text;
+begin
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found or v_profile.branch_id is null then raise exception 'الحساب غير مفعل أو غير مرتبط بفرع'; end if;
+  select * into v_invoice from public.invoices where id=p_invoice_id and branch_id=v_profile.branch_id
+    and created_by=v_profile.id and invoice_type in ('delivery','nutrition') for update;
+  if not found then raise exception 'الفاتورة غير موجودة أو لا تملك صلاحية طباعتها'; end if;
+  v_action:=case when v_invoice.status='printed' then 'reprint' else 'print' end;
+  if not public.has_item_permission(v_invoice.invoice_type,'invoices',v_action,v_invoice.created_by) then
+    raise exception 'ليس لديك صلاحية هذه العملية';
+  end if;
+  if v_invoice.status<>'printed' then
+    update public.invoices set status='printed',updated_at=now() where id=p_invoice_id;
+  end if;
+  insert into public.activity_logs(branch_id,user_id,action,entity_type,entity_id,details)
+  values(v_profile.branch_id,v_profile.id,case when v_action='reprint' then 'invoice_reprinted' else 'invoice_printed' end,'invoice',p_invoice_id,
+    jsonb_build_object('invoice_number',v_invoice.invoice_number));
+  return jsonb_build_object('id',p_invoice_id,'status','printed','action',v_action);
+end $;
+grant execute on function public.mark_operational_invoice_printed(uuid) to authenticated;
+
 create or replace function public.admin_update_invoice(
   p_invoice_id uuid,
   p_customer_name text,
@@ -72,15 +124,11 @@ declare
   v_item jsonb;
   v_total numeric(12,2);
 begin
-  select * into v_profile from public.profiles
-  where id=auth.uid() and is_active=true;
-  if not found or v_profile.role not in ('owner','manager') then
-    raise exception 'هذه العملية متاحة للمدير فقط';
-  end if;
-  select * into v_invoice from public.invoices
-  where id=p_invoice_id and branch_id=v_profile.branch_id
-  for update;
+  select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
+  if not found then raise exception 'الحساب غير مفعل'; end if;
+  select * into v_invoice from public.invoices where id=p_invoice_id and branch_id=v_profile.branch_id for update;
   if not found then raise exception 'الفاتورة غير موجودة في هذا الفرع'; end if;
+  if not public.has_item_permission(case when v_invoice.invoice_type='purchase' then 'documents' else v_invoice.invoice_type end,case when v_invoice.invoice_type='purchase' then 'purchase_invoices' else 'invoices' end,'edit',v_invoice.created_by) then raise exception 'ليس لديك صلاحية تعديل هذه الفاتورة'; end if;
   if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then
     raise exception 'يجب أن تحتوي الفاتورة على صنف واحد على الأقل';
   end if;
@@ -123,12 +171,10 @@ as $$
 declare v_profile public.profiles; v_invoice public.invoices;
 begin
   select * into v_profile from public.profiles where id=auth.uid() and is_active=true;
-  if not found or v_profile.role not in ('owner','manager') then
-    raise exception 'حذف الفواتير متاح للمدير فقط';
-  end if;
-  select * into v_invoice from public.invoices
-  where id=p_invoice_id and branch_id=v_profile.branch_id for update;
+  if not found then raise exception 'الحساب غير مفعل'; end if;
+  select * into v_invoice from public.invoices where id=p_invoice_id and branch_id=v_profile.branch_id for update;
   if not found then raise exception 'الفاتورة غير موجودة في هذا الفرع'; end if;
+  if not public.has_item_permission(case when v_invoice.invoice_type='purchase' then 'documents' else v_invoice.invoice_type end,case when v_invoice.invoice_type='purchase' then 'purchase_invoices' else 'invoices' end,'delete',v_invoice.created_by) then raise exception 'ليس لديك صلاحية حذف هذه الفاتورة'; end if;
   delete from public.invoices where id=p_invoice_id;
   insert into public.activity_logs(branch_id,user_id,action,entity_type,entity_id,details)
   values(v_profile.branch_id,v_profile.id,'invoice_admin_deleted','invoice',p_invoice_id,
