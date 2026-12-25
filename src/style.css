@@ -1025,8 +1025,13 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 
 
 /* Compact thermal receipt customer and footer layout */
-.invoice-customer-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;margin:8px 0 12px;padding:8px 4px;border-top:1px solid #222;border-bottom:1px solid #222;font-size:13px;font-weight:700;white-space:nowrap}
-.invoice-customer-row span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.invoice-customer-row{display:grid;grid-template-columns:1fr;gap:7px;margin:8px 0 12px;padding:9px 5px;border-top:1px solid #222;border-bottom:1px solid #222;font-size:15px;font-weight:800;white-space:normal;text-align:right}
+.invoice-customer-top{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
+.invoice-customer-row span{min-width:0;overflow-wrap:anywhere}
+.invoice-customer-address{width:100%;text-align:right;overflow-wrap:anywhere}
+.invoice-preview .invoice-customer-row{display:grid!important;grid-template-columns:1fr!important;gap:8px!important;font-size:17px!important;font-weight:900!important;line-height:1.55!important;white-space:normal!important}
+.invoice-preview .invoice-customer-top{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important}
+.invoice-preview .invoice-customer-address{width:100%!important;text-align:right!important}
 .invoice-footer-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid #222}
 .invoice-footer-meta .invoice-user-name,.invoice-date-time{margin:0;padding:0;border:0;font-size:13px;font-weight:800;white-space:nowrap}
 .invoice-date-time{text-align:left}
