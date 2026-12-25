@@ -1007,3 +1007,14 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .dashboard-bottom-note small{line-height:1.8}
 }
 @media(max-width:380px){.dashboard-welcome-art{display:none}.dashboard-welcome h1{font-size:25px}.dashboard-section-head>span{font-size:9px;padding:7px 9px}}
+
+/* Unified custom section symbols */
+.dashboard-tile-icon{border-radius:16px;position:relative;overflow:hidden;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 15%,transparent);box-shadow:inset 0 1px 0 #ffffffb0}
+.dashboard-tile-icon:after{content:"";position:absolute;width:38px;height:38px;border:1px solid currentColor;border-radius:50%;opacity:.08;right:-17px;bottom:-18px}
+.dashboard-tile-icon svg{width:29px;height:29px;stroke-width:2.2}
+.dashboard-tile-icon.red{background:linear-gradient(145deg,#fff0ee,#f4dedd);color:#913b43}
+.dashboard-tile-icon.orange{background:linear-gradient(145deg,#fff5e6,#f3e3c9);color:#9a6a31}
+.dashboard-tile-icon.blue{background:linear-gradient(145deg,#edf4f8,#dce8ee);color:#476d82}
+.dashboard-tile-icon.green{background:linear-gradient(145deg,#eef5ed,#dce9dc);color:#4e7558}
+.dashboard-tile-icon.gold{background:linear-gradient(145deg,#f8f1e4,#ebdfc7);color:#8e7041}
+@media(max-width:700px){.dashboard-tile-icon{width:51px;height:51px}.dashboard-tile-icon svg{width:30px;height:30px}}
