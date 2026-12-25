@@ -169,7 +169,7 @@ function Documents({profile}){
 function Reports({profile}){
  const [mode,Mode]=useState('day'),[from,From]=useState(localDate()),[to,To]=useState(localDate()),[month,Month]=useState(localDate().slice(0,7)),[section,Section]=useState('all');
  const reportFrom=mode==='until'?null:mode==='month'?month+'-01':from;
- const reportTo=mode==='until'?localDate():mode==='month'?new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).toISOString().slice(0,10):mode==='day'?from:to;
+ const reportTo=mode==='until'?localDate():mode==='month'?month+'-'+String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,'0'):mode==='day'?from:to;
  const reportPeriodLabel=mode==='until'?'حتى اليوم':mode==='month'?'شهر '+month:mode==='day'?from:reportFrom+' — '+reportTo;
  const [data,Data]=useState({invoices:[],vouchers:[],requested:[],received:[],violations:[]}),[busy,Busy]=useState(false),[error,ErrorMsg]=useState('');
  const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:3});
