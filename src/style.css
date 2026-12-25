@@ -258,3 +258,36 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
 .voucher-table-row{grid-template-columns:minmax(110px,1fr) 90px minmax(110px,1.5fr)}
 @media(max-width:900px){.modules:not(.file-center-menu){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.modules:not(.file-center-menu){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.modules:not(.file-center-menu) .module{min-height:132px;padding:14px 11px;gap:9px;flex-direction:column;align-items:flex-start}.modules:not(.file-center-menu) .module-icon{width:51px;height:51px;border-radius:16px}.modules:not(.file-center-menu) .module-icon svg{width:25px;height:25px}.modules:not(.file-center-menu) .module-text b{font-size:13px}.modules:not(.file-center-menu) .module-text small{font-size:10px}.modules:not(.file-center-menu) .module>svg{position:absolute;left:11px;bottom:15px}.voucher-table-row{grid-template-columns:minmax(90px,1fr) 68px minmax(90px,1.2fr)}.voucher-line-actions{justify-content:flex-start}}
+
+
+/* Login password visibility */
+.auth-card .input-icon{position:relative;min-height:52px}
+.auth-card .input-icon input{min-width:0;padding-inline:8px}
+.password-toggle{border:0;background:transparent;color:#8f2330;padding:7px;display:grid;place-items:center;flex:none;cursor:pointer}
+.password-toggle svg{width:20px;height:20px}
+.invoice-history-row{width:100%;text-align:right;background:#fff;border:0;border-bottom:1px solid #eee8e1;cursor:pointer}
+.invoice-history-row:hover{background:#fbf7f1}
+.invoice-open-label{font-size:11px;color:#8f2330;background:#f8edf0;padding:5px 9px;border-radius:9px;white-space:nowrap}
+.invoice-history-preview{width:min(560px,100%)}
+.invoice-history-preview .invoice-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+.invoice-history-preview .invoice-table{min-width:0}
+.invoice-history-preview .invoice-table th,.invoice-history-preview .invoice-table td{font-size:11px;padding:9px 5px}
+@media(max-width:560px){.invoice-history-row{gap:7px;flex-wrap:wrap}.invoice-history-row>div{flex:1 1 calc(100% - 40px)}.invoice-history-row .invoice-open-label{margin-right:28px}.invoice-history-preview .invoice-meta{grid-template-columns:1fr}}
+/* Distinct visual hierarchy for requested/received stock and daily vouchers */
+.stock-statement-list{border-radius:18px;box-shadow:0 8px 24px #30202a0b}
+.stock-statement-list>.records-head{padding:18px;background:linear-gradient(110deg,#f8f2e9,#fffdfa)}
+.stock-statement{margin:13px;border:1px solid #eee7df;border-radius:14px;overflow:hidden;background:#fff}
+.stock-statement .records-head{background:#faf7f2;border-bottom:1px solid #eee8e1}
+.stock-statement-head{background:#f3eee6;border-radius:0;margin:0;padding:12px 14px}
+.stock-line-record{padding:13px 14px}
+.stock-line-summary{gap:8px}
+.stock-line-summary>b{color:#342b2d}
+.stock-line-actions button{border-radius:9px}
+.daily-voucher{margin:13px;border:1px solid #eee5dc;border-radius:16px;background:#fff;box-shadow:0 5px 16px #30202a08;overflow:hidden}
+.daily-voucher-head{padding:14px 16px;background:linear-gradient(110deg,#fbf5eb,#fff);border-bottom:1px solid #eee8e1}
+.daily-voucher-head>b:first-child{background:#f3e6d2;color:#79552c;border-radius:8px;padding:6px 10px}
+.daily-voucher-head>b:last-child{color:#812634}
+.voucher-table-head{margin:12px 12px 0;padding:10px 12px;background:#f4f0e9}
+.voucher-table-row{padding:12px 18px;margin:0 12px}
+.voucher-line-actions{padding:3px 0 8px}
+@media(max-width:600px){.daily-voucher{margin:10px 8px}.daily-voucher-head{flex-wrap:wrap}.daily-voucher-head>span{order:3;width:100%}.voucher-table-head{margin:10px 8px 0}.voucher-table-row{margin:0 8px;padding:11px 5px}}
