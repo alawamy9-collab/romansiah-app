@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
 
   const { error: profileError } = await admin.from("profiles").insert({
     id: created.user.id, full_name: fullName, role, branch_id: manager.branch_id,
-    department_id: null, cash_box_id: cashBoxId, is_active: true,
+    department_id: null, cash_box_id: cashBoxId, phone: username, is_active: true,
   });
   if (profileError) {
     await admin.auth.admin.deleteUser(created.user.id);
