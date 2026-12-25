@@ -167,7 +167,10 @@ function Documents({profile}){
 }
 
 function Reports({profile}){
- const [from,From]=useState(localDate()),[to,To]=useState(localDate()),[section,Section]=useState('all');
+ const [mode,Mode]=useState('day'),[from,From]=useState(localDate()),[to,To]=useState(localDate()),[month,Month]=useState(localDate().slice(0,7)),[section,Section]=useState('all');
+ const reportFrom=mode==='until'?null:mode==='month'?month+'-01':from;
+ const reportTo=mode==='until'?localDate():mode==='month'?new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).toISOString().slice(0,10):mode==='day'?from:to;
+ const reportPeriodLabel=mode==='until'?'حتى اليوم':mode==='month'?'شهر '+month:mode==='day'?from:reportFrom+' — '+reportTo;
  const [data,Data]=useState({invoices:[],vouchers:[],requested:[],received:[],violations:[]}),[busy,Busy]=useState(false),[error,ErrorMsg]=useState('');
  const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:3});
  const dateText=x=>x?String(x).slice(0,10):'—';
@@ -183,13 +186,13 @@ function Reports({profile}){
    const jobs=[];
    const wantsInvoices=['all','delivery','nutrition','customers'].includes(section);
    if(wantsInvoices){
-    let q=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,delivery_phone,nutrition_employee,nutrition_meal,total,issue_date,created_at,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).gte('issue_date',from).lte('issue_date',to).order('issue_date',{ascending:false}).limit(1000);
-    if(section==='delivery'||section==='customers')q=q.eq('invoice_type','delivery');
+    let q=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,delivery_phone,nutrition_employee,nutrition_meal,total,issue_date,created_at,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).lte('issue_date',reportTo).order('issue_date',{ascending:false}).limit(1000);
+    if(reportFrom)q=q.gte('issue_date',reportFrom);\n    if(section==='delivery'||section==='customers')q=q.eq('invoice_type','delivery');
     if(section==='nutrition')q=q.eq('invoice_type','nutrition');
     jobs.push(['invoices',q]);
    }
    if(['all','finance'].includes(section)){
-    jobs.push(['vouchers',supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,cash_box_id,description,payment_method,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method)').eq('branch_id',profile.branch_id).gte('voucher_date',from).lte('voucher_date',to).order('voucher_date',{ascending:false}).limit(1000)]);
+    jobs.push(['vouchers',supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,cash_box_id,description,payment_method,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method)').eq('branch_id',profile.branch_id).lte('voucher_date',reportTo).order('voucher_date',{ascending:false}).limit(1000)]);
    }
    if(['all','warehouse'].includes(section)){
     jobs.push(['requested',supabase.from('stock_daily_statements').select('id,statement_date,category,status,stock_daily_statement_items(id,item_name,unit,requested_quantity,received_quantity,requested_notes,received_notes)').eq('branch_id',profile.branch_id).gte('statement_date',from).lte('statement_date',to).order('statement_date',{ascending:false}).limit(1000)]);
@@ -223,25 +226,26 @@ function Reports({profile}){
  delivery.forEach(x=>{const key=x.delivery_phone||x.customer_name||'غير محدد';const old=customerMap.get(key)||{name:x.customer_name||'عميل بدون اسم',phone:x.delivery_phone||'—',count:0,total:0};old.count++;old.total+=Number(x.total||0);customerMap.set(key,old)});
  const customers=[...customerMap.values()].sort((a,b)=>b.count-a.count);
  const voucherRows=vouchers.flatMap(v=>(v.financial_voucher_lines||[]).map(line=><tr key={line.id}><td>{dateText(v.voucher_date)}</td><td>{v.voucher_number}</td><td>{v.voucher_type==='payment'?'صرف':'قبض'}</td><td>{line.party_name}</td><td>{line.description}</td><td>{line.payment_method==='bank'?'تحويل بنكي':'نقداً'}</td><td>{fmt(line.amount)}</td></tr>));
- async function print(){try{await shareElementAsPdf(document.querySelector('.reports-content'),{filename:'reports-'+section+'-'+from+'-'+to,title:sectionNames[section]+' · من '+from+' إلى '+to})}catch(e){ErrorMsg(e.message||'تعذر إنشاء أو مشاركة PDF')}}
+ async function print(){try{await shareElementAsPdf(document.querySelector('.reports-content'),{filename:'reports-'+section+'-'+(reportFrom||'all')+'-'+reportTo,title:sectionNames[section]+' · '+reportPeriodLabel})}catch(e){ErrorMsg(e.message||'تعذر إنشاء أو مشاركة PDF')}}
  function exportCsv(){
   const rows=[...document.querySelectorAll('.reports-content table')].flatMap(t=>[...t.rows].map(r=>[...r.cells].map(c=>'"'+c.innerText.replace(/"/g,'""')+'"').join(',')));
   if(!rows.length){ErrorMsg('لا توجد بيانات للتصدير');return}
   const blob=new Blob(['\\uFEFF'+rows.join('\\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='تقارير-'+section+'-'+from+'-'+to+'.csv';a.click();URL.revokeObjectURL(url);
+  a.href=url;a.download='تقارير-'+section+'-'+(reportFrom||'all')+'-'+reportTo+'.csv';a.click();URL.revokeObjectURL(url);
  }
  const allCards=[card('فواتير التوصيل',delivery.length,'الإجمالي: '+fmt(deliveryTotal)),card('فواتير التغذية',nutrition.length,'الإجمالي: '+fmt(nutritionTotal)),card('سندات الصرف',payments.length,'الإجمالي: '+fmt(paymentTotal)),card('سندات القبض',receipts.length,'الإجمالي: '+fmt(receiptTotal)),card('أصناف مطلوبة',requested.length,'الكميات: '+fmt(sum(requested,'requested_quantity'))),card('أصناف واصلة',received.length,'الكميات: '+fmt(sum(received,'quantity'))),card('المخالفات',data.violations.length,'خلال الفترة المحددة'),card('صافي الحركة المالية',fmt(receiptTotal-paymentTotal),'القبض ناقص الصرف')];
  return <div className="reports-content">
   <div className="reports-hero"><div><small>مركز التحليل والمتابعة</small><h1>التقارير التفصيلية</h1><p>تقارير جميع الأقسام مع تحديد الفترة وعرض التفاصيل والطباعة.</p></div><span className="reports-hero-icon"><ChartNoAxesCombined/></span></div>
   <section className="records report-filters">
-   <label>من تاريخ<input type="date" value={from} max={to||undefined} onChange={e=>From(e.target.value)}/></label>
-   <label>إلى تاريخ<input type="date" value={to} min={from||undefined} onChange={e=>To(e.target.value)}/></label>
+   <label>عرض التقارير خلال<select value={mode} onChange={e=>Mode(e.target.value)}><option value="day">يوم</option><option value="month">شهر</option><option value="range">الفترة من - إلى</option><option value="until">حتى اليوم</option></select></label>
+   {mode==='day'&&<label>التاريخ<input type="date" value={from} onChange={e=>From(e.target.value)}/></label>}
+   {mode==='month'&&<label>الشهر<input type="month" value={month} onChange={e=>Month(e.target.value)}/></label>}
+   {mode==='range'&&<><label>من<input type="date" value={from} max={to||undefined} onChange={e=>From(e.target.value)}/></label><label>إلى<input type="date" value={to} min={from||undefined} onChange={e=>To(e.target.value)}/></label></>}
    <label className="report-section-select">القسم المطلوب<select value={section} onChange={e=>Section(e.target.value)}><option value="all">كل الأقسام - تقرير شامل</option><option value="delivery">التوصيل</option><option value="nutrition">التغذية</option><option value="warehouse">المخازن والبضاعة</option><option value="finance">الأستاذ العام - القبض والصرف</option><option value="violations">المخالفات</option><option value="customers">العملاء</option></select></label>
    <button className="primary" disabled={busy} onClick={load}><RefreshCw/> {busy?'جارٍ إعداد التقارير…':'عرض التقارير'}</button>
-   <button className="soft" onClick={()=>{From(localDate());To(localDate());Section('all')}}>اليوم</button>
   </section>
   {error&&<div className="alert">{error}</div>}
-  <div className="report-actions"><span>الفترة: {from} — {to}</span><div><button className="soft pdf-action" onClick={print}><FileText/> طباعة / PDF</button><button className="soft" onClick={exportCsv}>تصدير Excel / CSV</button></div></div>
+  <div className="report-actions"><span>الفترة: {reportPeriodLabel}</span><div><button className="soft pdf-action" onClick={print}><FileText/> طباعة / PDF</button><button className="soft" onClick={exportCsv}>تصدير Excel / CSV</button></div></div>
   {section==='all'&&<><div className="report-grid">{allCards}</div>
    <section className="records report-section"><h2>ملخص الأقسام</h2>{table(['القسم','عدد السجلات','الإجمالي'],[
     <tr key="d"><td>التوصيل</td><td>{delivery.length}</td><td>{fmt(deliveryTotal)}</td></tr>,
