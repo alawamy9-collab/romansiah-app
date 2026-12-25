@@ -62,17 +62,7 @@ Deno.serve(async (req) => {
     await admin.auth.admin.deleteUser(created.user.id);
     return json({ error: "تم التراجع عن إنشاء الحساب: " + profileError.message }, 400);
   }
-  const allowedSections = ["delivery","nutrition","warehouse","violations","documents","reports","settings"];
-  const requested = Array.isArray(body.permissions) ? body.permissions : [];
-  const permissionRows = allowedSections.map(section_key => ({
-    user_id: created.user.id, branch_id: manager.branch_id, section_key,
-    can_access: requested.find(x => x.section_key === section_key)?.can_access ?? false,
-  }));
-  const { error: permissionsError } = await admin.from("user_section_permissions").insert(permissionRows);
-  if (permissionsError) {
-    await admin.from("profiles").delete().eq("id", created.user.id);
-    await admin.auth.admin.deleteUser(created.user.id);
-    return json({ error: "تم التراجع عن إنشاء الحساب بسبب تعذر حفظ الصلاحيات: " + permissionsError.message }, 400);
-  }
+  // Permissions are saved by the authenticated client RPC immediately after this function returns.
+  // Do not insert permission rows here as well; the RPC uses upsert and is the single source of truth.
   return json({ success: true, user_id: created.user.id, username, phone: username, full_name: fullName });
 });
