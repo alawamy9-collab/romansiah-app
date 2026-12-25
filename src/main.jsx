@@ -193,21 +193,12 @@ function Documents({profile}){
   if(purchaseItems.some(x=>Number(x.quantity)<=0||Number(x.unit_price)<0))return ErrorMsg('تحقق من الكميات والأسعار');
   Busy(true);
   try{
-   if(dailyPurchaseInvoice?.id){
-    for(const item of purchaseItems){
-     const {error}=await supabase.rpc('add_daily_purchase_item',{p_invoice_id:dailyPurchaseInvoice.id,p_item_name:item.item_name,p_quantity:Number(item.quantity),p_unit:item.unit,p_unit_price:Number(item.unit_price),p_notes:purchaseNotes.trim(),p_payment_method:purchaseMethod});
-     if(error)throw error;
-    }
-    Success('تمت إضافة الأصناف إلى فاتورة اليوم نفسها رقم '+dailyPurchaseInvoice.invoice_number);
-   }else{
-    const {data,error}=await supabase.rpc('create_invoice_with_items',{
-     p_invoice_type:'purchase',p_customer_name:null,p_issue_date:purchaseDate,
-     p_payment_method:purchaseMethod,p_notes:purchaseNotes.trim(),
-     p_items:purchaseItems.map(x=>({item_name:x.item_name,quantity:Number(x.quantity),unit:x.unit,unit_price:Number(x.unit_price)}))
-    });
-    if(error)throw error;
-    Success('تم إنشاء فاتورة الشراء اليومية رقم '+(data?.invoice_number||''));
-   }
+   const {data,error}=await supabase.rpc('append_or_create_daily_purchase_invoice',{
+    p_issue_date:purchaseDate,p_payment_method:purchaseMethod,p_notes:purchaseNotes.trim(),
+    p_items:purchaseItems.map(x=>({item_name:x.item_name,quantity:Number(x.quantity),unit:x.unit,unit_price:Number(x.unit_price)}))
+   });
+   if(error)throw error;
+   Success('تم حفظ الأصناف في فاتورة اليوم رقم '+(data?.invoice_number||''));
    PurchaseItems([]);PurchaseSearch('');
    await loadPurchaseInvoices();await loadDailyPurchaseInvoice(purchaseDate);DV('purchases');
   }catch(e){ErrorMsg(e.message||'تعذر حفظ فاتورة الشراء')}
