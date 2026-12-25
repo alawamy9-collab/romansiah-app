@@ -206,6 +206,17 @@ function Reports({profile}){
   Busy(true);ErrorMsg('');
   try{
    const nextData={invoices:[],vouchers:[],requested:[],received:[],violations:[]};
+   const reportScopeKeys=section==='all'?['delivery_reports','nutrition_reports','warehouse_reports','ledger_reports','cashbox_reports','violation_reports']:[section==='delivery'||section==='customers'?'delivery_reports':section==='nutrition'?'nutrition_reports':section==='warehouse'?'warehouse_reports':section==='finance'?'ledger_reports':section==='cashboxes'?'cashbox_reports':'violation_reports'];
+   const reportScopes={};
+   for(const key of reportScopeKeys){
+    const [own,others]=await Promise.all([
+     supabase.rpc('has_item_permission',{p_section_key:'reports',p_item_key:key,p_action_key:'view',p_owner_user_id:profile.id}),
+     supabase.rpc('has_item_permission',{p_section_key:'reports',p_item_key:key,p_action_key:'view',p_owner_user_id:'00000000-0000-0000-0000-000000000000'})
+    ]);
+    if(own.error||others.error)throw own.error||others.error;
+    reportScopes[key]={own:own.data===true,others:others.data===true};
+   }
+   const reportCanSee=(key,owner)=>owner===profile.id?reportScopes[key]?.own===true:reportScopes[key]?.others===true;
    const jobs=[];
    const wantsInvoices=['all','delivery','nutrition','customers','finance','cashboxes'].includes(section);
    if(wantsInvoices){
@@ -235,6 +246,14 @@ function Reports({profile}){
    const results=await Promise.all(jobs.map(async ([key,query])=>({key,result:await query})));
    const bad=results.find(x=>x.result.error);if(bad)throw bad.result.error;
    results.forEach(({key,result})=>{nextData[key]=result.data||[]});
+   nextData.invoices=nextData.invoices.filter(row=>{
+    const scopeKey=section==='cashboxes'?'cashbox_reports':section==='finance'?'ledger_reports':section==='delivery'||section==='customers'?'delivery_reports':section==='nutrition'?'nutrition_reports':section==='all'?(row.invoice_type==='purchase'?'ledger_reports':row.invoice_type==='nutrition'?'nutrition_reports':'delivery_reports'):'delivery_reports';
+    return reportCanSee(scopeKey,row.created_by);
+   });
+   nextData.vouchers=nextData.vouchers.filter(row=>reportCanSee(section==='cashboxes'?'cashbox_reports':'ledger_reports',row.created_by));
+   nextData.requested=nextData.requested.filter(row=>reportCanSee('warehouse_reports',row.created_by));
+   nextData.received=nextData.received.filter(row=>reportCanSee('warehouse_reports',row.created_by));
+   nextData.violations=nextData.violations.filter(row=>reportCanSee('violation_reports',row.reported_by));
    Data(nextData);
   }catch(e){ErrorMsg('تعذر تحميل التقارير: '+e.message)}
   finally{Busy(false)}
