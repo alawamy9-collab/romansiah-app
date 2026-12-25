@@ -1,22 +1,7 @@
--- Keep delivery and nutrition daily order registers independent.
--- Each branch and issue date starts at 1 for each operational invoice type.
-
-with numbered as (
-  select
-    id,
-    row_number() over (
-      partition by branch_id, issue_date, invoice_type
-      order by created_at, id
-    ) as daily_no
-  from public.invoices
-  where invoice_type in ('delivery', 'nutrition')
-)
-update public.invoices i
-set
-  invoice_sequence = numbered.daily_no,
-  daily_order_number = lpad(numbered.daily_no::text, 4, '0')
-from numbered
-where i.id = numbered.id;
+-- Keep future delivery and nutrition daily order registers independent.
+-- Existing invoices are intentionally left untouched because printed invoices are immutable.
+-- For each type, the next number continues from that type's existing maximum on the same day.
+-- On a new business date, each type naturally starts at 1.
 
 create or replace function public.assign_daily_invoice_numbers()
 returns trigger
