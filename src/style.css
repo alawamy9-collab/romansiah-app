@@ -1620,3 +1620,49 @@ tr:nth-child(even) td{background:#fbfdfb}
  .wallet-hub-summary>div{padding:13px}
  .mobile-nav{padding-bottom:env(safe-area-inset-bottom);min-height:65px}
 }
+
+
+/* Dashboard sections as a clean icon launcher */
+.dashboard-grid{
+ display:grid!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ gap:16px!important;
+}
+.dashboard-tile{
+ min-height:132px!important;
+ padding:18px 10px!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:10px!important;
+ text-align:center!important;
+ border:1px solid #e4ebe5!important;
+ border-radius:20px!important;
+ background:linear-gradient(150deg,#fff 0%,#f8fbf8 100%)!important;
+ box-shadow:0 5px 18px #174b380a!important;
+}
+.dashboard-tile-icon{
+ width:64px!important;height:64px!important;
+ display:grid!important;place-items:center!important;
+ border-radius:21px!important;
+ grid-column:auto!important;
+}
+.dashboard-tile-icon svg{width:32px!important;height:32px!important}
+.dashboard-tile-copy{display:flex!important;align-items:center!important;gap:0!important}
+.dashboard-tile-copy small,.dashboard-tile-copy em,.dashboard-tile-arrow{display:none!important}
+.dashboard-tile-copy b{font-size:14px!important;font-weight:900!important;color:#203b2f!important}
+.dashboard-tile:hover{transform:translateY(-4px)!important;border-color:#c5d8ca!important;box-shadow:0 13px 26px #174b3815!important}
+@media(max-width:900px){
+ .dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important}
+}
+@media(max-width:650px){
+ .dashboard-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+ .dashboard-tile{min-height:108px!important;padding:12px 5px!important;border-radius:16px!important;gap:8px!important}
+ .dashboard-tile-icon{width:52px!important;height:52px!important;border-radius:17px!important}
+ .dashboard-tile-icon svg{width:27px!important;height:27px!important}
+ .dashboard-tile-copy b{font-size:12px!important;line-height:1.5!important}
+}
+@media(max-width:360px){
+ .dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
