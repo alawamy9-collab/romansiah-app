@@ -46,7 +46,7 @@ begin
  entity:=nullif(j->>'id','')::uuid;
  title:=case tg_table_name when 'invoices' then 'فاتورة جديدة'
  when 'stock_requests' then 'طلب بضاعة جديد' when 'violations' then 'تم تسجيل مخالفة'
- when 'stock_daily_statements' then 'بيان بضاعة مطلوبة' when 'stock_daily_receipts' then 'بيان بضاعة واصلة'
+ when 'stock_daily_statements' then 'بيان بضاعة مطلوبة' when 'stock_receipts' then 'بيان بضاعة واصلة'
  when 'financial_vouchers' then 'سند مالي جديد' else 'عملية جديدة' end;
  body:=coalesce(nullif(j->>'customer_name',''),nullif(j->>'subject',''),nullif(j->>'voucher_number',''),nullif(j->>'category',''),nullif(j->>'notes',''),'تم تسجيل عملية جديدة في النظام');
  if tg_table_name='financial_voucher_lines' then
@@ -57,8 +57,8 @@ begin
   select s.branch_id,s.created_by into b,actor from public.stock_daily_statements s where s.id=(j->>'statement_id')::uuid;
   entity:=(j->>'statement_id')::uuid; title:='إضافة صنف إلى بيان البضاعة المطلوبة';
   body:=coalesce(j->>'item_name','')||' · كمية '||coalesce(j->>'requested_quantity','');
- elsif tg_table_name='stock_daily_receipt_items' then
-  select s.branch_id,s.created_by into b,actor from public.stock_daily_receipts s where s.id=(j->>'receipt_id')::uuid;
+ elsif tg_table_name='stock_receipt_items' then
+  select s.branch_id,s.received_by into b,actor from public.stock_receipts s where s.id=(j->>'receipt_id')::uuid;
   entity:=(j->>'receipt_id')::uuid; title:='إضافة صنف إلى بيان البضاعة الواصلة';
   body:=coalesce(j->>'item_name','')||' · كمية '||coalesce(j->>'quantity','');
  end if;
@@ -77,14 +77,14 @@ drop trigger if exists notify_new_violation on public.violations;
 create trigger notify_new_violation after insert on public.violations for each row execute function public.notify_branch_operation();
 drop trigger if exists notify_new_stock_statement on public.stock_daily_statements;
 create trigger notify_new_stock_statement after insert on public.stock_daily_statements for each row execute function public.notify_branch_operation();
-drop trigger if exists notify_new_stock_receipt on public.stock_daily_receipts;
-create trigger notify_new_stock_receipt after insert on public.stock_daily_receipts for each row execute function public.notify_branch_operation();
+drop trigger if exists notify_new_stock_receipt on public.stock_receipts;
+create trigger notify_new_stock_receipt after insert on public.stock_receipts for each row execute function public.notify_branch_operation();
 drop trigger if exists notify_new_voucher_line on public.financial_voucher_lines;
 create trigger notify_new_voucher_line after insert on public.financial_voucher_lines for each row execute function public.notify_branch_operation();
 drop trigger if exists notify_new_stock_statement_item on public.stock_daily_statement_items;
 create trigger notify_new_stock_statement_item after insert on public.stock_daily_statement_items for each row execute function public.notify_branch_operation();
-drop trigger if exists notify_new_stock_receipt_item on public.stock_daily_receipt_items;
-create trigger notify_new_stock_receipt_item after insert on public.stock_daily_receipt_items for each row execute function public.notify_branch_operation();
+drop trigger if exists notify_new_stock_receipt_item on public.stock_receipt_items;
+create trigger notify_new_stock_receipt_item after insert on public.stock_receipt_items for each row execute function public.notify_branch_operation();
 
 do $$ begin
  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='user_notifications') then
