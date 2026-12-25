@@ -50,7 +50,7 @@ begin
 end $$;
 drop trigger if exists sync_delivery_customer_directory_trigger on public.invoices;
 create trigger sync_delivery_customer_directory_trigger
-after insert on public.invoices
+after insert or update of customer_name,delivery_phone,delivery_address on public.invoices
 for each row execute function public.sync_delivery_customer_directory();
 
 -- Manager-only editing for unprinted invoices, including their line items.
