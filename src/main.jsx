@@ -81,7 +81,7 @@ function FileCenter({profile}){
 
 function Documents({profile}){
  const [voucherType,VT]=useState('payment'),[issueDate,ID]=useState(localDate()),[party,Party]=useState(''),[amount,Amount]=useState(''),[description,Description]=useState(''),[payMethod,PM]=useState('cash'),[voiceBusy,VoiceBusy]=useState(false);
- const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false),[editingLine,EditingLine]=useState(null);
+ const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false),[editingLine,EditingLine]=useState(null),[cashBoxName,CashBoxName]=useState('');
  async function refresh(){
   const {data,error}=await supabase.from('financial_vouchers')
    .select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at,cash_box_id,created_by,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method)')
@@ -89,6 +89,7 @@ function Documents({profile}){
   if(error)ErrorMsg('تعذر تحميل السندات: '+error.message);else Records(data||[]);
  }
  useEffect(()=>{refresh()},[issueDate]);
+ useEffect(()=>{if(!profile.cash_box_id){CashBoxName('غير مربوط');return}supabase.from('cash_boxes').select('name').eq('id',profile.cash_box_id).maybeSingle().then(({data})=>CashBoxName(data?.name||'صندوق المستخدم'))},[profile.cash_box_id]);
  async function addVoucherVoice(){
   VoiceBusy(true);ErrorMsg('');
   try{
@@ -133,7 +134,7 @@ function Documents({profile}){
  }
  async function printLedgerList(){try{await shareElementAsPdf(document.querySelector('.ledger-list'),{filename:'ledger-'+issueDate,title:'الأستاذ العام - '+issueDate})}catch(e){ErrorMsg(e.message||'تعذر إنشاء أو مشاركة ملف PDF')}}
  const shown=records.filter(r=>r.voucher_type===voucherType);
- return <><div className="page-title"><div><small>الحركة المالية اليومية</small><h1>الأستاذ العام</h1><p>سند قبض يومي وسند صرف يومي، ويضاف كل مستفيد كبند مستقل.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Success('');Party('');Amount('');Description('');Show(true)}}><Plus/> إضافة مستفيد</button></div>
+ return <><div className="page-title"><div><small>الحركة المالية اليومية</small><h1>الأستاذ العام</h1><p>سند قبض يومي وسند صرف يومي، مرتبطان بصندوقك: {cashBoxName||'جارٍ تحديد الصندوق'}.</p></div><button className="primary add" onClick={()=>{ErrorMsg('');Success('');Party('');Amount('');Description('');Show(true)}}><Plus/> إضافة مستفيد</button></div>
  <div className="ledger-date-bar"><label>تاريخ السندات<input type="date" value={issueDate} onChange={e=>ID(e.target.value)}/></label><button className="soft" onClick={()=>ID(localDate())}>اليوم</button></div>
  <div className="toolbar ledger-type-tabs"><button className={'soft '+(voucherType==='payment'?'selected payment-selected':'')} onClick={()=>VT('payment')}>سند الصرف اليومي</button><button className={'soft '+(voucherType==='receipt'?'selected receipt-selected':'')} onClick={()=>VT('receipt')}>سند القبض اليومي</button><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
  <section className="records ledger-list"><div className="records-head"><b>{voucherType==='payment'?'بيان سند الصرف':'بيان سند القبض'} · {issueDate}</b><button type="button" className="soft pdf-action" onClick={printLedgerList}><FileText/> حفظ / مشاركة PDF</button></div>
