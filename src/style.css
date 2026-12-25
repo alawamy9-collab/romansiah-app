@@ -1048,3 +1048,62 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .permission-options .inline-check{font-size:12px;margin:0}
 .permission-options input{accent-color:var(--primary,#9b7443)}
 @media(max-width:560px){.permission-action{grid-template-columns:1fr;gap:5px}.permission-options{gap:8px 12px}}
+
+
+/* Compact, aligned stock quantity statement table */
+.stock-statement-head{
+ display:grid!important;
+ grid-template-columns:minmax(0,1.5fr) 58px 72px minmax(0,1fr)!important;
+ gap:6px!important;
+ padding:7px 9px!important;
+ margin:4px 0!important;
+ border-radius:8px!important;
+ font-size:11px!important;
+}
+.stock-statement .record.stock-line-record{
+ display:flex!important;
+ align-items:center!important;
+ gap:7px!important;
+ min-height:0!important;
+ padding:5px 8px!important;
+ margin:0!important;
+ border-bottom:1px solid #eee8e1!important;
+}
+.stock-statement .stock-line-summary{
+ display:grid!important;
+ grid-template-columns:minmax(0,1.5fr) 58px 72px minmax(0,1fr)!important;
+ gap:6px!important;
+ align-items:center!important;
+}
+.stock-statement .stock-line-summary>b{
+ font-size:12px!important;
+ line-height:1.35!important;
+ overflow-wrap:anywhere;
+}
+.stock-statement .stock-line-summary>span{
+ font-size:12px!important;
+}
+.stock-statement .stock-line-summary>small{
+ font-size:10px!important;
+ line-height:1.35!important;
+}
+.stock-statement .stock-line-actions{gap:3px!important}
+.stock-statement .stock-line-actions button{padding:5px!important}
+.stock-statement .stock-line-actions svg{width:14px!important;height:14px!important}
+.stock-statement .records-head{padding:7px 10px!important;margin:0!important}
+.stock-statement{padding-bottom:4px!important}
+@media(max-width:560px){
+ .stock-statement-head{
+  grid-template-columns:minmax(0,1.25fr) 42px 52px minmax(58px,.9fr)!important;
+  gap:4px!important;padding:6px 6px!important;font-size:10px!important;
+ }
+ .stock-statement .stock-line-summary{
+  grid-template-columns:minmax(0,1.25fr) 42px 52px minmax(58px,.9fr)!important;
+  gap:4px!important;
+ }
+ .stock-statement .record.stock-line-record{gap:4px!important;padding:5px 4px!important}
+ .stock-statement .stock-line-summary>b{font-size:11px!important}
+ .stock-statement .stock-line-summary>span{font-size:11px!important}
+ .stock-statement .stock-line-summary>small{font-size:9px!important}
+ .stock-statement .stock-line-actions button{padding:4px!important}
+}
