@@ -70,3 +70,42 @@ alter table public.inventory_items
   check (conversion_factor is null or conversion_factor > 0);
 
 -- Branch-scoped category writes are intentionally reserved for trusted admin/service roles.
+
+-- Catalog maintenance is restricted to active managers in their own branch.
+drop policy if exists "managers manage item categories in own branch" on public.item_categories;
+create policy "managers manage item categories in own branch"
+on public.item_categories for all to authenticated
+using (
+  branch_id = (select branch_id from public.my_profile())
+  and exists (select 1 from public.my_profile() p where lower(p.role) in ('owner','manager','admin','administrator','مدير','المدير'))
+)
+with check (
+  branch_id = (select branch_id from public.my_profile())
+  and exists (select 1 from public.my_profile() p where lower(p.role) in ('owner','manager','admin','administrator','مدير','المدير'))
+);
+
+drop policy if exists "managers manage inventory items in own branch" on public.inventory_items;
+create policy "managers manage inventory items in own branch"
+on public.inventory_items for all to authenticated
+using (
+  branch_id = (select branch_id from public.my_profile())
+  and exists (select 1 from public.my_profile() p where lower(p.role) in ('owner','manager','admin','administrator','مدير','المدير'))
+)
+with check (
+  branch_id = (select branch_id from public.my_profile())
+  and exists (select 1 from public.my_profile() p where lower(p.role) in ('owner','manager','admin','administrator','مدير','المدير'))
+);
+
+drop policy if exists "managers manage menu items in own branch" on public.menu_items;
+create policy "managers manage menu items in own branch"
+on public.menu_items for all to authenticated
+using (
+  branch_id = (select branch_id from public.my_profile())
+  and exists (select 1 from public.my_profile() p where lower(p.role) in ('owner','manager','admin','administrator','مدير','المدير'))
+)
+with check (
+  branch_id = (select branch_id from public.my_profile())
+  and exists (select 1 from public.my_profile() p where lower(p.role) in ('owner','manager','admin','administrator','مدير','المدير'))
+);
+
+grant insert, update, delete on public.item_categories, public.inventory_items, public.menu_items to authenticated;
