@@ -187,6 +187,9 @@ begin
     and category=p_category and created_by=v_profile.id
   for update;
 
+  if v_statement_id is not null and not public.has_item_permission('warehouse','requests','edit',v_profile.id) then
+    raise exception 'ليس لديك صلاحية تعديل طلب البضاعة المرتبط بالاستلام';
+  end if;
   if v_statement_id is not null then
     for v_item in select * from jsonb_array_elements(p_items) loop
       v_qty := (v_item->>'quantity')::numeric;
@@ -284,6 +287,7 @@ begin
   where i.id=p_item_id and s.branch_id=v_profile.branch_id and s.created_by=v_profile.id
   for update of i;
   if not found then raise exception 'لا يمكنك تعديل إلا أصناف بياناتك'; end if;
+  if not public.has_item_permission('warehouse','requests','edit',v_profile.id) then raise exception 'ليس لديك صلاحية تعديل طلبات البضاعة'; end if;
   if coalesce(trim(p_item_name),'')='' or coalesce(p_requested_quantity,0)<=0 then
     raise exception 'اسم الصنف والكمية المطلوبة إلزاميان';
   end if;
@@ -321,6 +325,7 @@ begin
   where i.id=p_item_id and s.branch_id=v_profile.branch_id and s.created_by=v_profile.id
   for update of i;
   if not found then raise exception 'لا يمكنك حذف إلا أصناف بياناتك'; end if;
+  if not public.has_item_permission('warehouse','requests','delete',v_profile.id) then raise exception 'ليس لديك صلاحية حذف طلبات البضاعة'; end if;
   delete from public.stock_daily_statement_items where id=p_item_id;
   if not exists(select 1 from public.stock_daily_statement_items where statement_id=v_statement_id) then
     delete from public.stock_daily_statements where id=v_statement_id and created_by=v_profile.id;
@@ -354,6 +359,7 @@ begin
   where i.id=p_item_id and r.id=i.receipt_id and r.branch_id=v_profile.branch_id
     and r.created_by=v_profile.id;
   if not found then raise exception 'لا يمكنك تعديل إلا بيانات البضاعة الواصلة الخاصة بك'; end if;
+  if not public.has_item_permission('warehouse','receipts','edit',v_profile.id) then raise exception 'ليس لديك صلاحية تعديل بيانات البضاعة الواصلة'; end if;
   return jsonb_build_object('id',p_item_id,'success',true);
 end $$;
 
@@ -374,6 +380,7 @@ begin
   where i.id=p_item_id and r.branch_id=v_profile.branch_id and r.created_by=v_profile.id
   for update of i;
   if not found then raise exception 'لا يمكنك حذف إلا بيانات البضاعة الواصلة الخاصة بك'; end if;
+  if not public.has_item_permission('warehouse','receipts','delete',v_profile.id) then raise exception 'ليس لديك صلاحية حذف بيانات البضاعة الواصلة'; end if;
   delete from public.stock_daily_receipt_items where id=p_item_id;
   if not exists(select 1 from public.stock_daily_receipt_items where receipt_id=v_receipt_id) then
     delete from public.stock_daily_receipts where id=v_receipt_id and created_by=v_profile.id;
