@@ -50,11 +50,40 @@ jobs:
         run: |
           if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
             echo "Android folder is incomplete; regenerating the Capacitor Android platform."
+            if [ -f android/app/google-services.json ]; then cp android/app/google-services.json /tmp/romansiah-google-services.json; fi
             rm -rf android
             npx cap add android
+            if [ -f /tmp/romansiah-google-services.json ]; then
+              mkdir -p android/app
+              cp /tmp/romansiah-google-services.json android/app/google-services.json
+            fi
           else
             echo "Android platform is ready; reusing the checked-in project."
           fi
+
+      - name: Configure Firebase Google Services Gradle plugin
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("android/build.gradle")
+          app = Path("android/app/build.gradle")
+          root_text = root.read_text()
+          app_text = app.read_text()
+          plugin = "com.google.gms.google-services"
+          if plugin not in root_text:
+              if re.search(r"plugins\\s*\\{", root_text):
+                  root_text = re.sub(r"(plugins\\s*\\{)", r"\\1\\n    id 'com.google.gms.google-services' version '4.4.2' apply false", root_text, count=1)
+              else:
+                  root_text = "plugins { id 'com.google.gms.google-services' version '4.4.2' apply false }\\n" + root_text
+              root.write_text(root_text)
+          if plugin not in app_text:
+              if re.search(r"plugins\\s*\\{", app_text):
+                  app_text = re.sub(r"(plugins\\s*\\{)", r"\\1\\n    id 'com.google.gms.google-services'", app_text, count=1)
+              else:
+                  app_text += "\\napply plugin: 'com.google.gms.google-services'\\n"
+              app.write_text(app_text)
+          PY
 
       - name: Declare wallet apps for Android package visibility
         run: |
