@@ -24,7 +24,8 @@
     "jspdf": "^3.0.4",
     "@capacitor/app-launcher": "^7.0.4",
     "@capacitor/app": "^7.0.1",
-    "@capacitor/local-notifications": "^7.0.1"
+    "@capacitor/local-notifications": "^7.0.1",
+    "@capacitor/push-notifications": "^7.0.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
