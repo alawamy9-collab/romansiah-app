@@ -519,7 +519,7 @@ function ProblemSolutions({profile}){
  return <div className="problem-solutions"><div className="page-title"><div><small>القسم السابع</small><h1>المشكلات والحلول</h1><p>سجل المشكلة والحل المقترح للرجوع إليهما لاحقاً.</p></div><button className="primary" onClick={()=>{setProblem('');setSolution('');setError('');document.getElementById('problem-note-form')?.scrollIntoView({behavior:'smooth',block:'start'})}}><Plus/> إنشاء ملاحظة</button></div><section id="problem-note-form" className="records operation-form"><div className="records-head"><b>إنشاء ملاحظة جديدة</b></div><label>المشكلة وتفاصيلها<textarea rows="4" value={problem} onChange={e=>setProblem(e.target.value)} placeholder="اكتب المشكلة وتفاصيلها…"/></label><button type="button" className="soft voice-voucher" disabled={!!recording} onClick={()=>dictate('problem')}><Mic/> {recording==='problem'?'جارٍ الاستماع…':'تسجيل المشكلة بالصوت'}</button><label>الحلول برأيك<textarea rows="4" value={solution} onChange={e=>setSolution(e.target.value)} placeholder="اكتب الحلول المقترحة…"/></label><button type="button" className="soft voice-voucher" disabled={!!recording} onClick={()=>dictate('solution')}><Mic/> {recording==='solution'?'جارٍ الاستماع…':'تسجيل الحل بالصوت'}</button>{error&&<div className="alert">{error}</div>}{success&&<div className="auto-note">{success}</div>}<button type="button" className="primary" disabled={busy} onClick={save}>{busy?'جارٍ الحفظ…':'حفظ الملاحظة'} <CheckCircle2/></button></section><section className="records"><div className="records-head"><b>الملاحظات المحفوظة</b><small>{rows.length} ملاحظة</small><button className="soft" onClick={load}><RefreshCw/></button></div>{rows.length?rows.map(row=><article className="problem-note-card" key={row.id}><div className="problem-note-date">{new Date(row.created_at).toLocaleString('ar-YE')}</div><h3>المشكلة</h3><p>{row.problem}</p><h3>الحلول برأيك</h3><p>{row.solution}</p><button type="button" className="soft danger-soft" onClick={()=>remove(row)}><Trash2/> حذف</button></article>):<div className="empty"><Lightbulb/><b>لا توجد ملاحظات محفوظة</b></div>}</section></div>
 }
 
-function WalletHub(){
+function WalletHub({profile}){
  const wallets=[
   {id:'kuraimi',name:'الكريمي – أم فلوس',packageName:'wallet.mfloos.com.mflooswallet.customer',storeUrl:'https://play.google.com/store/apps/details?id=wallet.mfloos.com.mflooswallet.customer',logo:'https://play-lh.googleusercontent.com/KJ9gWWojVRQ_-pEK2-4RYOLu6fvbAIuaPPMLCC5TNwDq7NKtYilo-4k9Pgqe-_jU-0xHrDvDuOor2ceHpwX0Pw=w240-h480'},
   {id:'jeeb',name:'جيب',packageName:'com.ahd.jaib',storeUrl:'https://play.google.com/store/apps/details?id=com.ahd.jaib',logo:'https://play-lh.googleusercontent.com/DD6sJ8x9gQZ0uu84r5xD7-yUR2Ckc8CotMJmAhTrTM5pl8NEUdZA0rqBtXUqOyzoSzWC0OfuMvyvoDRRO6EpjQ=w240-h480'},
@@ -529,6 +529,11 @@ function WalletHub(){
  ];
  const [opening,setOpening]=useState(null);
  const [message,setMessage]=useState('');
+ const [balances,setBalances]=useState({});
+ const [balanceInputs,setBalanceInputs]=useState({});
+ const [savingBalance,setSavingBalance]=useState(null);
+ useEffect(()=>{supabase.from('wallet_balances').select('wallet_key,balance').eq('branch_id',profile.branch_id).then(({data,error})=>{if(!error){const next={};(data||[]).forEach(x=>next[x.wallet_key]=Number(x.balance));setBalances(next);setBalanceInputs(Object.fromEntries((data||[]).map(x=>[x.wallet_key,String(x.balance)])))}})},[profile.branch_id]);
+ async function saveBalance(wallet){const raw=String(balanceInputs[wallet.id]??'').trim();if(!raw||!Number.isFinite(Number(raw))||Number(raw)<0){setMessage('أدخل رصيداً صحيحاً للمحفظة');return}setSavingBalance(wallet.id);setMessage('');const {error}=await supabase.from('wallet_balances').upsert({branch_id:profile.branch_id,wallet_key:wallet.id,balance:Number(raw),updated_by:profile.id,updated_at:new Date().toISOString()},{onConflict:'branch_id,wallet_key'});if(error)setMessage('تعذر حفظ الرصيد: '+error.message);else setBalances(old=>({...old,[wallet.id]:Number(raw)}));setSavingBalance(null)}
  async function openWallet(wallet){
   setOpening(wallet.id);setMessage('');
   try{
@@ -541,9 +546,8 @@ function WalletHub(){
  }
  return <div className="wallet-hub">
   <div className="page-title"><div><h1>المحافظ الإلكترونية</h1></div></div>
-  <div className="wallet-icon-grid">{wallets.map(w=><button type="button" className={'wallet-icon-tile wallet-icon-'+w.id} key={w.id} onClick={()=>openWallet(w)} disabled={opening!==null} aria-label={'فتح '+w.name}>
-   <img className="wallet-official-logo" src={w.logo} alt={w.name} loading="lazy"/><b>{w.name}</b>{opening===w.id&&<small>جارٍ الفتح</small>}
-  </button>)}</div>
+  <div className="wallet-icon-grid">{wallets.map(w=><article className={'wallet-icon-tile wallet-icon-'+w.id} key={w.id}>
+   <button type="button" className="wallet-open-button" onClick={()=>openWallet(w)} disabled={opening!==null} aria-label={'فتح '+w.name}><img className="wallet-official-logo" src={w.logo} alt={w.name} loading="lazy"/><b>{w.name}</b>{opening===w.id&&<small>جارٍ الفتح</small>}</button><div className="wallet-balance-box"><span>الرصيد الحالي</span><strong>{balances[w.id]===undefined?'—':balances[w.id].toLocaleString('en-US')}</strong><div><input type="number" min="0" step="0.01" inputMode="decimal" value={balanceInputs[w.id]??''} onChange={e=>setBalanceInputs(old=>({...old,[w.id]:e.target.value}))} placeholder="تحديث الرصيد"/><button type="button" className="soft" disabled={savingBalance===w.id} onClick={()=>saveBalance(w)}>{savingBalance===w.id?'حفظ…':'حفظ'}</button></div></div></article>)}</div>
   {message&&<div className="wallet-hub-note"><b>{message}</b></div>}
  </div>;
 }
