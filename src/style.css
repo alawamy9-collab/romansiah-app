@@ -1883,3 +1883,29 @@ tr:nth-child(even) td{background:#fbfdfb}
 
 .wallet-official-logo{width:68px;height:68px;object-fit:cover;border-radius:19px;box-shadow:0 7px 16px #14251b20;border:1px solid #ffffff}
 @media(max-width:650px){.wallet-official-logo{width:54px;height:54px;border-radius:15px}}
+
+
+/* Rebuilt daily purchase item editor: reliable quantity entry on Android */
+.purchase-items-list{display:grid;gap:12px;margin:14px 0}
+.purchase-item-card{display:grid;grid-template-columns:minmax(120px,1.6fr) minmax(145px,1fr) minmax(90px,.8fr) minmax(110px,.9fr) auto auto;gap:12px;align-items:end;padding:15px;border:1px solid #dce8df;border-radius:16px;background:linear-gradient(145deg,#fff,#f7fbf8);box-shadow:0 4px 14px #174b3508}
+.purchase-item-name{align-self:center;color:#174b35;font-size:14px;font-weight:900;overflow-wrap:anywhere}
+.purchase-item-card>label{display:grid;gap:6px;margin:0;color:#526b5b;font-size:11px;font-weight:800}
+.purchase-item-card>label>input{width:100%;min-width:0;box-sizing:border-box}
+.purchase-quantity-control{display:grid;grid-template-columns:38px minmax(55px,1fr) 38px;gap:5px;direction:ltr;align-items:center}
+.content .purchase-quantity-control input{width:100%!important;min-width:0!important;height:44px!important;padding:7px 5px!important;text-align:center!important;direction:ltr!important;font-size:17px!important;font-weight:900!important;font-variant-numeric:tabular-nums;border:2px solid #2b8055!important;border-radius:11px!important;background:#fff!important;color:#173b2a!important;box-shadow:inset 0 1px 3px #174b3510!important;touch-action:manipulation}
+.purchase-quantity-control button{height:44px;min-width:38px;border:1px solid #b9d6c2;border-radius:11px;background:#eaf5ed;color:#175b38;font-size:23px;font-weight:900;line-height:1;touch-action:manipulation}
+.purchase-quantity-control button:active{background:#cfe7d6;transform:scale(.96)}
+.content .purchase-item-card .purchase-unit-field input,.content .purchase-item-card .purchase-price-field input{height:44px;min-width:0;padding:8px 10px}
+.purchase-line-total{align-self:center;white-space:nowrap;color:#174b35;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums}
+.purchase-remove-item{align-self:center;min-width:42px;min-height:42px;display:grid;place-items:center;color:#9b2634!important}
+@media(max-width:650px){
+ .purchase-item-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:13px;border-radius:14px}
+ .purchase-item-name{grid-column:1/-1;padding-bottom:8px;border-bottom:1px solid #e5eee7}
+ .purchase-quantity-field{grid-column:1/-1}
+ .purchase-quantity-control{grid-template-columns:46px minmax(80px,1fr) 46px;max-width:100%}
+ .purchase-quantity-control button{height:48px;min-width:46px;font-size:25px}
+ .content .purchase-quantity-control input{height:48px!important;font-size:19px!important}
+ .purchase-item-card>label>input{height:44px}
+ .purchase-line-total{justify-self:start}
+ .purchase-remove-item{justify-self:end}
+}
