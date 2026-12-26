@@ -202,6 +202,9 @@ function Documents({profile,initialView='home'}){
   }catch(e){ErrorMsg('تعذر تحميل فواتير الشراء: '+(e.message||'خطأ غير معروف'))}
   finally{Busy(false)}
  }
+ useEffect(()=>{
+  if(documentView==='purchases')loadPurchaseInvoices(showPurchaseImages);
+ },[documentView,profile.branch_id]);
  async function loadPurchaseCatalog(){
   const {data,error}=await supabase.from('inventory_items').select('id,name,unit').eq('branch_id',profile.branch_id).eq('is_active',true).order('name').limit(500);
   if(error)ErrorMsg('تعذر تحميل أصناف الشراء: '+error.message);else PurchaseCatalog(data||[]);
