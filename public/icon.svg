@@ -1,1 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="104" fill="#fff"/><g stroke="#a90d2b" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M92 294h328c-12 91-76 142-164 142S104 385 92 294Z" fill="#a90d2b"/><path d="M70 289q186 44 372 0" fill="none"/><path d="M164 205q-28-48 0-83M242 195q-30-53 1-91M320 205q-26-45 3-78" fill="none" stroke="#f28c00" stroke-width="23"/><path d="M136 270q-8-71 75-83 70-8 119 29 45 32 48 63-104 50-242-9Z" fill="#f28c00"/></g><path d="M180 259q44-56 97-30 30 15 20 43-47 44-117 19" fill="#fff" opacity=".95"/><text x="256" y="493" text-anchor="middle" font-family="Arial,sans-serif" font-size="38" font-weight="bold" fill="#a90d2b">الرومانسية</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7b0821"/><stop offset=".55" stop-color="#a90d2b"/><stop offset="1" stop-color="#4d0718"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffd77a"/><stop offset=".5" stop-color="#f59a22"/><stop offset="1" stop-color="#c86a08"/></linearGradient>
+  <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f0e9e8"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="12" y="12" width="488" height="488" rx="112" fill="url(#bg)"/>
+<rect x="24" y="24" width="464" height="464" rx="100" fill="none" stroke="#f7b64d" stroke-opacity=".7" stroke-width="3"/>
+<circle cx="256" cy="225" r="157" fill="#fff" opacity=".055"/>
+<g filter="url(#shadow)">
+  <path d="M158 205c-24-11-39-33-39-60 0-39 31-70 70-70 18 0 35 7 47 19 12-28 40-47 73-47 43 0 78 35 78 78 0 36-24 66-57 75" fill="url(#white)" stroke="#f7c36b" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M155 201c-2 25 6 44 20 58h162c16-15 23-34 22-58" fill="url(#white)" stroke="#f7c36b" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M137 270h238c-5 62-49 104-119 104s-114-42-119-104Z" fill="url(#white)" stroke="#f5a52e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M118 270h276" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
+  <path d="M256 114v-30M222 127l-17-23M290 127l17-23" stroke="#f28c00" stroke-width="12" stroke-linecap="round"/>
+</g>
+<path d="M98 397h316" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+<text x="256" y="449" text-anchor="middle" direction="rtl" font-family="Noto Naskh Arabic, Arial, sans-serif" font-size="49" font-weight="800" fill="#fff">الرومانسية</text>
+</svg>
