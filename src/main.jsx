@@ -154,7 +154,7 @@ function FileCenter({profile,logout}){
 
 function Documents({profile}){
  const [documentView,DV]=useState('home'),[purchaseInvoices,PurchaseInvoices]=useState([]);
- const [purchaseSupplier,PurchaseSupplier]=useState(''),[purchaseDate,PurchaseDate]=useState(localDate()),[purchaseMethod,PurchaseMethod]=useState('cash'),[purchaseNotes,PurchaseNotes]=useState(''),[purchaseItems,PurchaseItems]=useState([]),[purchaseCatalog,PurchaseCatalog]=useState([]),[purchaseSearch,PurchaseSearch]=useState(''),[dailyPurchaseInvoice,DailyPurchaseInvoice]=useState(null),[editingPurchaseLine,EditingPurchaseLine]=useState(null);
+ const [purchaseSupplier,PurchaseSupplier]=useState(''),[purchaseReceiptFile,PurchaseReceiptFile]=useState(null),[purchaseDate,PurchaseDate]=useState(localDate()),[purchaseMethod,PurchaseMethod]=useState('cash'),[purchaseNotes,PurchaseNotes]=useState(''),[purchaseItems,PurchaseItems]=useState([]),[purchaseCatalog,PurchaseCatalog]=useState([]),[purchaseSearch,PurchaseSearch]=useState(''),[dailyPurchaseInvoice,DailyPurchaseInvoice]=useState(null),[editingPurchaseLine,EditingPurchaseLine]=useState(null);
  const [voucherType,VT]=useState('payment'),[issueDate,ID]=useState(localDate()),[party,Party]=useState(''),[amount,Amount]=useState(''),[description,Description]=useState(''),[payMethod,PM]=useState('cash'),[voiceBusy,VoiceBusy]=useState(false);
  const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false),[editingLine,EditingLine]=useState(null),[cashBoxName,CashBoxName]=useState('');
  async function refresh(){
@@ -188,7 +188,7 @@ function Documents({profile}){
  }
  async function loadPurchaseInvoices(){
   Busy(true);ErrorMsg('');
-  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at,notes,payment_method,created_by,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);
+  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,total,issue_date,created_at,notes,payment_method,created_by,purchase_receipt_path,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);
   if(error)ErrorMsg('تعذر تحميل فواتير الشراء: '+error.message);else PurchaseInvoices(data||[]);
   Busy(false);
  }
