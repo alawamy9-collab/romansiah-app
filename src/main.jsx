@@ -1,4 +1,5 @@
 // Android notification sound build trigger
+// Trigger rebuild for verified notification audio asset
 import React,{useEffect,useMemo,useState,useRef}from'react';
 import { AppLauncher } from '@capacitor/app-launcher';
 import { App as CapacitorApp } from '@capacitor/app';
