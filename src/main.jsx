@@ -754,8 +754,8 @@ useEffect(()=>{
       id:Math.floor(Date.now()%2147483000),
       title:n.title||'الرومانسية',
       body:n.body||'لديك إشعار جديد',
-      channelId:'romansiah_operations_alerts_v2',
-      sound:'romansiah_notification',
+      channelId:'romansiah_operations_alerts_v3',
+      sound:'romansiah_signature_notification',
       smallIcon:'ic_launcher',
       schedule:{at:new Date(Date.now()+500)}
      }]});
@@ -806,10 +806,10 @@ useEffect(()=>{
     if(permission.display!=='granted')permission=await LocalNotifications.requestPermissions();
     if(permission.display==='granted'){
      await LocalNotifications.createChannel({
-      id:'romansiah_operations_alerts_v2',
+      id:'romansiah_operations_alerts_v3',
       name:'إشعارات عمليات الرومانسية',
       description:'تنبيهات العمليات الجديدة في المطعم',
-      importance:5,visibility:1,sound:'romansiah_notification',vibration:true
+      importance:5,visibility:1,sound:'romansiah_signature_notification',vibration:true
      });
     }
    }

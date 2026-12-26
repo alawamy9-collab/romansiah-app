@@ -93,8 +93,8 @@ Deno.serve(async (request) => {
             android:{
               priority:"high",
               notification:{
-                channel_id:"romansiah_operations_alerts_v2",
-                sound:"romansiah_notification",
+                channel_id:"romansiah_operations_alerts_v3",
+                sound:"romansiah_signature_notification",
                 default_sound:false,
               },
             },
