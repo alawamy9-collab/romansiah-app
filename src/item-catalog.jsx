@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
 import {Plus,Search,RefreshCw,Pencil,Package,Utensils,FolderPlus,X,Save} from 'lucide-react';
 
-const blank={name:'',item_code:'',barcode:'',small_unit:'',large_unit:'',conversion_factor:'1000',unit_price:'0',category_id:'',is_active:true,is_suspended:false,notes:''};
+const blank={name:'',item_code:'',barcode:'',small_unit:'',large_unit:'',conversion_factor:'',unit_price:'0',category_id:'',is_active:true,is_suspended:false,notes:''};
 const managerRole=role=>['owner','manager','admin','administrator','مدير','المدير'].includes(String(role||'').trim().toLowerCase());
 
 export default function ItemCatalog({profile}){
@@ -86,7 +86,7 @@ export default function ItemCatalog({profile}){
     {kind==='inventory'?<>
      <label>الوحدة الصغرى<input required value={draft.small_unit} onChange={e=>Draft({...draft,small_unit:e.target.value})} placeholder="جرام / حبة / مل"/></label>
      <label>الوحدة الكبرى<input required value={draft.large_unit} onChange={e=>Draft({...draft,large_unit:e.target.value})} placeholder="كيلو / كرتون / لتر"/></label>
-     <label>معامل التحويل<input type="number" min="0.000001" step="any" value={draft.conversion_factor} onChange={e=>Draft({...draft,conversion_factor:e.target.value})}/><small>عدد الوحدات الصغرى في الوحدة الكبرى.</small></label>
+     <label>معامل التحويل<input type="number" min="0.000001" step="any" value={draft.conversion_factor} onChange={e=>Draft({...draft,conversion_factor:e.target.value})}/><small>اتركه فارغاً إذا لم يُعتمد معامل التحويل لهذا الصنف.</small></label>
      <label>ملاحظات<input value={draft.notes} onChange={e=>Draft({...draft,notes:e.target.value})}/></label>
     </>:<>
      <label>وحدة البيع<input required value={draft.small_unit} onChange={e=>Draft({...draft,small_unit:e.target.value})} placeholder="حبة / نفر / قلاص"/></label>
