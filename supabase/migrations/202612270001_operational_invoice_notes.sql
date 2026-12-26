@@ -13,7 +13,8 @@ begin
   where id=p_invoice_id and branch_id=v_profile.branch_id and created_by=v_profile.id
     and invoice_type in ('delivery','nutrition') for update;
   if not found then raise exception 'الفاتورة غير موجودة أو لا تملك صلاحية تعديلها'; end if;
-  if not public.has_item_permission(v_invoice.invoice_type,'invoices','edit',v_invoice.created_by) then
+  if not (public.has_item_permission(v_invoice.invoice_type,'invoices','edit',v_invoice.created_by)
+    or (v_invoice.status='draft' and public.has_item_permission(v_invoice.invoice_type,'invoices','create',v_invoice.created_by))) then
     raise exception 'ليس لديك صلاحية تعديل ملاحظات الفاتورة';
   end if;
   update public.invoices set notes=nullif(trim(p_notes),''),updated_at=now() where id=p_invoice_id;
