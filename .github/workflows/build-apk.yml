@@ -79,7 +79,8 @@ jobs:
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           content = p.read_text()
-          permissions = """    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+          permissions = """    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
               <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
@@ -275,6 +276,11 @@ jobs:
           EOF
             fi
           done
+
+      - name: Install Romansiah custom notification sound
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cp public/romansiah_notification.mp3 android/app/src/main/res/raw/romansiah_notification.mp3
 
       - name: Sync Capacitor
         run: npx cap sync android
