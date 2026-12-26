@@ -2022,3 +2022,5 @@ tr:nth-child(even) td{background:#fbfdfb}
 .invoice-note-block b{white-space:nowrap}
 .invoice-note-block span{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:650px){.stock-section-switches{grid-template-columns:1fr;gap:9px}.stock-section-card{min-height:76px;padding:12px 13px}.invoice-note-field textarea{font-size:14px}}
+
+.violation-card-amount{display:flex;align-items:center;gap:7px;margin:9px 0 12px;padding:9px 12px;border:1px solid #f0dfdc;border-radius:11px;background:#fff9f7;color:#7e2632;font-size:13px;font-weight:700}.violation-card-amount b{font-size:15px;font-variant-numeric:tabular-nums}
