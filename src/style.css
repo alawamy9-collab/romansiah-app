@@ -1931,3 +1931,48 @@ tr:nth-child(even) td{background:#fbfdfb}
 .wallet-balance-box>div{display:flex;gap:6px;align-items:center}
 .wallet-balance-box input{width:100%;min-width:0;border:1px solid #e2e4e8;border-radius:8px;padding:7px;font:inherit;font-size:11px}
 .wallet-balance-box button{font-size:10px;padding:7px 10px}
+
+
+/* Cashbox balances and date-filtered account statements */
+.cashbox-kpi-button{width:100%;font:inherit;text-align:inherit;cursor:pointer;color:inherit;transition:transform .18s ease,box-shadow .18s ease}
+.cashbox-kpi-button:hover{transform:translateY(-2px);box-shadow:0 10px 24px #21634218}
+.cashbox-balance-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:13px}
+.cashbox-balance-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:160px;padding:19px;border:1px solid #e9e5df;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#fbfaf8 100%);box-shadow:0 7px 20px #2b243008;text-align:right;color:var(--ink);cursor:pointer;transition:transform .18s ease,border-color .18s ease}
+.cashbox-balance-card:hover{transform:translateY(-3px);border-color:#b7d2c1}
+.cashbox-balance-icon{display:grid;place-items:center;width:43px;height:43px;border-radius:14px;background:#e8f3ec;color:#216342}
+.cashbox-balance-icon svg{width:22px;height:22px}
+.cashbox-balance-name{font-size:13px;font-weight:850;color:#5c554e}
+.cashbox-balance-card strong{font-size:24px;font-weight:950;color:#216342;direction:ltr}
+.cashbox-balance-card small{display:flex;align-items:center;gap:5px;margin-top:auto;font-size:10px;font-weight:800;color:#8b8176}
+.cashbox-balance-card small svg{width:14px;height:14px}
+.cashbox-statement{padding-bottom:4px}
+.cashbox-date-filters{display:flex;align-items:flex-end;gap:12px;padding:17px 19px;border-bottom:1px solid #f0ece7}
+.cashbox-date-filters label{display:grid;gap:6px;flex:1;font-size:11px;font-weight:800;color:#756c62}
+.cashbox-date-filters input{min-height:42px;padding:8px 10px;border:1px solid #e8e1d8;border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
+.cashbox-date-filters button{min-height:42px;white-space:nowrap}
+.cashbox-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:14px 17px;background:#fbfaf8;border-bottom:1px solid #f0ece7}
+.cashbox-summary>div{display:grid;gap:7px;min-width:0}
+.cashbox-summary small{font-size:10px;color:#8a8178;font-weight:750}
+.cashbox-summary b{font-size:15px;color:#292d2a;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis}
+.cashbox-movement{display:grid;grid-template-columns:minmax(130px,1fr) minmax(65px,.35fr) minmax(65px,.35fr) minmax(75px,.4fr);align-items:center;gap:10px;padding:13px 17px;border-bottom:1px solid #f2eee9}
+.cashbox-movement>div{min-width:0}
+.cashbox-movement>div b,.cashbox-movement>div small{display:block}
+.cashbox-movement>div b{font-size:11px;color:#4b4641}
+.cashbox-movement>div small{font-size:9px;color:#938a80;margin-top:4px;overflow-wrap:anywhere}
+.cashbox-movement>span,.cashbox-movement>strong{font-size:11px;font-weight:850;direction:ltr;text-align:right;white-space:nowrap}
+.cashbox-credit{color:#28744b}
+.cashbox-debit{color:#b04a43}
+.cashbox-movement>strong{color:#343b35}
+.cashbox-loading{padding:18px;text-align:center;color:#8a8178;font-size:12px}
+@media(max-width:600px){
+ .cashbox-balance-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .cashbox-balance-card{min-height:142px;padding:13px;border-radius:14px;gap:8px}
+ .cashbox-balance-card strong{font-size:20px}
+ .cashbox-date-filters{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:13px}
+ .cashbox-date-filters button{grid-column:1/-1}
+ .cashbox-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:13px}
+ .cashbox-summary b{font-size:14px}
+ .cashbox-movement{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding:12px}
+ .cashbox-movement>div{grid-column:1/-1}
+ .cashbox-movement>strong{grid-column:3;grid-row:2}
+}
