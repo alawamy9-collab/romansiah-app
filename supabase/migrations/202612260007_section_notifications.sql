@@ -90,7 +90,7 @@ begin
     section_name := tg_argv[0];
   end if;
   if section_name is null or branch_key is null then
-    return case when tg_op='DELETE' then old else new end;
+    if tg_op='DELETE' then return old; else return new; end if;
   end if;
   section_label := case section_name
     when 'delivery' then 'التوصيل'
@@ -119,7 +119,7 @@ begin
       case when coalesce(actor_name,'')<>'' then ' بواسطة '||actor_name else '' end
     );
   end loop;
-  return case when tg_op='DELETE' then old else new end;
+  if tg_op='DELETE' then return old; else return new; end if;
 end;
 $$;
 
