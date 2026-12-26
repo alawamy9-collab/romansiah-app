@@ -1,3 +1,4 @@
+// Android notification sound build trigger
 import React,{useEffect,useMemo,useState,useRef}from'react';
 import { AppLauncher } from '@capacitor/app-launcher';
 import { App as CapacitorApp } from '@capacitor/app';
