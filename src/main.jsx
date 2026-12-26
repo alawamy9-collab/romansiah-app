@@ -220,6 +220,26 @@ function Documents({profile}){
   DailyPurchaseInvoice(data||null);
   if(data){PurchaseNotes(data.notes||'');PurchaseMethod(data.payment_method||'cash')}
  }
+ async function uploadPurchaseReceipt(invoiceId,file){
+  if(!file)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){ErrorMsg('اختر صورة JPG أو PNG أو WEBP');return}
+  if(file.size>12*1024*1024){ErrorMsg('حجم الصورة يجب ألا يتجاوز 12 ميجابايت');return}
+  Busy(true);ErrorMsg('');
+  try{
+   const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+   const path=profile.branch_id+'/'+invoiceId+'/'+Date.now()+'.'+ext;
+   const {error:upErr}=await supabase.storage.from('purchase-invoices').upload(path,file,{upsert:true,contentType:file.type});
+   if(upErr)throw upErr;
+   const {error:dbErr}=await supabase.from('invoices').update({purchase_receipt_path:path}).eq('id',invoiceId).eq('branch_id',profile.branch_id).eq('invoice_type','purchase');
+   if(dbErr){await supabase.storage.from('purchase-invoices').remove([path]);throw dbErr}
+   Success('تم حفظ صورة فاتورة الشراء');await loadPurchaseInvoices();
+  }catch(e){ErrorMsg(e.message||'تعذر حفظ صورة الفاتورة')}finally{Busy(false)}
+ }
+ async function openPurchaseReceipt(path){
+  const {data,error}=await supabase.storage.from('purchase-invoices').createSignedUrl(path,300);
+  if(error){ErrorMsg('تعذر فتح الصورة: '+error.message);return}
+  window.open(data.signedUrl,'_blank','noopener,noreferrer')
+ }
  async function savePurchaseInvoice(e){
   e.preventDefault();ErrorMsg('');Success('');
   if(!purchaseItems.length)return ErrorMsg('أضف صنفاً واحداً على الأقل');
