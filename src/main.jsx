@@ -4,6 +4,7 @@ import React,{useEffect,useMemo,useState,useRef}from'react';
 import { AppLauncher } from '@capacitor/app-launcher';
 import { App as CapacitorApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import{createRoot}from'react-dom/client';
 import{SpeechRecognition}from'@capacitor-community/speech-recognition';
 import{configured,supabase}from'./supabase';
@@ -705,7 +706,7 @@ useEffect(()=>{if(!session?.user?.id||!profile?.id)return;const key='romansiah_g
 useEffect(()=>{if(!supabase){L(false);return}supabase.auth.getSession().then(({data})=>{S(data.session);if(data.session)loadProfile(data.session.user.id);else L(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{S(s);if(s)loadProfile(s.user.id);else{P(null);L(false)}});return()=>subscription.unsubscribe()},[]);
 async function loadProfile(id){L(true);const{data,error}=await supabase.from('profiles').select('id,full_name,role,is_active,branch_id,department_id,cash_box_id').eq('id',id).maybeSingle();P(data||null);if(error)X(error.message);const{data:perms}=await supabase.from('user_section_permissions').select('section_key,can_access').eq('user_id',id);SetSectionPermissions(perms||[]);L(false)}
 async function auth(e){e.preventDefault();B(true);X('');try{const raw=username.trim();const phone=raw.replace(/[^0-9]/g,'');const clean=/^\d{7,15}$/.test(phone)?phone:raw.toLowerCase();if(!/^\d{7,15}$/.test(clean)&&!/^[a-z0-9._-]{3,32}$/.test(clean))throw new Error('أدخل رقم الهاتف الصحيح.');localStorage.setItem('romansiah_last_username',raw);const{error}=await supabase.auth.signInWithPassword({email:clean+'@romansiah.app',password});if(error)throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة.')}catch(e){X(e.message)}finally{B(false)}}
-async function logout(){await supabase.auth.signOut();T('home');A(null);localStorage.removeItem('romansiah_page');localStorage.removeItem('romansiah_active');['delivery','nutrition'].forEach(k=>{localStorage.removeItem('romansiah_draft_'+k);localStorage.removeItem('romansiah_current_invoice_'+k)})}
+async function logout(){const savedPushToken=localStorage.getItem('romansiah_push_token');if(savedPushToken&&profile?.id){await supabase.from('user_push_tokens').delete().eq('user_id',profile.id).eq('token',savedPushToken);localStorage.removeItem('romansiah_push_token')}await supabase.auth.signOut();T('home');A(null);localStorage.removeItem('romansiah_page');localStorage.removeItem('romansiah_active');['delivery','nutrition'].forEach(k=>{localStorage.removeItem('romansiah_draft_'+k);localStorage.removeItem('romansiah_current_invoice_'+k)})}
 async function loadNotifications(){if(!profile?.id)return;const {data,error}=await supabase.from('user_notifications').select('id,title,body,created_at,read_at').eq('recipient_id',profile.id).order('created_at',{ascending:false}).limit(30);if(!error)Notifications(data||[])}
 async function loadDashboardStats(){
  if(!profile?.branch_id)return;
@@ -739,7 +740,7 @@ async function markNotificationRead(id){const {error}=await supabase.from('user_
 async function markAllNotificationsRead(){const {error}=await supabase.from('user_notifications').update({read_at:new Date().toISOString()}).eq('recipient_id',profile.id).is('read_at',null);if(!error)Notifications(old=>old.map(n=>({...n,read_at:n.read_at||new Date().toISOString()})))}
 useEffect(()=>{
  if(!profile?.id||!session?.user?.id)return;
- let active=true,channel=null,pollTimer=null,initialized=false;
+ let active=true,channel=null,pollTimer=null,initialized=false,pushRegistrationListener=null,pushErrorListener=null;
  const seenIds=new Set();
  const deliverNotification=async n=>{
   Notifications(old=>[n,...old.filter(x=>x.id!==n.id)].slice(0,30));
@@ -780,6 +781,26 @@ useEffect(()=>{
  };
  const startNotifications=async()=>{
   try{
+   if(window.Capacitor?.isNativePlatform?.()){
+    const pushPermission=await PushNotifications.checkPermissions();
+    const granted=pushPermission.receive==='granted'?pushPermission:await PushNotifications.requestPermissions();
+    if(granted.receive==='granted'){
+     pushRegistrationListener=await PushNotifications.addListener('registration',async tokenEvent=>{
+      const token=tokenEvent?.value;
+      if(!token||!active)return;
+      localStorage.setItem('romansiah_push_token',token);
+      const {error}=await supabase.from('user_push_tokens').upsert({
+       user_id:profile.id,token,platform:'android',updated_at:new Date().toISOString()
+      },{onConflict:'token'});
+      if(error)console.warn('FCM token save failed:',error.message);
+      else console.info('FCM push token registered for user:',profile.id);
+     });
+     pushErrorListener=await PushNotifications.addListener('registrationError',error=>console.warn('FCM registration error:',error));
+     await PushNotifications.register();
+    }else{
+     console.warn('Push notification permission was not granted');
+    }
+   }
    if(CapacitorApp&&window.Capacitor?.isNativePlatform?.()){
     let permission=await LocalNotifications.checkPermissions();
     if(permission.display!=='granted')permission=await LocalNotifications.requestPermissions();
@@ -822,6 +843,7 @@ useEffect(()=>{
   window.removeEventListener('focus',onFocus);
   document.removeEventListener('visibilitychange',onFocus);
   if(channel)supabase.removeChannel(channel);
+  pushRegistrationListener?.remove();pushErrorListener?.remove();
  };
 },[profile?.id,session?.user?.id]);
 useEffect(()=>{if(!profile?.branch_id||!session?.user?.id)return;loadDashboardStats();const timer=setInterval(loadDashboardStats,60000);return()=>clearInterval(timer)},[profile?.branch_id,session?.user?.id]);
