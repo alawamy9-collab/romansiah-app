@@ -2001,6 +2001,8 @@ tr:nth-child(even) td{background:#fbfdfb}
 
 /* Stock areas are independent destinations, while item groups remain inside each list */
 .stock-section-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.stock-section-toolbar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.stock-section-toolbar>.soft{min-height:44px;display:inline-flex;align-items:center;gap:7px}.stock-section-toolbar .stock-date-picker{min-width:145px}
+@media(max-width:640px){.stock-section-switches{grid-template-columns:1fr}.stock-section-toolbar{width:100%;align-items:stretch}.stock-section-toolbar>.soft{justify-content:center}.stock-section-toolbar .stock-date-picker{flex:1}}
 .stock-section-card{display:flex;align-items:center;gap:13px;width:100%;min-height:88px;padding:15px 17px;border:1px solid #e9e2da;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#fcfaf7 100%);color:#443b3b;text-align:right;box-shadow:0 5px 18px #30202a08;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
 .stock-section-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px #30202a10}
 .stock-section-card>span:nth-child(2){display:grid;gap:3px;flex:1}
