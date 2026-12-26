@@ -251,8 +251,9 @@ function Documents({profile}){
     p_items:purchaseItems.map(x=>({item_name:x.item_name,quantity:Number(normalizePurchaseNumber(x.quantity)),unit:x.unit,unit_price:Number(x.unit_price)}))
    });
    if(error)throw error;
+   if(purchaseReceiptFile&&data?.id)await uploadPurchaseReceipt(data.id,purchaseReceiptFile);
    Success('تم حفظ الأصناف في فاتورة اليوم رقم '+(data?.invoice_number||''));
-   PurchaseItems([]);PurchaseSearch('');
+   PurchaseItems([]);PurchaseSearch('');PurchaseReceiptFile(null);
    await loadPurchaseInvoices();await loadDailyPurchaseInvoice(purchaseDate);DV('purchases');
   }catch(e){ErrorMsg(e.message||'تعذر حفظ فاتورة الشراء')}
   finally{Busy(false)}
