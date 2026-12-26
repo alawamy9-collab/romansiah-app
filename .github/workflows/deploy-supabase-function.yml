@@ -8,6 +8,7 @@ on:
     paths:
       - "supabase/functions/admin-create-user/**"
       - "supabase/functions/admin-reset-user-password/**"
+      - "supabase/functions/send-push/**"
       - ".github/workflows/deploy-supabase-function.yml"
 
 permissions:
@@ -36,3 +37,4 @@ jobs:
           fi
           supabase functions deploy admin-create-user --project-ref "$SUPABASE_PROJECT_ID" --yes
           supabase functions deploy admin-reset-user-password --project-ref "$SUPABASE_PROJECT_ID" --yes
+          supabase functions deploy send-push --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt --yes
