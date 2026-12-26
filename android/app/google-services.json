@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "925735134864",
+    "project_id": "alromansih-a5b96",
+    "storage_bucket": "alromansih-a5b96.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:925735134864:android:2ad4ad66ad0235bc9e5a15",
+        "android_client_info": {
+          "package_name": "com.romansiah.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAOF2kSPZb2Y9y0R0syajT-MURRIE7oGDg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
