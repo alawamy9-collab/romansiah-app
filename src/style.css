@@ -1976,3 +1976,14 @@ tr:nth-child(even) td{background:#fbfdfb}
  .cashbox-movement>div{grid-column:1/-1}
  .cashbox-movement>strong{grid-column:3;grid-row:2}
 }
+
+
+/* Purchase receipt upload */
+.purchase-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.purchase-image-trigger{border-color:#c9d8ce;color:#246b49;background:#f0f7f2}
+.purchase-upload-progress{display:grid;gap:8px;margin:12px 0;padding:13px 15px;border:1px solid #dce9df;border-radius:12px;background:#f6fbf7}
+.purchase-upload-progress>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#315d43;font-size:12px}
+.purchase-upload-progress strong{font-variant-numeric:tabular-nums}
+.purchase-upload-track{height:9px;overflow:hidden;border-radius:99px;background:#e2eae4}
+.purchase-upload-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3d8c61,#76b88a);transition:width .18s ease}
+@media(max-width:600px){.purchase-header-actions{width:100%;display:grid;grid-template-columns:1fr}.purchase-header-actions button{width:100%;justify-content:center}}
