@@ -5,12 +5,12 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#641522",
+  "theme_color": "#741329",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
     {
-      "src": "./icon.svg?v=5",
+      "src": "./icon.svg?v=8",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
