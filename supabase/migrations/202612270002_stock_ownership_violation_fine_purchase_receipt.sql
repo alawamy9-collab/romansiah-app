@@ -239,6 +239,9 @@ begin
   where id=p_statement_id and branch_id=v_profile.branch_id;
   if v_owner is null then raise exception 'بيان البضاعة غير موجود'; end if;
   if v_owner<>v_profile.id then raise exception 'يمكنك استلام الأصناف في بياناتك أنت فقط'; end if;
+  if not public.has_item_permission('warehouse','receipts','create',v_profile.id) then
+    raise exception 'ليس لديك صلاحية تسجيل استلام البضاعة';
+  end if;
   for v_item in select * from jsonb_array_elements(p_items) loop
     select i.* into v_line from public.stock_daily_statement_items i
     join public.stock_daily_statements s on s.id=i.statement_id
