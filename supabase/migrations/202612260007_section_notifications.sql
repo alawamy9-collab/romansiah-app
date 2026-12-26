@@ -72,9 +72,10 @@ declare
   operation_label text;
   target_id uuid;
 begin
-  row_data := to_jsonb(case when tg_op='DELETE' then old else new end);
+  if tg_op='DELETE' then row_data := to_jsonb(old); else row_data := to_jsonb(new); end if;
   branch_key := nullif(row_data->>'branch_id','')::uuid;
   actor_id := coalesce(
+    auth.uid(),
     nullif(row_data->>'created_by','')::uuid,
     nullif(row_data->>'reported_by','')::uuid,
     nullif(row_data->>'updated_by','')::uuid,
