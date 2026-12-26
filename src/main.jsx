@@ -353,6 +353,58 @@ function Documents({profile}){
  </>;
 }
 
+
+function CashboxBalances({profile}){
+ const [boxes,Boxes]=useState([]),[selected,Selected]=useState(null),[invoices,Invoices]=useState([]),[vouchers,Vouchers]=useState([]),[from,From]=useState(localDate()),[to,To]=useState(localDate()),[busy,Busy]=useState(false),[error,ErrorMsg]=useState('');
+ const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+ const flow=x=>x.invoice_type==='purchase'?-1:1;
+ const invoiceAmount=x=>x.payment_method==='bank'?0:Number(x.total||0);
+ const voucherAmount=x=>Number(x.amount||0);
+ const calculateBalance=(box,inv,vch)=>inv.filter(x=>x.cash_box_id===box.id).reduce((n,x)=>n+flow(x)*invoiceAmount(x),0)+vch.filter(x=>x.cash_box_id===box.id).reduce((n,x)=>n+(x.voucher_type==='receipt'?1:-1)*voucherAmount(x),0);
+ async function loadBoxes(){
+  Busy(true);ErrorMsg('');
+  const [b,i,v]=await Promise.all([
+   supabase.from('cash_boxes').select('id,name').eq('branch_id',profile.branch_id).eq('is_active',true).order('name'),
+   supabase.from('invoices').select('cash_box_id,invoice_type,total,payment_method,issue_date').eq('branch_id',profile.branch_id).lte('issue_date',localDate()).limit(10000),
+   supabase.from('financial_vouchers').select('cash_box_id,voucher_type,amount,voucher_date').eq('branch_id',profile.branch_id).lte('voucher_date',localDate()).limit(10000)
+  ]);
+  const bad=[b,i,v].find(x=>x.error);if(bad){ErrorMsg('تعذر تحميل أرصدة الصناديق: '+bad.error.message);Busy(false);return}
+  Boxes((b.data||[]).map(box=>({...box,balance:calculateBalance(box,i.data||[],v.data||[])})));
+  Busy(false);
+ }
+ async function loadStatement(){
+  if(!selected||!from||!to)return;
+  if(from>to){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');return}
+  Busy(true);ErrorMsg('');
+  const [i,v]=await Promise.all([
+   supabase.from('invoices').select('id,invoice_number,invoice_type,total,payment_method,issue_date,created_at,customer_name,notes').eq('branch_id',profile.branch_id).eq('cash_box_id',selected.id).lte('issue_date',to).limit(10000),
+   supabase.from('financial_vouchers').select('id,voucher_number,voucher_type,amount,voucher_date,created_at,party_name,description,payment_method').eq('branch_id',profile.branch_id).eq('cash_box_id',selected.id).lte('voucher_date',to).limit(10000)
+  ]);
+  const bad=[i,v].find(x=>x.error);if(bad){ErrorMsg('تعذر تحميل كشف الحساب: '+bad.error.message);Busy(false);return}
+  Invoices(i.data||[]);Vouchers(v.data||[]);Busy(false);
+ }
+ useEffect(()=>{loadBoxes()},[profile.branch_id]);
+ useEffect(()=>{const onBack=()=>{if(selected){Selected(null);ErrorMsg('')}else window.dispatchEvent(new Event('romansiah:back-root'))};window.addEventListener('romansiah:back-inner',onBack);return()=>window.removeEventListener('romansiah:back-inner',onBack)},[selected]);
+ useEffect(()=>{if(selected)loadStatement()},[selected?.id,from,to]);
+ const movements=useMemo(()=>{
+  if(!selected)return [];
+  const rows=[
+   ...invoices.filter(x=>x.cash_box_id===selected.id&&['purchase','delivery','nutrition'].includes(x.invoice_type)&&x.payment_method!=='bank').map(x=>({id:x.id,date:x.issue_date||x.created_at?.slice(0,10),created:x.created_at,label:x.invoice_type==='purchase'?'فاتورة شراء':x.invoice_type==='delivery'?'فاتورة توصيل':'فاتورة تغذية',details:x.customer_name||x.notes||'—',number:x.invoice_number,credit:flow(x)>0?Number(x.total||0):0,debit:flow(x)<0?Number(x.total||0):0})),
+   ...vouchers.filter(x=>x.cash_box_id===selected.id).map(x=>({id:x.id,date:x.voucher_date||x.created_at?.slice(0,10),created:x.created_at,label:x.voucher_type==='receipt'?'سند قبض':'سند صرف',details:x.party_name||x.description||'—',number:x.voucher_number,credit:x.voucher_type==='receipt'?voucherAmount(x):0,debit:x.voucher_type==='payment'?voucherAmount(x):0}))
+  ].filter(x=>x.date).sort((a,b)=>(a.date+' '+(a.created||'')).localeCompare(b.date+' '+(b.created||'')));
+  let opening=0;rows.filter(x=>x.date<from).forEach(x=>opening+=x.credit-x.debit);
+  let running=opening;
+  return rows.filter(x=>x.date>=from&&x.date<=to).map(x=>{running+=x.credit-x.debit;return {...x,balance:running}});
+ },[selected,invoices,vouchers,from,to]);
+ const openingBalance=useMemo(()=>movements.length?movements[0].balance-movements[0].credit+movements[0].debit:calculateBalance(selected,invoices.filter(x=>x.issue_date<from),vouchers.filter(x=>x.voucher_date<from)),[movements,selected,invoices,vouchers,from]);
+ const closingBalance=movements.length?movements[movements.length-1].balance:openingBalance;
+ return <><div className="page-title"><div><small>الإدارة المالية</small><h1>{selected?'كشف حساب الصندوق':'أرصدة الصناديق'}</h1><p>{selected?'حركة الصندوق والرصيد خلال الفترة المحددة.':'اختر الصندوق لعرض كشف حسابه.'}</p></div><button className="soft" onClick={()=>selected?Selected(null):window.dispatchEvent(new Event('romansiah:back-root'))}><ArrowUpLeft/> رجوع</button></div>
+ {error&&<div className="alert">{error}</div>}
+ {!selected?<><div className="cashbox-balance-grid">{boxes.map(box=><button type="button" className="cashbox-balance-card" key={box.id} onClick={()=>Selected(box)}><span className="cashbox-balance-icon"><Wallet/></span><span className="cashbox-balance-name">{box.name}</span><strong>{fmt(box.balance)}</strong><small>عرض كشف الحساب <ChevronLeft/></small></button>)}</div>{!busy&&!boxes.length&&<div className="empty"><Wallet/><b>لا توجد صناديق نشطة</b><small>تحقق من إعداد الصناديق وربطها بالفرع.</small></div>}</>
+ :<><section className="records cashbox-statement"><div className="cashbox-date-filters"><label>من تاريخ<input type="date" value={from} onChange={e=>From(e.target.value)}/></label><label>إلى تاريخ<input type="date" value={to} onChange={e=>To(e.target.value)}/></label><button className="soft" onClick={loadStatement} disabled={busy}><RefreshCw/> تحديث الكشف</button></div><div className="cashbox-summary"><div><small>الرصيد الافتتاحي</small><b>{fmt(openingBalance)}</b></div><div><small>إجمالي الوارد</small><b>{fmt(movements.reduce((n,x)=>n+x.credit,0))}</b></div><div><small>إجمالي الصادر</small><b>{fmt(movements.reduce((n,x)=>n+x.debit,0))}</b></div><div><small>الرصيد الختامي</small><b>{fmt(closingBalance)}</b></div></div><div className="records-head"><b>{selected.name} · كشف الحساب</b><small>{movements.length} حركة</small></div>{busy?<div className="empty">جارٍ تحميل كشف الحساب…</div>:!movements.length?<div className="empty"><ClipboardList/><b>لا توجد حركات خلال الفترة</b></div>:<div className="cashbox-movement-list">{movements.map((x,i)=><article className="cashbox-movement" key={x.id+'-'+i}><div><b>{x.label}</b><small>{x.date} · {x.number?'رقم '+x.number+' · ':''}{x.details}</small></div><span className="cashbox-credit">{x.credit?fmt(x.credit):'—'}</span><span className="cashbox-debit">{x.debit?fmt(x.debit):'—'}</span><strong>{fmt(x.balance)}</strong></article>)}</div>}</section></>}
+ {busy&&!selected&&<div className="cashbox-loading">جارٍ تحميل الصناديق…</div>}</>;
+}
+
 function Reports({profile}){
  const manager=isManagerRole(profile.role);
  const [mode,Mode]=useState('day'),[from,From]=useState(localDate()),[to,To]=useState(localDate()),[month,Month]=useState(localDate().slice(0,7)),[section,Section]=useState('all');
@@ -584,7 +636,7 @@ useEffect(()=>{
  const onBack=()=>{
   const route=routeRef.current;
   if(route.modal){M(false);return}
-  if(route.page==='documents'||route.page==='operations'){window.dispatchEvent(new Event('romansiah:back-inner'));return}
+  if(route.page==='documents'||route.page==='operations'||route.page==='cashboxes'){window.dispatchEvent(new Event('romansiah:back-inner'));return}
   if(route.page!=='home'){T('home');A(null);return}
   if(route.active){A(null);return}
  };
@@ -681,7 +733,7 @@ return <div className="app"><aside className="sidebar"><div className="sidebrand
  </div>
  </section>
  <section className="dashboard-kpis" aria-label="ملخص مؤشرات العمل">
-  <div className="dashboard-kpi cash"><span className="dashboard-kpi-icon"><Wallet/></span><div><small>أرصدة الصناديق</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.cashBalance.toLocaleString('en-US')}</b><em>{dashboardStats.cashboxCount} صناديق · رصيد فوري</em></div></div>
+  <button type="button" className="dashboard-kpi cash cashbox-kpi-button" onClick={()=>T('cashboxes')}><span className="dashboard-kpi-icon"><Wallet/></span><div><small>أرصدة الصناديق</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.cashBalance.toLocaleString('en-US')}</b><em>{dashboardStats.cashboxCount} صناديق · اضغط لعرض التفاصيل</em></div></button>
   <div className="dashboard-kpi delivery"><span className="dashboard-kpi-icon"><Bike/></span><div><small>طلبات التوصيل</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.deliveryCount.toLocaleString('en-US')}</b><em>طلبات اليوم</em></div></div>
   <div className="dashboard-kpi purchase"><span className="dashboard-kpi-icon"><ReceiptText/></span><div><small>أصناف الشراء</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.purchaseCount.toLocaleString('en-US')}</b><em>أصناف اليوم</em></div></div>
   <div className="dashboard-kpi requested"><span className="dashboard-kpi-icon"><ClipboardList/></span><div><small>أصناف البضاعة المطلوبة</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.requestedCount.toLocaleString('en-US')}</b><em>أصناف اليوم</em></div></div>
@@ -692,6 +744,7 @@ return <div className="app"><aside className="sidebar"><div className="sidebrand
 </div>}
 {page==='module'&&current&&active!=='problems'&&<><div className="page-title"><div><small>إدارة العمليات</small><h1>{current.title}</h1><p>{current.desc}</p></div><button className="primary add" onClick={()=>M(true)}><Plus/> {active==='violations'?'إنشاء مخالفة جديدة':active==='warehouse'?'طلب بضاعة':'إنشاء عملية'}</button></div><div className="toolbar"><div className="search"><Search/><input value={query} onChange={e=>Q(e.target.value)} placeholder="ابحث في السجلات…"/></div><button className="soft" onClick={()=>load(active)}><RefreshCw/> تحديث</button></div><section className="records"><div className="records-head"><b>آخر العمليات</b><small>{filtered.length} سجل</small></div>{filtered.length===0?<div className="empty"><ClipboardList/><b>لا توجد سجلات بعد</b><small>{active==='violations'?'سجّل أول مخالفة لتبدأ المتابعة والمعالجة.':'ابدأ بإضافة أول عملية في هذا القسم.'}</small><button className="soft" onClick={()=>M(true)}><Plus/> {active==='violations'?'تسجيل مخالفة':'إضافة عملية'}</button></div>:active==='violations'?<div className="violations-list">{filtered.map(r=><article className="violation-card" key={r.id}><div className="violation-card-top"><span className="violation-mark"><ShieldCheck/></span><div className="violation-main"><b>{r.violator_name||r.subject}</b><small>{r.violation_type||'مخالفة'} · {r.location||'القسم غير محدد'} · {new Date(r.created_at).toLocaleString('ar-YE')}</small></div><span className={'severity-pill severity-'+(r.severity||'متوسطة')}>{r.severity||'متوسطة'}</span></div><p>{r.description}</p><div className="violation-card-foot"><span className="status">{labels[r.status]||'مفتوحة'}</span><label>تحديث الحالة<select value={r.status||'open'} onChange={e=>updateViolationStatus(r,e.target.value)}><option value="open">مفتوحة</option><option value="reviewing">قيد المراجعة</option><option value="resolved">تمت المعالجة</option><option value="dismissed">مغلقة</option></select></label>{r.attachment_path&&<button className="soft" onClick={async()=>{const {data,error}=await supabase.storage.from('violation-evidence').createSignedUrl(r.attachment_path,300);if(error)X('تعذر فتح الدليل: '+error.message);else window.open(data.signedUrl,'_blank','noopener,noreferrer')}}><FileText/> عرض الدليل</button>}</div></article>)}</div>:filtered.map(r=><div className="record" key={r.id}><FileText/><div><b>{r.subject||r.customer_name||(active==='warehouse'?'طلب مخزون':'عملية '+r.id.slice(0,7))}</b><small>{new Date(r.created_at).toLocaleDateString('ar-YE')} · {r.notes||r.description||'بدون ملاحظات'}</small></div><span className="status">{labels[r.status]||r.status||'جديد'}</span>{r.total>0&&<b>{Number(r.total).toLocaleString('en-US')}</b>}</div>)}</section></>}
 {page==='documents'&&canAccess('documents')&&<Documents profile={profile}/>}
+{page==='cashboxes'&&canAccess('reports')&&<CashboxBalances profile={profile}/>}
 {page==='wallets'&&isManagerRole(profile.role)&&<WalletHub profile={profile}/>}\n{page==='module'&&active==='problems'&&<ProblemSolutions profile={profile}/>}
 {page==='file'&&<FileCenter profile={profile} logout={logout}/>}
 {page==='operations'&&canAccess(active)&&<Operations type={active} profile={profile}/>}
