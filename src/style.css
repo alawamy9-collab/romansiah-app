@@ -1987,3 +1987,5 @@ tr:nth-child(even) td{background:#fbfdfb}
 .purchase-upload-track{height:9px;overflow:hidden;border-radius:99px;background:#e2eae4}
 .purchase-upload-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3d8c61,#76b88a);transition:width .18s ease}
 @media(max-width:600px){.purchase-header-actions{width:100%;display:grid;grid-template-columns:1fr}.purchase-header-actions button{width:100%;justify-content:center}}
+
+.dashboard-kpi-action{width:100%;font:inherit;color:inherit;text-align:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}.dashboard-kpi-action:focus-visible{outline:3px solid #d6b66e;outline-offset:3px}.dashboard-kpi-action:active{transform:scale(.985)}
