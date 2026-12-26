@@ -80,21 +80,23 @@ jobs:
           p.write_text(content)
           PY
 
-      - name: Enable runtime permissions for microphone, camera and media
+      - name: Enable Android notification and runtime permissions
         run: |
           python - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           content = p.read_text()
-          permissions = """    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.CAMERA" />
-              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-              <uses-feature android:name="android.hardware.camera" android:required="false" />
-          """
-          if "android.permission.RECORD_AUDIO" not in content:
-              content = content.replace("<application", permissions + "\n    <application", 1)
+          permissions = [
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '    <uses-permission android:name="android.permission.CAMERA" />',
+              '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
+              '    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />',
+              '    <uses-feature android:name="android.hardware.camera" android:required="false" />',
+          ]
+          missing = [item for item in permissions if item.split('android:name="')[1].split('"')[0] not in content]
+          if missing:
+              content = content.replace("<application", "\\n".join(missing) + "\\n    <application", 1)
               p.write_text(content)
           PY
 
