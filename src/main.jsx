@@ -117,7 +117,7 @@ function FileCenter({profile,logout}){
    const {error:itemPermissionError}=await supabase.rpc('save_user_item_permissions',{p_user_id:data.user_id,p_permissions:buildItemPermissionDefaults(permissionPayload.filter(x=>x.can_access).map(x=>x.section_key))});
    if(itemPermissionError)throw itemPermissionError;
    Success('تم إنشاء المستخدم. اسم الدخول: '+phoneClean);
-   NewUser({full_name:'',username:'',password:'',role:'employee'});NewUserPermissions(['delivery','nutrition','warehouse','violations','documents','reports']);AddingUser(false);await refresh();
+   NewUser({full_name:'',username:'',password:'',role:'employee'});NewUserPermissions(['delivery','nutrition','warehouse','violations','problems','documents','reports']);AddingUser(false);await refresh();
   }catch(e){ErrorMsg(e.message||'تعذر إنشاء المستخدم')}
   finally{Busy(false)}
  }
@@ -232,8 +232,8 @@ function Documents({profile}){
    if(upErr)throw upErr;
    const {error:dbErr}=await supabase.from('invoices').update({purchase_receipt_path:path}).eq('id',invoiceId).eq('branch_id',profile.branch_id).eq('invoice_type','purchase');
    if(dbErr){await supabase.storage.from('purchase-invoices').remove([path]);throw dbErr}
-   Success('تم حفظ صورة فاتورة الشراء');await loadPurchaseInvoices();
-  }catch(e){ErrorMsg(e.message||'تعذر حفظ صورة الفاتورة')}finally{Busy(false)}
+   Success('تم حفظ صورة فاتورة الشراء');await loadPurchaseInvoices();return true;
+  }catch(e){ErrorMsg(e.message||'تعذر حفظ صورة الفاتورة');return false}finally{Busy(false)}
  }
  async function openPurchaseReceipt(path){
   const {data,error}=await supabase.storage.from('purchase-invoices').createSignedUrl(path,300);
@@ -251,7 +251,7 @@ function Documents({profile}){
     p_items:purchaseItems.map(x=>({item_name:x.item_name,quantity:Number(normalizePurchaseNumber(x.quantity)),unit:x.unit,unit_price:Number(x.unit_price)}))
    });
    if(error)throw error;
-   if(purchaseReceiptFile&&data?.id)await uploadPurchaseReceipt(data.id,purchaseReceiptFile);
+   if(purchaseReceiptFile&&data?.id){const imageSaved=await uploadPurchaseReceipt(data.id,purchaseReceiptFile);if(!imageSaved)throw new Error('لم تُحفظ صورة الفاتورة، أعد المحاولة')}
    Success('تم حفظ الأصناف في فاتورة اليوم رقم '+(data?.invoice_number||''));
    PurchaseItems([]);PurchaseSearch('');PurchaseReceiptFile(null);
    await loadPurchaseInvoices();await loadDailyPurchaseInvoice(purchaseDate);DV('purchases');
