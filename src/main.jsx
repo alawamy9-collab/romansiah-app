@@ -737,7 +737,91 @@ async function loadDashboardStats(){
 }
 async function markNotificationRead(id){const {error}=await supabase.from('user_notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('recipient_id',profile.id);if(!error)Notifications(old=>old.map(n=>n.id===id?{...n,read_at:new Date().toISOString()}:n))}
 async function markAllNotificationsRead(){const {error}=await supabase.from('user_notifications').update({read_at:new Date().toISOString()}).eq('recipient_id',profile.id).is('read_at',null);if(!error)Notifications(old=>old.map(n=>({...n,read_at:n.read_at||new Date().toISOString()})))}
-useEffect(()=>{if(!profile?.id||!session?.user?.id)return;let active=true;let channel;const startNotifications=async()=>{try{if(CapacitorApp&&window.Capacitor?.isNativePlatform?.()){let permission=await LocalNotifications.checkPermissions();if(permission.display!=='granted')permission=await LocalNotifications.requestPermissions();if(permission.display==='granted'){await LocalNotifications.createChannel({id:'romansiah_operations_v1',name:'إشعارات عمليات الرومانسية',description:'تنبيهات العمليات الجديدة في المطعم',importance:5,visibility:1,sound:'romansiah_notification',vibration:true});}}}catch(e){console.warn('Notification permission/channel:',e)}if(!active)return;loadNotifications();channel=supabase.channel('user-notifications-'+profile.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'user_notifications',filter:'recipient_id=eq.'+profile.id},async payload=>{const n=payload.new;Notifications(old=>[n,...old].slice(0,30));Z(n.title+' · '+n.body);setTimeout(()=>Z(''),4500);try{if(window.Capacitor?.isNativePlatform?.()){const permission=await LocalNotifications.checkPermissions();if(permission.display==='granted')await LocalNotifications.schedule({notifications:[{id:Math.floor(Date.now()%2147483000),title:n.title||'الرومانسية',body:n.body||'لديك إشعار جديد',channelId:'romansiah_operations_v1',schedule:{at:new Date(Date.now()+500)}}]})}}catch(e){console.warn('Local notification:',e)}}).subscribe()};startNotifications();return()=>{active=false;if(channel)supabase.removeChannel(channel)}},[profile?.id,session?.user?.id]);
+useEffect(()=>{
+ if(!profile?.id||!session?.user?.id)return;
+ let active=true,channel=null,pollTimer=null,initialized=false;
+ const seenIds=new Set();
+ const deliverNotification=async n=>{
+  Notifications(old=>[n,...old.filter(x=>x.id!==n.id)].slice(0,30));
+  Z((n.title||'إشعار جديد')+' · '+(n.body||''));
+  setTimeout(()=>Z(''),4500);
+  try{
+   if(window.Capacitor?.isNativePlatform?.()){
+    const permission=await LocalNotifications.checkPermissions();
+    if(permission.display==='granted'){
+     await LocalNotifications.schedule({notifications:[{
+      id:Math.floor(Date.now()%2147483000),
+      title:n.title||'الرومانسية',
+      body:n.body||'لديك إشعار جديد',
+      channelId:'romansiah_operations_v1',
+      schedule:{at:new Date(Date.now()+500)}
+     }]});
+    }
+   }
+  }catch(e){console.warn('Local notification delivery:',e)}
+ };
+ const syncNotifications=async()=>{
+  const {data,error}=await supabase.from('user_notifications')
+   .select('id,title,body,created_at,read_at')
+   .eq('recipient_id',profile.id)
+   .order('created_at',{ascending:false}).limit(30);
+  if(!active)return;
+  if(error){console.warn('Notification sync failed:',error.message);return}
+  const rows=data||[];
+  if(initialized){
+   const fresh=rows.filter(n=>!seenIds.has(n.id)).reverse();
+   fresh.forEach(n=>deliverNotification(n));
+  }else{initialized=true}
+  seenIds.clear();
+  rows.forEach(n=>seenIds.add(n.id));
+  Notifications(rows);
+ };
+ const startNotifications=async()=>{
+  try{
+   if(CapacitorApp&&window.Capacitor?.isNativePlatform?.()){
+    let permission=await LocalNotifications.checkPermissions();
+    if(permission.display!=='granted')permission=await LocalNotifications.requestPermissions();
+    if(permission.display==='granted'){
+     await LocalNotifications.createChannel({
+      id:'romansiah_operations_v1',
+      name:'إشعارات عمليات الرومانسية',
+      description:'تنبيهات العمليات الجديدة في المطعم',
+      importance:5,visibility:1,sound:'romansiah_notification',vibration:true
+     });
+    }
+   }
+  }catch(e){console.warn('Notification permission/channel:',e)}
+  if(!active)return;
+  await syncNotifications();
+  channel=supabase.channel('user-notifications-'+profile.id)
+   .on('postgres_changes',{
+    event:'INSERT',schema:'public',table:'user_notifications',
+    filter:'recipient_id=eq.'+profile.id
+   },payload=>{
+    const n=payload.new;
+    if(!n?.id||seenIds.has(n.id))return;
+    seenIds.add(n.id);
+    deliverNotification(n);
+   })
+   .subscribe((status,error)=>{
+    if(status!=='SUBSCRIBED')console.warn('Notifications Realtime status:',status,error||'');
+    else console.info('Notifications Realtime connected for user:',profile.id);
+   });
+  // Polling fallback: catches notifications if Realtime disconnects or misses an event.
+  pollTimer=setInterval(syncNotifications,12000);
+ };
+ const onFocus=()=>{if(document.visibilityState==='visible')syncNotifications()};
+ window.addEventListener('focus',onFocus);
+ document.addEventListener('visibilitychange',onFocus);
+ startNotifications();
+ return()=>{
+  active=false;
+  if(pollTimer)clearInterval(pollTimer);
+  window.removeEventListener('focus',onFocus);
+  document.removeEventListener('visibilitychange',onFocus);
+  if(channel)supabase.removeChannel(channel);
+ };
+},[profile?.id,session?.user?.id]);
 useEffect(()=>{if(!profile?.branch_id||!session?.user?.id)return;loadDashboardStats();const timer=setInterval(loadDashboardStats,60000);return()=>clearInterval(timer)},[profile?.branch_id,session?.user?.id]);
 async function load(id){if(sectionPermissions.find(x=>x.section_key===id)?.can_access===false){X('ليس لديك صلاحية لاستخدام هذا القسم');return}if(id==='problems'){A(id);T('module');Q('');return}A(id);T('module');Q('');let table=id==='warehouse'?'stock_requests':id==='violations'?'violations':'invoices';let q=supabase.from(table).select('*').eq('branch_id',profile.branch_id).order('created_at',{ascending:false}).limit(100);if(id==='delivery'||id==='nutrition')q=q.eq('invoice_type',id);const{data,error}=await q;R(data||[]);if(error)X('تعذر تحميل السجلات: '+error.message)}
 async function save(e){
