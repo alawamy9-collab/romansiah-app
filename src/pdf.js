@@ -16,8 +16,8 @@ export async function shareElementAsPdf(element, { filename = 'تقرير الر
   const date = localToday();
   const reportTitle = String(title || 'تقرير الرومانسية');
   const reportName = String(filename || reportTitle).normalize('NFC')
-    .replace(/[^\\p{L}\\p{N}_-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'تقرير';
-  const safe = reportName.endsWith(date) ? reportName : reportName + '-' + date;
+    .replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'تقرير';
+  const safe = reportName;
 
   // Build a standalone printable report rather than capturing the app screen.
   const root = document.createElement('div');
