@@ -48,10 +48,12 @@ jobs:
 
       - name: Add Android platform when missing
         run: |
-          if [ ! -d android ]; then
+          if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            echo "Android folder is incomplete; regenerating the Capacitor Android platform."
+            rm -rf android
             npx cap add android
           else
-            echo "Android platform already exists; reusing the checked-in project."
+            echo "Android platform is ready; reusing the checked-in project."
           fi
 
       - name: Declare wallet apps for Android package visibility
