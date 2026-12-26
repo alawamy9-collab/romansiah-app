@@ -22,7 +22,8 @@
     "@capacitor/share": "^7.0.2",
     "html2canvas": "^1.4.1",
     "jspdf": "^3.0.4",
-    "@capacitor/app-launcher": "^7.0.4"
+    "@capacitor/app-launcher": "^7.0.4",
+    "@capacitor/app": "^7.0.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
