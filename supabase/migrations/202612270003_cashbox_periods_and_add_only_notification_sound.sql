@@ -22,13 +22,13 @@ begin
   if tg_op='DELETE' then row_data:=to_jsonb(old); else row_data:=to_jsonb(new); end if;
   branch_key:=nullif(row_data->>'branch_id','')::uuid;
   actor_id:=coalesce(
-    auth.uid(),
     nullif(row_data->>'created_by','')::uuid,
     nullif(row_data->>'reported_by','')::uuid,
     nullif(row_data->>'requested_by','')::uuid,
     nullif(row_data->>'received_by','')::uuid,
     nullif(row_data->>'updated_by','')::uuid,
-    nullif(row_data->>'approved_by','')::uuid
+    nullif(row_data->>'approved_by','')::uuid,
+    auth.uid()
   );
 
   if tg_table_name='invoices' then
