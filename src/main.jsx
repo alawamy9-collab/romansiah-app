@@ -363,7 +363,7 @@ function Documents({profile,initialView='home'}){
    const {data,error}=await supabase.rpc(rpcName,rpcArgs);
    if(error)throw error;
    Success('تمت إضافة المستفيد إلى سند '+(voucherType==='payment'?'الصرف':'القبض')+' المتعدد رقم '+data.voucher_number);
-   const receiptData={type:voucherType==='payment'?'سند صرف متعدد':'سند قبض متعدد',number:data.voucher_number,date:issueDate,party:party.trim(),amount:Number(amount),description:description.trim(),method:payMethod==='bank'?'تحويل بنكي':'نقداً',box:cashBoxName};
+   const receiptData={type:voucherType==='payment'?'سند صرف متعدد':'سند قبض متعدد',number:data.voucher_number,date:issueDate,party:party.trim(),amount:Number(amount),description:description.trim(),method:payMethod==='bank'?'تحويل بنكي':'نقداً',box:'صندوق '+(voucherCashBoxes.find(x=>x.id===targetCashBoxId)?.name||cashBoxName)};
    Party('');Amount('');Description('');Show(false);await refresh();
    if(shouldPrint){
     try{await printVoucherThermal(receiptData,profile);Success('تمت الإضافة وطباعة سند المستفيد بنجاح')}
