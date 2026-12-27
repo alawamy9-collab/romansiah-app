@@ -722,10 +722,10 @@ function StocktakeReports({profile}){
  const filtered=reports.filter(r=>r.report_date>=from&&r.report_date<=to&&(!search||r.lines.some(x=>(x.department+' '+x.statement+' '+(x.notes||'')).includes(search))));
  const updateLine=(i,key,value)=>Lines(old=>old.map((x,j)=>i===j?{...x,[key]:value}:x));
  return <div className="stocktake-page">
-  <div className="page-title"><div><small>إدارة المخزون والمتابعة</small><h1>تقارير جرد الأقسام</h1><p>إنشاء تقارير الجرد وحفظ بيانات كل قسم والرجوع إليها لاحقاً.</p></div><button className="soft" onClick={refresh}><RefreshCw/> تحديث</button></div>
+  <div className="page-title"><div><small>إدارة المخزون والمتابعة</small><h1>تقارير جرد الأقسام</h1><p>إنشاء تقارير الجرد وحفظ بيانات كل قسم والرجوع إليها لاحقاً.</p></div>{permissions.view&&<button className="soft" onClick={refresh}><RefreshCw/> تحديث</button>}</div>
   <div className="modules stocktake-menu">
-   {permissions.create&&<button className={'module '+(view==='create'?'stocktake-active':'')} onClick={()=>{View('create');Selected(null);Message('')}}><span className="module-icon orange"><Plus/></span><span className="module-text"><b>إنشاء تقرير</b><small>إدخال تاريخ الجرد وبيانات الأقسام</small></span><ChevronLeft/></button>
-   <button className={'module '+(view==='list'?'stocktake-active':'')} onClick={()=>{View('list');Selected(null);Message('');refresh()}}><span className="module-icon red"><ClipboardList/></span><span className="module-text"><b>تقارير الأقسام</b><small>استعراض التقارير المحفوظة وتفاصيلها</small></span><ChevronLeft/></button>
+   {permissions.create&&<button className={'module '+(view==='create'?'stocktake-active':'')} onClick={()=>{View('create');Selected(null);Message('')}}><span className="module-icon orange"><Plus/></span><span className="module-text"><b>إنشاء تقرير</b><small>إدخال تاريخ الجرد وبيانات الأقسام</small></span><ChevronLeft/></button>}
+   {permissions.view&&<button className={'module '+(view==='list'?'stocktake-active':'')} onClick={()=>{View('list');Selected(null);Message('');refresh()}}><span className="module-icon red"><ClipboardList/></span><span className="module-text"><b>تقارير الأقسام</b><small>استعراض التقارير المحفوظة وتفاصيلها</small></span><ChevronLeft/></button>}
   </div>
   {message&&<div className="alert stocktake-message">{message}</div>}
   {view==='home'&&<div className="empty-state"><ClipboardList/><b>اختر إحدى الأيقونتين للمتابعة</b><span>{permissions.create||permissions.view?'يمكنك إنشاء تقرير جديد أو استعراض التقارير السابقة.':'لا توجد لديك صلاحيات لهذا القسم.'}</span></div>}
