@@ -733,6 +733,9 @@ useEffect(()=>{
  let active=true,channel=null,pollTimer=null,initialized=false,pushRegistrationListener=null,pushErrorListener=null;
  const seenIds=new Set();
  const deliverNotification=async n=>{
+  // Sound is reserved strictly for newly created records; edits and deletions stay silent.
+  const playSound=n.operation_type==='INSERT'&&n.sound_enabled===true;
+  n={...n,sound_enabled:playSound};
   Notifications(old=>[n,...old.filter(x=>x.id!==n.id)].slice(0,30));
   Z((n.title||'إشعار جديد')+' · '+(n.body||''));
   setTimeout(()=>Z(''),4500);
@@ -744,8 +747,8 @@ useEffect(()=>{
       id:Math.floor(Date.now()%2147483000),
       title:n.title||'الرومانسية',
       body:n.body||'لديك إشعار جديد',
-      channelId:n.sound_enabled?'romansiah_operations_add_v4':'romansiah_operations_silent_v4',
-      ...(n.sound_enabled?{sound:'romansiah_signature_notification'}:{}) ,
+      channelId:playSound?'romansiah_operations_add_v4':'romansiah_operations_silent_v4',
+      ...(playSound?{sound:'romansiah_signature_notification'}:{}),
       smallIcon:'ic_launcher',
       schedule:{at:new Date(Date.now()+500)}
      }]});
