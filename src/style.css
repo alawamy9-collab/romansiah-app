@@ -2042,3 +2042,42 @@ tr:nth-child(even) td{background:#fbfdfb}
 .stock-line-fields label{display:grid;gap:5px;font-size:11px}
 .stock-line-fields .modal-actions{grid-column:1/-1}
 @media(max-width:650px){.structured-data-table{font-size:11px}.structured-data-table th,.structured-data-table td{padding:8px 7px}.table-action-stack{min-width:100px}.structured-table-wrap{margin-inline:-2px}}
+
+
+.stocktake-page{display:grid;gap:18px}
+.stocktake-menu{grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 0 4px}
+.stocktake-active{outline:2px solid var(--accent,#b85b2a);background:rgba(190,100,48,.06)}
+.stocktake-form,.stocktake-list{background:var(--surface,#fff);border:1px solid var(--line,#e6e1dc);border-radius:18px;padding:18px;box-shadow:0 8px 24px rgba(35,25,15,.04)}
+.stocktake-form-head,.stocktake-detail-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+.stocktake-form-head h2,.stocktake-detail-head h2{margin:5px 0;font-size:21px}
+.stocktake-form-head small,.stocktake-detail-head small{color:var(--muted,#777)}
+.stocktake-form-head label,.stocktake-filters label{display:grid;gap:7px;font-weight:700;font-size:13px}
+.stocktake-form-head input,.stocktake-filters input,.stocktake-table input,.stocktake-table select{min-width:0;width:100%;border:1px solid var(--line,#ddd);border-radius:9px;padding:10px;background:var(--surface,#fff);color:var(--text,#222);font:inherit}
+.stocktake-table-wrap{width:100%;overflow:auto}
+.stocktake-table{width:100%;border-collapse:collapse;min-width:680px}
+.stocktake-table th,.stocktake-table td{border:1px solid var(--line,#d8d3cd);padding:10px;text-align:right;vertical-align:middle}
+.stocktake-table th{background:rgba(190,100,48,.1);font-weight:800}
+.stocktake-table td:first-child{width:18%}
+.stocktake-table td:nth-child(2){width:43%}
+.stocktake-table td:nth-child(3){width:34%}
+.stocktake-actions,.stocktake-card-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px}
+.stocktake-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.stocktake-search{grid-column:auto}
+.stocktake-report-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.stocktake-report-card{border:1px solid var(--line,#e6e1dc);border-radius:14px;padding:15px;background:var(--surface,#fff)}
+.stocktake-report-card-head{display:flex;justify-content:space-between;align-items:center}
+.stocktake-report-card-head small{color:var(--muted,#777)}
+.stocktake-report-card-head h3{margin:5px 0}
+.stocktake-report-card-head>span{background:rgba(190,100,48,.1);padding:5px 9px;border-radius:20px;font-size:12px}
+.stocktake-report-card p{font-size:13px;color:var(--muted,#777)}
+.stocktake-preview-lines{display:grid;gap:7px;margin-top:12px}
+.stocktake-preview-lines>div{display:grid;grid-template-columns:105px 1fr;gap:8px;font-size:13px;border-bottom:1px dashed var(--line,#ddd);padding-bottom:7px}
+.stocktake-preview-lines span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stocktake-detail-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:1000;display:grid;place-items:center;padding:18px}
+.stocktake-detail{background:var(--surface,#fff);color:var(--text,#222);border-radius:18px;padding:20px;width:min(900px,100%);max-height:88vh;overflow:auto;box-shadow:0 18px 60px rgba(0,0,0,.2)}
+.stocktake-detail-head p{margin:5px 0;color:var(--muted,#777);font-size:13px}
+.stocktake-detail>.primary{margin-top:16px}
+.stocktake-message{margin:0}
+.stocktake-page .empty-state{min-height:160px;display:grid;place-items:center;align-content:center;gap:9px;color:var(--muted,#777);text-align:center}
+.stocktake-page .empty-state svg{width:30px;height:30px}
+@media(max-width:700px){.stocktake-menu{grid-template-columns:1fr}.stocktake-form-head{align-items:stretch;flex-direction:column}.stocktake-filters{grid-template-columns:1fr 1fr}.stocktake-search{grid-column:1/-1}.stocktake-form,.stocktake-list{padding:12px}.stocktake-actions{align-items:stretch;flex-direction:column}.stocktake-actions button{width:100%}}
