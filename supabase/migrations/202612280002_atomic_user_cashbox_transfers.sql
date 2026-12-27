@@ -44,7 +44,7 @@ begin
    for update;
   if not found then raise exception 'صندوق المستخدم المستفيد غير موجود أو غير مفعل في هذا الفرع'; end if;
 
-  select p into v_receiver from public.profiles p
+  select * into v_receiver from public.profiles p
    where p.cash_box_id = v_receiver_box.id and p.branch_id = v_profile.branch_id and p.is_active = true
    order by p.created_at nulls last limit 1;
   if not found then raise exception 'لا يوجد مستخدم نشط مرتبط بالصندوق المستفيد'; end if;
