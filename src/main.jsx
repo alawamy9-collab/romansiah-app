@@ -679,7 +679,7 @@ function WalletHub({profile}){
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
  const departments=['البروست','الشاورما','الشواية','الفلافل','المضغوط','الرز الأبيض','المشكلات','المحروقات','المطبق','العصائر','الكاونتر'];
- const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'البروست',statement:'',notes:''}]);
+ const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'البروست',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
  async function refresh(){
@@ -710,7 +710,7 @@ function StocktakeReports({profile}){
    const payload=valid.map((x,i)=>({report_id:head.id,line_number:i+1,department:x.department,statement:x.statement,notes:x.notes||null}));
    const {error:lineError}=await supabase.from('stocktake_department_report_lines').insert(payload);
    if(lineError){await supabase.from('stocktake_department_reports').delete().eq('id',head.id);throw lineError}
-   Message('تم إنشاء تقرير الجرد وحفظه بنجاح');Lines([{department:'البروست',statement:'',notes:''}]);View('list');await refresh();
+   Message('تم إنشاء تقرير الجرد وحفظه بنجاح');Lines([{department:'البروست',statement:'',notes:'',editing:true}]);View('list');await refresh();
   }catch(e){Message(e.message||'تعذر حفظ التقرير')}finally{Busy(false)}
  }
  async function deleteReport(report){
@@ -725,16 +725,16 @@ function StocktakeReports({profile}){
  const updateLine=(i,key,value)=>Lines(old=>old.map((x,j)=>i===j?{...x,[key]:value}:x));
  return <div className="stocktake-page">
   <div className="page-title"><div><small>إدارة المخزون والمتابعة</small><h1>تقارير المطبخ</h1><p>إنشاء تقارير الجرد وحفظ بيانات كل قسم والرجوع إليها لاحقاً.</p></div>{permissions.view&&<button className="soft" onClick={refresh}><RefreshCw/> تحديث</button>}</div>
-  <div className="modules stocktake-menu">
-   {permissions.create&&<button className={'module '+(view==='create'?'stocktake-active':'')} onClick={()=>{View('create');Selected(null);Message('')}}><span className="module-icon orange"><Plus/></span><span className="module-text"><b>إنشاء تقرير</b><small>إدخال تاريخ الجرد وبيانات الأقسام</small></span><ChevronLeft/></button>}
-   {permissions.view&&<button className={'module '+(view==='list'?'stocktake-active':'')} onClick={()=>{View('list');Selected(null);Message('');refresh()}}><span className="module-icon red"><ClipboardList/></span><span className="module-text"><b>تقارير الأقسام</b><small>استعراض التقارير المحفوظة وتفاصيلها</small></span><ChevronLeft/></button>}
-  </div>
+  {view==='home'&&<div className="modules stocktake-menu">
+   {permissions.create&&<button className="module" onClick={()=>{View('create');Selected(null);Message('')}}><span className="module-icon orange"><Plus/></span><span className="module-text"><b>إنشاء تقرير</b><small>إدخال تاريخ الجرد وبيانات الأقسام</small></span><ChevronLeft/></button>}
+   {permissions.view&&<button className="module" onClick={()=>{View('list');Selected(null);Message('');refresh()}}><span className="module-icon red"><ClipboardList/></span><span className="module-text"><b>تقارير الأقسام</b><small>استعراض التقارير المحفوظة وتفاصيلها</small></span><ChevronLeft/></button>}
+  </div>}
   {message&&<div className="alert stocktake-message">{message}</div>}
   {view==='home'&&<div className="empty-state"><ClipboardList/><b>اختر إحدى الأيقونتين للمتابعة</b><span>{permissions.create||permissions.view?'يمكنك إنشاء تقرير جديد أو استعراض التقارير السابقة.':'لا توجد لديك صلاحيات لهذا القسم.'}</span></div>}
   {view==='create'&&permissions.create&&<form className="stocktake-form" onSubmit={saveReport}>
    <div className="stocktake-form-head"><div><small>نموذج جرد الأقسام</small><h2>إنشاء تقرير جديد</h2></div><label>تاريخ التقرير<input type="date" required value={reportDate} onChange={e=>ReportDate(e.target.value)}/></label></div>
-   <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>القسم</th><th>البيان</th><th>الملاحظات</th><th></th></tr></thead><tbody>{lines.map((line,i)=><tr key={i}><td><select value={line.department} onChange={e=>updateLine(i,'department',e.target.value)}><option value="">اختر القسم</option>{departments.map(d=><option key={d}>{d}</option>)}</select></td><td><input value={line.statement} onChange={e=>updateLine(i,'statement',e.target.value)} placeholder="اكتب البيان"/></td><td><input value={line.notes} onChange={e=>updateLine(i,'notes',e.target.value)} placeholder="الملاحظات"/></td><td><button type="button" className="icon-button" aria-label="حذف السطر" onClick={()=>Lines(old=>old.filter((_,j)=>j!==i))}><Trash2/></button></td></tr>)}</tbody></table></div>
-   <div className="stocktake-actions"><button type="button" className="soft" onClick={()=>Lines(old=>[...old,{department:'',statement:'',notes:''}])}><Plus/> إضافة سطر</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ التقرير'}</button></div>
+   <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>القسم</th><th>البيان</th><th>الملاحظات</th><th></th></tr></thead><tbody>{lines.map((line,i)=><tr key={i}><td><select disabled={!line.editing} value={line.department} onChange={e=>updateLine(i,'department',e.target.value)}><option value="">اختر القسم</option>{departments.map(d=><option key={d}>{d}</option>)}</select></td><td><input disabled={!line.editing} value={line.statement} onChange={e=>updateLine(i,'statement',e.target.value)} placeholder="اكتب البيان"/></td><td><input disabled={!line.editing} value={line.notes} onChange={e=>updateLine(i,'notes',e.target.value)} placeholder="الملاحظات"/></td><td><div className="stocktake-row-actions"><button type="button" className="icon-button" aria-label="تعديل السطر" title="تعديل" disabled={line.editing} onClick={()=>updateLine(i,'editing',true)}><Pencil/></button><button type="button" className="icon-button" aria-label="حفظ السطر" title="حفظ" disabled={!line.editing} onClick={()=>updateLine(i,'editing',false)}><Check/></button><button type="button" className="icon-button" aria-label="حذف السطر" title="حذف" onClick={()=>Lines(old=>old.filter((_,j)=>j!==i))}><Trash2/></button></div></td></tr>)}</tbody></table></div>
+   <div className="stocktake-actions"><button type="button" className="soft" onClick={()=>Lines(old=>[...old,{department:'',statement:'',notes:'',editing:true}])}><Plus/> إضافة سطر</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ التقرير'}</button></div>
   </form>}
   {view==='list'&&permissions.view&&<section className="stocktake-list">
    <div className="stocktake-filters"><label>من تاريخ<input type="date" value={from} onChange={e=>From(e.target.value)}/></label><label>إلى تاريخ<input type="date" value={to} onChange={e=>To(e.target.value)}/></label><label className="stocktake-search">بحث<input value={search} onChange={e=>SearchText(e.target.value)} placeholder="القسم أو البيان أو الملاحظات"/></label></div>
