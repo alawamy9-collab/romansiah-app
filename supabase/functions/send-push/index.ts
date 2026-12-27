@@ -100,8 +100,8 @@ Deno.serve(async (request) => {
             android:{
               priority:"high",
               notification:{
-                channel_id:playSound?"romansiah_operations_add_v4":"romansiah_operations_silent_v4",
-                ...(playSound?{sound:"romansiah_signature_notification",default_sound:false}:{default_sound:false}),
+                channel_id:playSound?"romansiah_operations_add_v5":"romansiah_operations_silent_v5",
+                ...(playSound?{sound:"romansiah_notification",default_sound:false}:{default_sound:false}),
               },
             },
             data:{notification_id:String(notification.id || ""),click_action:"FLUTTER_NOTIFICATION_CLICK"},
