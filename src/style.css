@@ -2024,3 +2024,21 @@ tr:nth-child(even) td{background:#fbfdfb}
 @media(max-width:650px){.stock-section-switches{grid-template-columns:1fr;gap:9px}.stock-section-card{min-height:76px;padding:12px 13px}.invoice-note-field textarea{font-size:14px}}
 
 .violation-card-amount{display:flex;align-items:center;gap:7px;margin:9px 0 12px;padding:9px 12px;border:1px solid #f0dfdc;border-radius:11px;background:#fff9f7;color:#7e2632;font-size:13px;font-weight:700}.violation-card-amount b{font-size:15px;font-variant-numeric:tabular-nums}
+
+/* Unified structured statements: consistent spreadsheet-style tables */
+.structured-table-wrap{width:100%;overflow-x:auto;border-radius:12px}
+.structured-data-table{width:100%;min-width:680px;border-collapse:collapse;direction:rtl;text-align:right;background:#fff;font-size:12px}
+.structured-data-table th{padding:12px 10px;white-space:nowrap;background:#f4e9e6!important;color:#64212d!important;font-weight:900;border:1px solid #eadbd8!important}
+.structured-data-table td{padding:10px;border:1px solid #eee4e2!important;vertical-align:middle;white-space:normal;line-height:1.65;color:#392f32}
+.structured-data-table tbody tr:nth-child(even) td{background:#fdf9f8}
+.structured-data-table tbody tr:hover td{background:#faf0ed}
+.structured-data-table small.table-subtext{display:block;color:#8b777a;font-size:10px;margin-top:3px}
+.table-total{color:#762536;white-space:nowrap}
+.table-action-stack{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:118px}
+.table-action-stack button,.table-action-stack label{font-size:10px;padding:6px 8px;justify-content:center;white-space:nowrap}
+.table-action-stack input[type=file]{max-width:100%;font-size:9px}
+.stock-data-table{min-width:650px}
+.stock-line-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;min-width:500px}
+.stock-line-fields label{display:grid;gap:5px;font-size:11px}
+.stock-line-fields .modal-actions{grid-column:1/-1}
+@media(max-width:650px){.structured-data-table{font-size:11px}.structured-data-table th,.structured-data-table td{padding:8px 7px}.table-action-stack{min-width:100px}.structured-table-wrap{margin-inline:-2px}}
