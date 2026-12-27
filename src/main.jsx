@@ -167,6 +167,7 @@ function FileCenter({profile,logout}){
 function Documents({profile,initialView='home'}){
  const [documentView,DV]=useState(initialView),[purchaseInvoices,PurchaseInvoices]=useState([]),[purchaseUploadProgress,PurchaseUploadProgress]=useState(null),[showPurchaseImages,ShowPurchaseImages]=useState(false),[purchaseReceiptPreview,PurchaseReceiptPreview]=useState(null);
  const [purchaseSupplier,PurchaseSupplier]=useState(''),[purchaseMode,PurchaseMode]=useState('daily'),[purchaseReceiptFile,PurchaseReceiptFile]=useState(null),[purchaseDate,PurchaseDate]=useState(localDate()),[purchaseCreateDate,PurchaseCreateDate]=useState(localDate()),[purchaseFilterMode,PurchaseFilterMode]=useState('day'),[purchaseFilterFrom,PurchaseFilterFrom]=useState(localDate()),[purchaseFilterTo,PurchaseFilterTo]=useState(localDate()),[purchaseFilterMonth,PurchaseFilterMonth]=useState(localDate().slice(0,7)),[purchaseMethod,PurchaseMethod]=useState('cash'),[purchaseNotes,PurchaseNotes]=useState(''),[purchaseItems,PurchaseItems]=useState([]),[purchaseCatalog,PurchaseCatalog]=useState([]),[purchaseSearch,PurchaseSearch]=useState(''),[purchaseDraftRow,PurchaseDraftRow]=useState({inventory_item_id:'',item_name:'',quantity:'1',unit:'حبة',unit_price:'0'}),[purchaseInlineRows,PurchaseInlineRows]=useState({}),[dailyPurchaseInvoice,DailyPurchaseInvoice]=useState(null),[editingPurchaseLine,EditingPurchaseLine]=useState(null);
+ const purchaseInlineSaving=useRef(new Set());
  const [voucherType,VT]=useState('payment'),[issueDate,ID]=useState(localDate()),[party,Party]=useState(''),[amount,Amount]=useState(''),[description,Description]=useState(''),[payMethod,PM]=useState('cash'),[voiceBusy,VoiceBusy]=useState(false),[voucherCashBoxes,VoucherCashBoxes]=useState([]),[targetCashBoxId,TargetCashBoxId]=useState(profile.cash_box_id||'');
  const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false),[editingLine,EditingLine]=useState(null),[cashBoxName,CashBoxName]=useState('');
  async function refresh(){
@@ -325,10 +326,11 @@ function Documents({profile,initialView='home'}){
   PurchaseInlineRows(old=>({...old,[invoiceId]:{...(old[invoiceId]||{item_name:'',quantity:'',unit:'حبة',unit_price:''}),[key]:String(value)}}));
  }
  async function saveInlinePurchaseLine(invoice,draft){
+  if(purchaseInlineSaving.current.has(invoice.id))return;
   if(!draft||!draft.item_name?.trim()||!draft.quantity?.trim()||draft.unit_price===''||draft.unit_price==null)return;
   const quantity=Number(normalizePurchaseNumber(draft.quantity)),unitPrice=Number(normalizePurchaseNumber(draft.unit_price));
   if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){ErrorMsg('أدخل كمية صحيحة أكبر من صفر وسعر وحدة صحيحاً');return}
-  Busy(true);ErrorMsg('');
+  purchaseInlineSaving.current.add(invoice.id);Busy(true);ErrorMsg('');
   try{
    const {error}=await supabase.rpc('append_or_create_daily_purchase_invoice',{
     p_issue_date:invoice.issue_date,p_payment_method:invoice.payment_method||'cash',p_notes:invoice.notes||'',
@@ -339,7 +341,7 @@ function Documents({profile,initialView='home'}){
    Success('تم حفظ الصنف، أُضيف سطر جديد للمتابعة');
    await loadPurchaseInvoices();
   }catch(e){ErrorMsg('تعذر حفظ الصنف: '+(e.message||'خطأ غير معروف'))}
-  finally{Busy(false)}
+  finally{purchaseInlineSaving.current.delete(invoice.id);Busy(false)}
  }
  async function savePurchaseLineEdit(e){
   e.preventDefault();Busy(true);ErrorMsg('');
