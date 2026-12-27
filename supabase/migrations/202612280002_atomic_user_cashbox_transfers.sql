@@ -9,7 +9,7 @@ create or replace function public.transfer_between_user_cashboxes(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $function$
 declare
   v_profile public.profiles;
