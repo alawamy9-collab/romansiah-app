@@ -200,7 +200,7 @@ function Documents({profile,initialView='home'}){
  async function loadPurchaseInvoices(imagesOnly=showPurchaseImages){
   Busy(true);ErrorMsg('');
   try{
-   let request=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,purchase_kind,total,issue_date,created_at,notes,payment_method,created_by,purchase_receipt_path,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);if(!isManagerRole(profile.role))request=request.eq('created_by',profile.id);
+   let request=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,purchase_kind,total,issue_date,created_at,notes,payment_method,created_by,purchase_kind,purchase_receipt_path,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);if(!isManagerRole(profile.role))request=request.eq('created_by',profile.id);
    const todayDate=localDate();let dateFrom=null,dateTo=todayDate;if(purchaseFilterMode==='day'){dateFrom=purchaseFilterFrom;dateTo=purchaseFilterFrom}else if(purchaseFilterMode==='month'){const y=Number(purchaseFilterMonth.slice(0,4)),m=Number(purchaseFilterMonth.slice(5,7));dateFrom=purchaseFilterMonth+'-01';dateTo=purchaseFilterMonth+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')}else if(purchaseFilterMode==='range'){dateFrom=purchaseFilterFrom;dateTo=purchaseFilterTo}if(dateFrom&&dateFrom>dateTo){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');Busy(false);return}if(dateFrom)request=request.gte('issue_date',dateFrom);request=request.lte('issue_date',dateTo);if(imagesOnly)request=request.not('purchase_receipt_path','is',null);
    const {data,error}=await request;
    if(error)throw error;
@@ -234,7 +234,7 @@ function Documents({profile,initialView='home'}){
   }))
  }
  async function loadDailyPurchaseInvoice(date){
-  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,purchase_kind,total,issue_date,notes,payment_method,created_by,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').eq('issue_date',date).eq('created_by',profile.id).eq('purchase_kind','daily').order('created_at',{ascending:false}).limit(1).maybeSingle();
+  const {data,error}=await supabase.from('invoices').select('id,invoice_number,invoice_type,status,purchase_kind,total,issue_date,notes,payment_method,created_by,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').eq('purchase_kind','daily').eq('issue_date',date).eq('created_by',profile.id).eq('purchase_kind','daily').order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(error){ErrorMsg('تعذر تحميل فاتورة اليوم: '+error.message);return}
   DailyPurchaseInvoice(data||null);
   if(data){PurchaseNotes(data.notes||'');PurchaseMethod(data.payment_method||'cash')}
