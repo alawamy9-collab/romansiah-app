@@ -764,7 +764,8 @@ function StocktakeReports({profile}){
  async function refresh(){
   Busy(true);Message('');
   try{
-   const {data,error}=await supabase.from('stocktake_department_reports').select('id,report_date,created_at,created_by').eq('branch_id',profile.branch_id).order('report_date',{ascending:false}).order('created_at',{ascending:false});
+   if(from>to){Message('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');return}
+   const {data,error}=await supabase.from('stocktake_department_reports').select('id,report_date,created_at,created_by').eq('branch_id',profile.branch_id).gte('report_date',from).lte('report_date',to).order('report_date',{ascending:false}).order('created_at',{ascending:false});
    if(error)throw error;
    const ids=(data||[]).map(x=>x.id);
    const [detail,users]=ids.length?await Promise.all([
@@ -778,7 +779,7 @@ function StocktakeReports({profile}){
   }catch(e){Message(e.message||'تعذر تحميل تقارير الأقسام')}finally{Busy(false)}
  }
  useEffect(()=>{let live=true;(async()=>{if(manager){Permissions({create:true,view:true,deleteOwn:true});return}const [create,view,del]=await Promise.all([supabase.rpc('has_item_permission',{p_section_key:'stocktake_reports',p_item_key:'create_report',p_action_key:'create',p_owner_user_id:profile.id}),supabase.rpc('has_item_permission',{p_section_key:'stocktake_reports',p_item_key:'department_reports',p_action_key:'view',p_owner_user_id:profile.id}),supabase.rpc('has_item_permission',{p_section_key:'stocktake_reports',p_item_key:'department_reports',p_action_key:'delete',p_owner_user_id:profile.id})]);if(live)Permissions({create:create.data===true,view:view.data===true,deleteOwn:del.data===true})})();return()=>{live=false}},[profile.id,profile.role]);
- useEffect(()=>{if(permissions.view)refresh()},[profile.id,permissions.view]);
+ // لا نحمل كل التقارير عند فتح القسم؛ يتم التحميل فقط عند اختيار «تقارير الأقسام» لتجنب تجميد شاشة الإنشاء.
  async function saveReport(e){
   e.preventDefault();if(!permissions.create){Message('ليست لديك صلاحية إنشاء تقرير');return}const valid=lines.map(x=>({...x,department:x.department.trim(),statement:x.statement.trim(),notes:x.notes.trim()})).filter(x=>x.department&&x.statement);
   if(!valid.length){Message('أدخل القسم والبيان في سطر واحد على الأقل');return}
