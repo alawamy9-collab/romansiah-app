@@ -416,23 +416,29 @@ function Documents({profile,initialView='home'}){
  async function submit(e){
   e.preventDefault();const shouldPrint=e.nativeEvent?.submitter?.value==='print';Busy(true);ErrorMsg('');Success('');
   try{
-   const rpcName=voucherType==='payment'?'append_cashbox_payment_voucher':'append_cashbox_receipt_voucher';
-   const rpcArgs=voucherType==='payment'?{
-    p_voucher_date:issueDate,p_payment_method:payMethod,p_target_cash_box_id:targetCashBoxId||profile.cash_box_id,
+   const recipientBoxId=targetCashBoxId||profile.cash_box_id;
+   const isTransfer=voucherType==='payment'&&recipientBoxId&&recipientBoxId!==profile.cash_box_id;
+   const rpcName=isTransfer?'transfer_between_user_cashboxes':voucherType==='payment'?'append_cashbox_payment_voucher':'append_cashbox_receipt_voucher';
+   const rpcArgs=isTransfer?{
+    p_voucher_date:issueDate,p_target_cash_box_id:recipientBoxId,p_amount:Number(amount),
+    p_description:description.trim(),p_payment_method:payMethod
+   }:voucherType==='payment'?{
+    p_voucher_date:issueDate,p_payment_method:payMethod,p_target_cash_box_id:recipientBoxId,
     p_lines:[{party_name:party.trim(),amount:Number(amount),description:description.trim(),payment_method:payMethod}]
    }:{
     p_voucher_date:issueDate,p_party_name:party.trim(),p_amount:Number(amount),
-    p_description:description.trim(),p_payment_method:payMethod,p_target_cash_box_id:targetCashBoxId||profile.cash_box_id
+    p_description:description.trim(),p_payment_method:payMethod,p_target_cash_box_id:recipientBoxId
    };
    const {data,error}=await supabase.rpc(rpcName,rpcArgs);
    if(error)throw error;
-   Success('تمت إضافة المستفيد إلى سند '+(voucherType==='payment'?'الصرف':'القبض')+' المتعدد رقم '+data.voucher_number);
-   const receiptData={type:voucherType==='payment'?'سند صرف متعدد':'سند قبض متعدد',number:data.voucher_number,date:issueDate,party:party.trim(),amount:Number(amount),description:description.trim(),method:payMethod==='bank'?'تحويل بنكي':'نقداً',box:'صندوق '+(voucherCashBoxes.find(x=>x.id===targetCashBoxId)?.name||cashBoxName)};
+   const voucherNumber=isTransfer?data.payment_voucher_number:data.voucher_number;
+   Success(isTransfer?'تم التحويل تلقائياً: سند صرف '+data.payment_voucher_number+' وسند قبض '+data.receipt_voucher_number:'تمت إضافة المستفيد إلى سند '+(voucherType==='payment'?'الصرف':'القبض')+' المتعدد رقم '+voucherNumber);
+   const receiptData={type:voucherType==='payment'?'سند صرف متعدد':'سند قبض متعدد',number:voucherNumber,date:issueDate,party:party.trim(),amount:Number(amount),description:description.trim(),method:payMethod==='bank'?'تحويل بنكي':'نقداً',box:isTransfer?'صندوقك - المرسل':'صندوق '+(voucherCashBoxes.find(x=>x.id===recipientBoxId)?.name||cashBoxName)};
    Party('');Amount('');Description('');Show(false);await refresh();
    if(shouldPrint){
-    try{await printVoucherThermal(receiptData,profile);Success('تمت الإضافة وطباعة سند المستفيد بنجاح')}
-    catch(printError){ErrorMsg('تم حفظ المستفيد، لكن تعذرت الطباعة: '+(printError.message||'تحقق من اتصال الطابعة'))}
-   }else{Success('تمت إضافة المستفيد إلى السند دون طباعة')}
+    try{await printVoucherThermal(receiptData,profile);Success(isTransfer?'تم التحويل وطباعة سند الصرف بنجاح':'تمت الإضافة وطباعة سند المستفيد بنجاح')}
+    catch(printError){ErrorMsg('تم حفظ العملية، لكن تعذرت الطباعة: '+(printError.message||'تحقق من اتصال الطابعة'))}
+   }else{Success(isTransfer?'تم التحويل وإضافة سند القبض إلى صندوق المستفيد':'تمت إضافة المستفيد إلى السند دون طباعة')}
   }catch(e){ErrorMsg(e.message||'تعذر حفظ السند')}
   finally{Busy(false)}
  }
