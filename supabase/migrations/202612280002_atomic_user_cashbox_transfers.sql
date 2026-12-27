@@ -37,13 +37,17 @@ begin
    where id = v_profile.cash_box_id and branch_id = v_profile.branch_id and is_active = true for update;
   if not found then raise exception 'صندوقك غير موجود أو غير مفعل'; end if;
 
-  select cb, p into v_receiver_box, v_receiver
+  select cb into v_receiver_box
     from public.cash_boxes cb
-    join public.profiles p on p.cash_box_id = cb.id
    where cb.id = p_target_cash_box_id and cb.branch_id = v_profile.branch_id and cb.is_active = true
-     and p.branch_id = v_profile.branch_id and p.is_active = true
-   limit 1 for update of cb;
+     and exists (select 1 from public.profiles p where p.cash_box_id = cb.id and p.branch_id = v_profile.branch_id and p.is_active = true)
+   for update;
   if not found then raise exception 'صندوق المستخدم المستفيد غير موجود أو غير مفعل في هذا الفرع'; end if;
+
+  select p into v_receiver from public.profiles p
+   where p.cash_box_id = v_receiver_box.id and p.branch_id = v_profile.branch_id and p.is_active = true
+   order by p.created_at nulls last limit 1;
+  if not found then raise exception 'لا يوجد مستخدم نشط مرتبط بالصندوق المستفيد'; end if;
 
   perform pg_advisory_xact_lock(hashtext(v_profile.branch_id::text || ':cashbox-transfer:' ||
     least(v_sender_box.id::text, v_receiver_box.id::text) || ':' ||
