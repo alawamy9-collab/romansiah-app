@@ -275,9 +275,9 @@ function Documents({profile,initialView='home'}){
  }
  async function chooseDailyPurchaseReceipt(file){
   if(!file)return;
-  let invoice=purchaseInvoices.find(x=>x.issue_date===localDate()&&x.created_by===profile.id);
+  let invoice=purchaseInvoices.find(x=>x.issue_date===localDate()&&x.created_by===profile.id&&x.purchase_kind==='daily');
   if(!invoice){
-   const {data,error}=await supabase.from('invoices').select('id,issue_date').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').eq('issue_date',localDate()).eq('created_by',profile.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+   const {data,error}=await supabase.from('invoices').select('id,issue_date').eq('branch_id',profile.branch_id) .eq('invoice_type','purchase').eq('purchase_kind','daily').eq('issue_date',localDate()).eq('created_by',profile.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
    if(error){ErrorMsg('تعذر العثور على فاتورة اليوم: '+error.message);return}
    invoice=data;
   }
