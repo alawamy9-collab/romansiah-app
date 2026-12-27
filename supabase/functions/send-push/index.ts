@@ -64,8 +64,13 @@ Deno.serve(async (request) => {
     const payload = await request.json();
     const notification = payload.record || payload;
     const recipientId = notification.recipient_id;
-    // Only INSERT operations may play the official sound; UPDATE/DELETE are always silent.
-    const playSound = notification.operation_type === "INSERT" && notification.sound_enabled === true;
+    // Keep every operation in the in-app notification list, but send phone push alerts only for additions/creations.
+    if (notification.operation_type !== "INSERT") {
+      return new Response(JSON.stringify({ok:true,sent:0,skipped:"non-creation operation"}), {
+        headers:{...corsHeaders,"Content-Type":"application/json"},
+      });
+    }
+    const playSound = notification.sound_enabled === true;
     if (!recipientId) return new Response(JSON.stringify({ok:true,skipped:"missing recipient_id"}), {headers:{...corsHeaders,"Content-Type":"application/json"}});
 
     const serviceAccountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
