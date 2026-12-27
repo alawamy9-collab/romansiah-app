@@ -747,8 +747,8 @@ useEffect(()=>{
       id:Math.floor(Date.now()%2147483000),
       title:n.title||'الرومانسية',
       body:n.body||'لديك إشعار جديد',
-      channelId:playSound?'romansiah_operations_add_v4':'romansiah_operations_silent_v4',
-      ...(playSound?{sound:'romansiah_signature_notification'}:{}),
+      channelId:playSound?'romansiah_operations_add_v5':'romansiah_operations_silent_v5',
+      ...(playSound?{sound:'romansiah_notification'}:{}),
       smallIcon:'ic_launcher',
       schedule:{at:new Date(Date.now()+500)}
      }]});
@@ -799,13 +799,13 @@ useEffect(()=>{
     if(permission.display!=='granted')permission=await LocalNotifications.requestPermissions();
     if(permission.display==='granted'){
      await LocalNotifications.createChannel({
-      id:'romansiah_operations_add_v4',
+      id:'romansiah_operations_add_v5',
       name:'إشعارات الإضافات في الرومانسية',
       description:'صوت مميز عند إضافة عملية جديدة فقط',
-      importance:5,visibility:1,sound:'romansiah_signature_notification',vibration:true
+      importance:5,visibility:1,sound:'romansiah_notification',vibration:true
      });
      await LocalNotifications.createChannel({
-      id:'romansiah_operations_silent_v4',
+      id:'romansiah_operations_silent_v5',
       name:'تحديثات العمليات في الرومانسية',
       description:'إشعارات التعديل والحذف بدون صوت',
       importance:4,visibility:1,vibration:false
