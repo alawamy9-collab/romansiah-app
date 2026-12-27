@@ -37,7 +37,7 @@ begin
    where id = v_profile.cash_box_id and branch_id = v_profile.branch_id and is_active = true for update;
   if not found then raise exception 'صندوقك غير موجود أو غير مفعل'; end if;
 
-  select cb into v_receiver_box
+  select * into v_receiver_box
     from public.cash_boxes cb
    where cb.id = p_target_cash_box_id and cb.branch_id = v_profile.branch_id and cb.is_active = true
      and exists (select 1 from public.profiles p where p.cash_box_id = cb.id and p.branch_id = v_profile.branch_id and p.is_active = true)
