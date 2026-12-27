@@ -64,6 +64,8 @@ Deno.serve(async (request) => {
     const payload = await request.json();
     const notification = payload.record || payload;
     const recipientId = notification.recipient_id;
+    // Only INSERT operations may play the official sound; UPDATE/DELETE are always silent.
+    const playSound = notification.operation_type === "INSERT" && notification.sound_enabled === true;
     if (!recipientId) return new Response(JSON.stringify({ok:true,skipped:"missing recipient_id"}), {headers:{...corsHeaders,"Content-Type":"application/json"}});
 
     const serviceAccountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
@@ -93,8 +95,8 @@ Deno.serve(async (request) => {
             android:{
               priority:"high",
               notification:{
-                channel_id:notification.sound_enabled===true?"romansiah_operations_add_v4":"romansiah_operations_silent_v4",
-                ...(notification.sound_enabled===true?{sound:"romansiah_signature_notification",default_sound:false}:{default_sound:false}),
+                channel_id:playSound?"romansiah_operations_add_v4":"romansiah_operations_silent_v4",
+                ...(playSound?{sound:"romansiah_signature_notification",default_sound:false}:{default_sound:false}),
               },
             },
             data:{notification_id:String(notification.id || ""),click_action:"FLUTTER_NOTIFICATION_CLICK"},
