@@ -2241,3 +2241,22 @@ tr:nth-child(even) td{background:#fbfdfb}
 .dashboard-inspiration-dots i{width:6px;height:6px;border-radius:50%;background:#c8d5ca;transition:all .25s}
 .dashboard-inspiration-dots i.active{width:22px;border-radius:9px;background:#b78b4d}
 @keyframes inspirationFade{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+
+
+/* Kitchen management mobile layout: prevent intrinsic table widths from pushing the whole page off-screen. */
+.stocktake-page{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden}
+.stocktake-page>*{min-width:0;max-width:100%;box-sizing:border-box}
+.stocktake-page .stocktake-list,.stocktake-page .stocktake-form{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.stocktake-page .stocktake-menu{min-width:0;max-width:100%}
+.stocktake-page .stocktake-table-wrap{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+@media(max-width:900px){
+ .stocktake-page{display:grid;width:100%;min-width:0;max-width:100%;justify-self:stretch}
+ .stocktake-page .stocktake-list,.stocktake-page .stocktake-form{width:100%;min-width:0;max-width:100%;padding:14px}
+ .stocktake-page .stocktake-form-head{min-width:0;max-width:100%;flex-wrap:wrap}
+ .stocktake-page .stocktake-report-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));min-width:0}
+}
+@media(max-width:650px){
+ .stocktake-page .stocktake-menu{grid-template-columns:minmax(0,1fr);width:100%}
+ .stocktake-page .stocktake-filters{grid-template-columns:minmax(0,1fr);width:100%}
+ .stocktake-page .stocktake-table{min-width:620px}
+}
