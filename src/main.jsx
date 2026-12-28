@@ -789,6 +789,7 @@ function StocktakeReports({profile}){
  const [manufacturingDepartment,ManufacturingDepartment]=useState(''),[manufacturingRecipes,ManufacturingRecipes]=useState([]),[manufacturingRuns,ManufacturingRuns]=useState([]),[manufacturingRecipeMaterials,ManufacturingRecipeMaterials]=useState([]),[selectedManufacturingRecipe,SelectedManufacturingRecipe]=useState(''),[recipeEditingId,RecipeEditingId]=useState(null),[recipeForm,RecipeForm]=useState({product_name:'',output_quantity:'5.5',output_unit:'نفر'}),[recipeMaterialDrafts,RecipeMaterialDrafts]=useState([{material_name:'',standard_quantity:'1',standard_unit:'كيلو',is_yield_basis:true}]),[batchDate,BatchDate]=useState(localDate()),[batchConsumed,BatchConsumed]=useState({}),[batchActualOutput,BatchActualOutput]=useState(''),[batchNotes,BatchNotes]=useState('');
  const [departmentMaterials,DepartmentMaterials]=useState([]),[entryKind,EntryKind]=useState('incoming'),[entryDate,EntryDate]=useState(localDate()),[entryRows,EntryRows]=useState([{item_name:'',quantity:''}]),[entryPaste,EntryPaste]=useState(''),[entryBusy,EntryBusy]=useState(false);
  const [departmentIncoming,DepartmentIncoming]=useState([]),[departmentSales,DepartmentSales]=useState([]);
+ const [incomingNew,IncomingNew]=useState({item_name:'',quantity:''}),[salesNew,SalesNew]=useState({item_name:'',quantity:''}),[editingStatements,EditingStatements]=useState({}),[statementEditDrafts,StatementEditDrafts]=useState({});
  async function refresh(){
   Busy(true);Message('');
   try{
@@ -845,6 +846,38 @@ function StocktakeReports({profile}){
    const uniqueMaterials=[...new Map((materialsResult.data||[]).map(x=>[String(x.material_name||'').trim().toLocaleLowerCase('ar'),{item_name:String(x.material_name||'').trim(),unit:x.standard_unit||''}])).values()].filter(x=>x.item_name);
    ManufacturingRecipes(recipesResult.data||[]);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(uniqueMaterials);EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
+ }
+ function statementSource(kind){return kind==='incoming'?departmentMaterials:manufacturingRecipes}
+ function statementName(kind,item){return kind==='incoming'?item.item_name:item.product_name}
+ function statementUnit(kind,item){return kind==='incoming'?(item.unit||''):(item.output_unit||'')}
+ function beginStatementEdit(kind,row){
+  const id=row.id;EditingStatements(old=>({...old,[id]:true}));
+  StatementEditDrafts(old=>({...old,[id]:{item_name:kind==='incoming'?row.material_name:row.product_name,quantity:String(kind==='incoming'?row.issued_quantity:row.quantity)}}));
+ }
+ async function saveDepartmentStatement(kind,row=null){
+  const draft=row?statementEditDrafts[row.id]:(kind==='incoming'?incomingNew:salesNew);
+  if(!draft?.item_name){Message('اختر الصنف أولاً');return}
+  const qty=Number(draft.quantity);if(!Number.isFinite(qty)||qty<=0){Message('أدخل كمية صحيحة أكبر من صفر');return}
+  const item=statementSource(kind).find(x=>statementName(kind,x)===draft.item_name);
+  if(!item){Message('الصنف غير موجود في قائمة القسم');return}
+  const incoming=kind==='incoming',table=incoming?'consumption_material_issues':'consumption_daily_sales';
+  const payload=incoming?{issue_date:entryDate,department:manufacturingDepartment,material_name:draft.item_name,issued_quantity:qty,unit:statementUnit(kind,item)}:{sale_date:entryDate,department:manufacturingDepartment,product_name:draft.item_name,quantity:qty,unit:statementUnit(kind,item),source_kind:'manual'};
+  EntryBusy(true);Message('');
+  try{
+   let query;
+   if(row)query=supabase.from(table).update(payload).eq('id',row.id).eq('branch_id',profile.branch_id);
+   else query=supabase.from(table).upsert({...payload,branch_id:profile.branch_id,created_by:profile.id},{onConflict:incoming?'branch_id,issue_date,department,material_name':'branch_id,sale_date,department,product_name,source_kind'});
+   const {error}=await query;if(error)throw error;
+   if(row){EditingStatements(old=>({...old,[row.id]:false}));StatementEditDrafts(old=>{const n={...old};delete n[row.id];return n})}
+   else if(incoming)IncomingNew({item_name:'',quantity:''});else SalesNew({item_name:'',quantity:''});
+   await refreshDepartmentStatements(entryDate);Message(row?'تم تعديل السطر بنجاح':'تمت إضافة الصنف إلى البيان');
+  }catch(e){Message(e.message||'تعذر حفظ السطر')}finally{EntryBusy(false)}
+ }
+ async function deleteDepartmentStatement(kind,row){
+  if(!window.confirm('هل تريد حذف هذا الصنف من البيان؟'))return;
+  EntryBusy(true);Message('');
+  try{const table=kind==='incoming'?'consumption_material_issues':'consumption_daily_sales';const {error}=await supabase.from(table).delete().eq('id',row.id).eq('branch_id',profile.branch_id);if(error)throw error;await refreshDepartmentStatements(entryDate);Message('تم حذف الصنف من البيان')}
+  catch(e){Message(e.message||'تعذر حذف الصنف')}finally{EntryBusy(false)}
  }
  async function refreshDepartmentStatements(date=localDate()){
   try{
@@ -935,8 +968,30 @@ function StocktakeReports({profile}){
    {manager&&<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>View('recipe-editor')}><Pencil/> إدارة معايير الأصناف والوصفات</button></div>}
    <div className="stocktake-filters"><label>تاريخ عرض الكشوف<input type="date" value={entryDate} onChange={e=>{EntryDate(e.target.value);refreshDepartmentStatements(e.target.value)}}/></label></div>
    <div className="stocktake-report-grid">
-    <article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>بيان الكمية الواصلة للقسم</small><h3>{departmentIncoming.length} صنف</h3></div><b>{departmentIncoming.reduce((n,x)=>n+Number(x.issued_quantity||0),0).toLocaleString('en-US')}</b></div>{departmentIncoming.length?<div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th></tr></thead><tbody>{departmentIncoming.map(x=><tr key={x.id}><td>{x.material_name}</td><td>{Number(x.issued_quantity).toLocaleString('en-US')}</td><td>{x.unit||'—'}</td></tr>)}</tbody></table></div>:<p>لا توجد كميات واصلة مسجلة لهذا التاريخ.</p>}</article>
-    <article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>بيان الكمية المباعة</small><h3>{departmentSales.length} صنف</h3></div><b>{departmentSales.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString('en-US')}</b></div>{departmentSales.length?<div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th></tr></thead><tbody>{departmentSales.map(x=><tr key={x.id}><td>{x.product_name}</td><td>{Number(x.quantity).toLocaleString('en-US')}</td><td>{x.unit||'—'}</td></tr>)}</tbody></table></div>:<p>لا توجد كميات مبيعات مسجلة لهذا التاريخ.</p>}</article>
+    <article className="stocktake-report-card">
+     <div className="stocktake-report-card-head"><div><small>بيان الكمية الواصلة للقسم</small><h3>{departmentIncoming.length} صنف</h3></div><b>{departmentIncoming.reduce((n,x)=>n+Number(x.issued_quantity||0),0).toLocaleString('en-US')}</b></div>
+     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
+      {departmentIncoming.map(x=>{const editing=!!editingStatements[x.id],draft=statementEditDrafts[x.id]||{};return <tr key={x.id}>
+       <td>{editing?<select value={draft.item_name||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],item_name:e.target.value}}))}><option value="">اختر الصنف</option>{departmentMaterials.map(m=><option key={m.item_name} value={m.item_name}>{m.item_name}</option>)}</select>:x.material_name}</td>
+       <td>{editing?<input type="number" min="0.001" step="0.001" value={draft.quantity||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],quantity:e.target.value}}))}/>:Number(x.issued_quantity).toLocaleString('en-US')}</td>
+       <td>{editing?(departmentMaterials.find(m=>m.item_name===draft.item_name)?.unit||'—'):(x.unit||'—')}</td>
+       <td><div className="stocktake-row-actions">{editing?<><button type="button" className="icon-button" title="حفظ التعديل" disabled={entryBusy} onClick={()=>saveDepartmentStatement('incoming',x)}>حفظ</button><button type="button" className="icon-button" title="إلغاء" onClick={()=>EditingStatements(old=>({...old,[x.id]:false}))}>إلغاء</button></>:<><button type="button" className="icon-button" title="تعديل" disabled={entryBusy} onClick={()=>beginStatementEdit('incoming',x)}><Pencil/></button><button type="button" className="icon-button" title="حذف" disabled={entryBusy} onClick={()=>deleteDepartmentStatement('incoming',x)}><Trash2/></button></>}</div></td>
+      </tr>})}
+      <tr><td><select value={incomingNew.item_name} onChange={e=>IncomingNew(old=>({...old,item_name:e.target.value}))}><option value="">اختر الصنف لإضافته</option>{departmentMaterials.map(m=><option key={m.item_name} value={m.item_name}>{m.item_name}</option>)}</select></td><td><input type="number" min="0.001" step="0.001" placeholder="الكمية" value={incomingNew.quantity} onChange={e=>IncomingNew(old=>({...old,quantity:e.target.value}))}/></td><td>{departmentMaterials.find(m=>m.item_name===incomingNew.item_name)?.unit||'—'}</td><td><button type="button" className="icon-button" title="إضافة الصنف" disabled={entryBusy||!incomingNew.item_name||!incomingNew.quantity} onClick={()=>saveDepartmentStatement('incoming')}><Plus/></button></td></tr>
+     </tbody></table></div>
+    </article>
+    <article className="stocktake-report-card">
+     <div className="stocktake-report-card-head"><div><small>بيان الكمية المباعة</small><h3>{departmentSales.length} صنف</h3></div><b>{departmentSales.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString('en-US')}</b></div>
+     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
+      {departmentSales.map(x=>{const editing=!!editingStatements[x.id],draft=statementEditDrafts[x.id]||{};return <tr key={x.id}>
+       <td>{editing?<select value={draft.item_name||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],item_name:e.target.value}}))}><option value="">اختر الصنف</option>{manufacturingRecipes.map(m=><option key={m.id} value={m.product_name}>{m.product_name}</option>)}</select>:x.product_name}</td>
+       <td>{editing?<input type="number" min="0.001" step="0.001" value={draft.quantity||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],quantity:e.target.value}}))}/>:Number(x.quantity).toLocaleString('en-US')}</td>
+       <td>{editing?(manufacturingRecipes.find(m=>m.product_name===draft.item_name)?.output_unit||'—'):(x.unit||'—')}</td>
+       <td><div className="stocktake-row-actions">{editing?<><button type="button" className="icon-button" title="حفظ التعديل" disabled={entryBusy} onClick={()=>saveDepartmentStatement('sales',x)}>حفظ</button><button type="button" className="icon-button" title="إلغاء" onClick={()=>EditingStatements(old=>({...old,[x.id]:false}))}>إلغاء</button></>:<><button type="button" className="icon-button" title="تعديل" disabled={entryBusy} onClick={()=>beginStatementEdit('sales',x)}><Pencil/></button><button type="button" className="icon-button" title="حذف" disabled={entryBusy} onClick={()=>deleteDepartmentStatement('sales',x)}><Trash2/></button></>}</div></td>
+      </tr>})}
+      <tr><td><select value={salesNew.item_name} onChange={e=>SalesNew(old=>({...old,item_name:e.target.value}))}><option value="">اختر الصنف لإضافته</option>{manufacturingRecipes.map(m=><option key={m.id} value={m.product_name}>{m.product_name}</option>)}</select></td><td><input type="number" min="0.001" step="0.001" placeholder="الكمية" value={salesNew.quantity} onChange={e=>SalesNew(old=>({...old,quantity:e.target.value}))}/></td><td>{manufacturingRecipes.find(m=>m.product_name===salesNew.item_name)?.output_unit||'—'}</td><td><button type="button" className="icon-button" title="إضافة الصنف" disabled={entryBusy||!salesNew.item_name||!salesNew.quantity} onClick={()=>saveDepartmentStatement('sales')}><Plus/></button></td></tr>
+     </tbody></table></div>
+    </article>
    </div>
    <h3>الأصناف المسجلة لمعايير القسم</h3><div className="stocktake-report-grid">{manufacturingRecipes.map(recipe=><article className="stocktake-report-card" key={recipe.id}><div className="stocktake-report-card-head"><div><small>{recipe.department}</small><h3>{recipe.product_name}</h3></div><b>{recipe.output_quantity} {recipe.output_unit}</b></div></article>)}</div>
   </section>}
