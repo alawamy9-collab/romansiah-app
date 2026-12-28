@@ -773,9 +773,9 @@ function StocktakeReports({profile}){
     supabase.from('profiles').select('id,full_name').in('id',[...new Set((data||[]).map(x=>x.created_by))])
    ]):[{data:[],error:null},{data:[],error:null}];
    if(detail.error)throw detail.error;if(users.error)throw users.error;
-   const names=new Map((users.data||[]).map(x=>[x.id,x.full_name]));
-   const grouped=new Map();(detail.data||[]).forEach(x=>{if(!grouped.has(x.report_id))grouped.set(x.report_id,[]);grouped.get(x.report_id).push(x)});
-   Reports((data||[]).map(x=>({...x,creator:names.get(x.created_by)||'مستخدم',lines:grouped.get(x.id)||[]})));
+   const names=Object.fromEntries((users.data||[]).map(x=>[x.id,x.full_name]));
+   const grouped=Object.create(null);(detail.data||[]).forEach(x=>{if(!grouped[x.report_id])grouped[x.report_id]=[];grouped[x.report_id].push(x)});
+   Reports((data||[]).map(x=>({...x,creator:names[x.created_by]||'مستخدم',lines:grouped[x.id]||[]})));
   }catch(e){Message(e.message||'تعذر تحميل تقارير الأقسام')}finally{Busy(false)}
  }
  useEffect(()=>{let live=true;(async()=>{if(manager){Permissions({create:true,view:true,deleteOwn:true});return}const [create,view,del]=await Promise.all([supabase.rpc('has_item_permission',{p_section_key:'stocktake_reports',p_item_key:'create_report',p_action_key:'create',p_owner_user_id:profile.id}),supabase.rpc('has_item_permission',{p_section_key:'stocktake_reports',p_item_key:'department_reports',p_action_key:'view',p_owner_user_id:profile.id}),supabase.rpc('has_item_permission',{p_section_key:'stocktake_reports',p_item_key:'department_reports',p_action_key:'delete',p_owner_user_id:profile.id})]);if(live)Permissions({create:create.data===true,view:view.data===true,deleteOwn:del.data===true})})();return()=>{live=false}},[profile.id,profile.role]);
