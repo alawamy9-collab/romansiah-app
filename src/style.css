@@ -1209,6 +1209,8 @@ input:focus,textarea:focus{border-color:#c6a05f;box-shadow:0 0 0 4px #c69a551e}
 .purchased-mark{display:inline-flex;align-items:center;margin-inline-start:8px;padding:3px 8px;border-radius:20px;background:#e4f3e9;color:#155b34;font-size:10px;font-style:normal;font-weight:900;white-space:nowrap}
 .purchase-mark-button{background:#fff5df!important;color:#8a5b0a!important;border:1px solid #ead29a!important;font-size:10px!important;font-weight:850!important;white-space:nowrap}
 .purchase-mark-button.is-purchased{background:#e4f3e9!important;color:#155b34!important;border-color:#b7d9c2!important}
+.purchase-lines-table tbody tr.purchase-item-entered td{background:#e4f3e9!important;color:#155b34!important}
+.purchase-lines-table tbody tr.purchase-item-entered:hover td{background:#d7efdd!important}
 .stock-line-summary .stock-line-actions{flex-wrap:wrap}
 .purchase-invoice-form{display:grid;gap:15px}
 .purchase-item-line{display:grid;grid-template-columns:minmax(100px,1.3fr) repeat(3,minmax(78px,.8fr)) auto auto;gap:9px;align-items:end;padding:12px;border:1px solid var(--border,#e5e7eb);border-radius:12px}
