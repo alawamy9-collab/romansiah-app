@@ -979,7 +979,8 @@ function StocktakeReports({profile}){
     supabase.from('consumption_material_issues').select('department,material_name,issued_quantity,unit').eq('branch_id',profile.branch_id).eq('issue_date',date)
    ]);
    const err=recipesResult.error||salesResult.error||issuesResult.error;if(err)throw err;
-   const productionSales=(salesResult.data||[]).filter(s=>s.source_kind!=='remaining');
+   const productionSales=salesResult.data||[];
+   const soldSales=productionSales.filter(s=>s.source_kind!=='remaining');
    const norm=v=>String(v||'').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
    const kg=['كيلو','كجم','كغ','kg','كجم.'],weight=[...kg,'جرام','غرام','جم','g'];
    const isWeight=u=>weight.includes(String(u||'').trim().toLowerCase());
@@ -1001,9 +1002,9 @@ function StocktakeReports({profile}){
     (recipe.manufacturing_recipe_materials||[]).forEach(material=>{const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);add(sale.department,material.material_name,qty,material.standard_unit,'expected');if(['خبز عيش','خبز عربي','الخبز العربي'].includes(norm(material.material_name)))add('الخبز',material.material_name,qty,material.standard_unit,'expected')});
    });
    productionSales.filter(s=>s.department==='الخبز'&&norm(s.product_name)==='خبز عيش').forEach(s=>add('الخبز','خبز عيش',Number(s.quantity),s.unit||'كيس','expected'));
-   // Packaging and counter supplies are consumed by sales in their originating departments.
+   // Packaging and counter supplies are consumed by sold quantities; remaining production is not treated as sold.
    const portions=quantity=>Math.ceil(Math.max(0,Number(quantity)||0)-1e-9);
-   productionSales.forEach(sale=>{
+   soldSales.forEach(sale=>{
     const dept=norm(sale.department),product=norm(sale.product_name),qty=portions(sale.quantity);
     if(dept.includes('النكهات')&&dept.includes('الإضافات')){
      const amount=Number(sale.quantity)||0;
