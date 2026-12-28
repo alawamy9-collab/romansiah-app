@@ -11,8 +11,8 @@ android {
         minSdk = 26
         val supabaseUrl = System.getenv("ROMANSIAH_SUPABASE_URL") ?: "https://saivlhsojosaycsakupn.supabase.co"
         val supabaseKey = System.getenv("ROMANSIAH_SUPABASE_PUBLISHABLE_KEY") ?: ""
-        buildConfigField("String", "SUPABASE_URL", ""$supabaseUrl"")
-        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", ""$supabaseKey"")
+        buildConfigField("String", "SUPABASE_URL", "\"${supabaseUrl.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${supabaseKey.replace("\"", "\\\"")}\"")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
