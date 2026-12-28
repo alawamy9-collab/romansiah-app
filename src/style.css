@@ -2112,13 +2112,15 @@ tr:nth-child(even) td{background:#fbfdfb}
 .purchase-inline-hint{color:#82948a!important;text-align:center!important;font-size:11px!important;white-space:nowrap!important}
 @media(max-width:650px){.purchase-inline-entry-row input{padding:9px 5px;font-size:11px;min-width:56px}}
 
-/* Keep stock statement actions on the same line as the item name. */
-.stock-data-table td:first-child{min-width:290px}
+/* Compact first column in requested/received stock statements; actions live in their own final column. */
+.stock-data-table{table-layout:fixed}
+.stock-data-table th:first-child,.stock-data-table td:first-child{width:15%;min-width:105px;max-width:155px}
+.stock-data-table td:first-child>b{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stock-item-inline{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;white-space:nowrap}
-.stock-item-inline>b{flex:1;min-width:80px;overflow:hidden;text-overflow:ellipsis}
+.stock-item-inline>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .stock-inline-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:none;white-space:nowrap}
 .stock-inline-actions button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:5px 8px;white-space:nowrap;font-size:11px}
 .stock-inline-actions svg{width:14px;height:14px;flex:none}
-@media(max-width:700px){.stock-data-table{min-width:760px}.stock-data-table td:first-child{min-width:310px}.stock-inline-actions{gap:4px}.stock-inline-actions button{min-height:30px;padding:4px 6px;font-size:10px}}
+@media(max-width:700px){.stock-data-table{min-width:760px}.stock-data-table th:first-child,.stock-data-table td:first-child{width:14%;min-width:100px;max-width:125px}.stock-inline-actions{gap:4px}.stock-inline-actions button{min-height:30px;padding:4px 6px;font-size:10px}}
 
 .delivery-order-status{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:150px}.delivery-order-status select{max-width:190px;min-width:145px;padding:7px 9px;border:1px solid #dedede;border-radius:9px;background:#fff;color:#292929;font:inherit;font-size:12px}.delivery-order-status a{font-size:11px;color:#8b2635;text-decoration:underline}.delivery-status-preparing{background:#fff4e5;color:#8a4b08}.delivery-status-on_the_way{background:#edf4ff;color:#245a9b}.delivery-status-delivered{background:#eaf7ee;color:#23683a}
