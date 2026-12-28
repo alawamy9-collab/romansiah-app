@@ -1038,6 +1038,7 @@ function StocktakeReports({profile}){
   return()=>window.removeEventListener('romansiah:back-inner',onBack);
  },[view]);
  async function openRecipeEditor(recipe=null){
+  if(recipe?.id==='counter-yogurt-sales-item'){Message('صنف الزبادي الصغير ثابت في قسم الكاونتر ولا يحتاج إلى معيار وصفة.');return}
   RecipeEditingId(recipe?.id||null);RecipeForm(recipe?{product_name:recipe.product_name,output_quantity:String(recipe.output_quantity),output_unit:recipe.output_unit}:{product_name:'',output_quantity:'5.5',output_unit:'نفر'});
   if(recipe){Busy(true);try{const {data,error}=await supabase.from('manufacturing_recipe_materials').select('id,material_name,standard_quantity,standard_unit,is_yield_basis').eq('recipe_id',recipe.id).order('created_at');if(error)throw error;RecipeMaterialDrafts((data||[]).map(x=>({material_name:x.material_name,standard_quantity:String(x.standard_quantity),standard_unit:x.standard_unit,is_yield_basis:x.is_yield_basis})));}catch(e){Message(e.message||'تعذر تحميل معيار المواد')}finally{Busy(false)}}
   else RecipeMaterialDrafts([{material_name:'',standard_quantity:'1',standard_unit:'كيلو',is_yield_basis:true}]);
