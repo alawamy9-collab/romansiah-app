@@ -194,7 +194,8 @@ function Documents({profile,initialView='home',targetRecordId=null}){
   const {data,error}=await request;
   if(error)ErrorMsg('تعذر تحميل السندات: '+error.message);else{Records(data||[]);if(documentView==='vouchers'&&targetRecordId&&data?.[0]?.voucher_type)VT(data[0].voucher_type);}
  }
- useEffect(()=>{refresh()},[voucherFilterMode,voucherFilterDay,voucherFilterMonth,voucherFilterFrom,voucherFilterTo]);
+ useEffect(()=>{if(targetRecordId)DV(initialView)},[targetRecordId,initialView]);
+ useEffect(()=>{refresh()},[voucherFilterMode,voucherFilterDay,voucherFilterMonth,voucherFilterFrom,voucherFilterTo,targetRecordId,documentView]);
  useEffect(()=>{
   const onBack=()=>{
    if(editingLine){EditingLine(null);return}
@@ -230,7 +231,7 @@ function Documents({profile,initialView='home',targetRecordId=null}){
  }
  useEffect(()=>{
   if(documentView==='purchases')loadPurchaseInvoices(showPurchaseImages);
- },[documentView,profile.branch_id,showPurchaseImages,purchaseFilterMode,purchaseCreateDate,purchaseFilterFrom,purchaseFilterTo,purchaseFilterMonth]);
+ },[documentView,profile.branch_id,showPurchaseImages,purchaseFilterMode,purchaseCreateDate,purchaseFilterFrom,purchaseFilterTo,purchaseFilterMonth,targetRecordId]);
  useEffect(()=>{if(!targetRecordId)return;const prefix=documentView==='purchases'?'purchase-':documentView==='vouchers'?'voucher-':null;if(!prefix)return;const timer=setTimeout(()=>document.getElementById(prefix+targetRecordId)?.scrollIntoView({behavior:'smooth',block:'center'}),350);return()=>clearTimeout(timer)},[targetRecordId,documentView,purchaseInvoices,records]);
  async function loadPurchaseCatalog(){
   // Match the inventory catalog: include saved materials even when older records have is_active unset.
@@ -910,7 +911,7 @@ async function openNotification(source){
  NotificationsOpen(false);
  const section=notification.section_key||({invoices:'delivery',stock_daily_statements:'warehouse',stock_daily_receipts:'warehouse',stock_requests:'warehouse',financial_vouchers:'documents',violations:'violations',problem_solution_notes:'problems',wallet_balances:'wallets'}[notification.target_table]||'');
  const targetId=notification.target_id||null;
- SetModuleTargetRecordId(targetId);SetOperationsTargetRecordId(targetId);SetDocumentsTargetRecordId(targetId);
+ SetModuleTargetRecordId(['violations','problems','wallets'].includes(section)||(section==='warehouse'&&notification.target_table==='stock_requests')?targetId:null);SetOperationsTargetRecordId(['delivery','nutrition'].includes(section)||(section==='warehouse'&&['stock_daily_statements','stock_daily_receipts'].includes(notification.target_table))?targetId:null);SetDocumentsTargetRecordId(section==='documents'?targetId:null);
  if(section==='delivery'||section==='nutrition'){SetOperationsInitialView('home');A(section);T('operations');return;}
  if(section==='warehouse'&&(notification.target_table==='stock_daily_statements'||notification.target_table==='stock_daily_receipts')){SetOperationsInitialView(notification.target_table==='stock_daily_receipts'?'received':'requested');A('warehouse');T('operations');return;}
  if(section==='documents'){SetDocumentsInitialView(notification.target_table==='invoices'?'purchases':'vouchers');T('documents');return;}
