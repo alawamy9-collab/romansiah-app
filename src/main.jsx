@@ -1093,7 +1093,7 @@ function StocktakeReports({profile}){
    </>:<div className="empty-state">اختر التاريخ لإعداد التقرير.</div>}
   </section>}
   {view==='manufacturing-reports'&&<section className="stocktake-list">
-   <div className="stocktake-form-head"><div><small>إدارة المطبخ / تقارير التصنيع</small><h2>التقرير اليومي للأقسام</h2><p>مقارنة الاستهلاك النظري من المبيعات مع الكميات الواصلة والمسجلة لكل مادة.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing-report-menu')}>التقارير</button></div>
+   <div className="stocktake-form-head"><div><small>إدارة التصنيع / تقارير التصنيع</small><h2>التقرير اليومي للأقسام</h2><p>مقارنة الاستهلاك النظري من المبيعات مع الكميات الواصلة والمسجلة لكل مادة.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing-report-menu')}>التقارير</button></div>
    <div className="stocktake-filters"><label>تاريخ التقرير<input type="date" value={manufacturingReportDate} onChange={e=>{ManufacturingReportDate(e.target.value);loadManufacturingDailyReport(e.target.value)}}/></label><button type="button" className="soft" disabled={manufacturingReportBusy} onClick={()=>loadManufacturingDailyReport()}><RefreshCw/> تحديث التقرير</button></div>
    {manufacturingReportBusy?<div className="empty-state">جارٍ إعداد تقرير التصنيع…</div>:manufacturingReportLoaded?<>
     <div className="stocktake-report-grid">
