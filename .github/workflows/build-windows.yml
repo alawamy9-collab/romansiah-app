@@ -1,19 +1,8 @@
 name: Build Romansiah Windows Desktop
 
 on:
+  # Windows builds are disabled for routine releases; Android APK is the only packaged app build.
   workflow_dispatch:
-  push:
-    branches:
-      - rebuild-v1
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'electron/**'
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.js'
-      - '.github/workflows/build-windows.yml'
 
 permissions:
   contents: read
