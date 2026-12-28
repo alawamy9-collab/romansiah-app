@@ -70,6 +70,31 @@ function FileCenter({profile,logout}){
  const [section,Section]=useState('home'),[users,Users]=useState([]),[permissions,Permissions]=useState([]),[itemPermissions,ItemPermissions]=useState([]),[notificationPermissions,NotificationPermissions]=useState([]),[customers,Customers]=useState([]),[customerEdit,CustomerEdit]=useState(null),[customerSearch,CustomerSearch]=useState(''),[editing,Editing]=useState(null),[passwordChange,PasswordChange]=useState(''),[receipt,Receipt]=useState({restaurant_name:'الرومانسية',restaurant_phone:'',restaurant_address:'',paper_width:'80mm'}),[newUser,NewUser]=useState({full_name:'',username:'',password:'',role:'employee'}),[newUserPermissions,NewUserPermissions]=useState(['delivery','nutrition','warehouse','violations','problems','documents','reports','stocktake_reports']),[addingUser,AddingUser]=useState(false),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
  const manager=isManagerRole(profile.role);
  const sections=[['delivery','التوصيل'],['nutrition','التغذية'],['warehouse','البضاعة'],['violations','المخالفات'],['problems','المشكلات والحلول'],['documents','الأستاذ العام'],['reports','التقارير'],['stocktake_reports','إدارة المطبخ'],['settings','الإعدادات']];
+ async function loadChickenReconciliation(date=chickenDate){
+  ChickenBusy(true);ChickenMessage('');
+  try{
+   const [saved,issues]=await Promise.all([
+    supabase.from('stocktake_chicken_reconciliation').select('remaining_from_yesterday,purchases_today').eq('branch_id',profile.branch_id).eq('report_date',date).maybeSingle(),
+    supabase.from('consumption_material_issues').select('department,material_name,issued_quantity').eq('branch_id',profile.branch_id).eq('issue_date',date).in('department',['البروست','البروست','الشوايه','الشواية','المضغوط']).ilike('material_name','%دجاج%')
+   ]);
+   if(saved.error)throw saved.error;if(issues.error)throw issues.error;
+   ChickenRemaining(saved.data?String(saved.data.remaining_from_yesterday):'');
+   ChickenPurchases(saved.data?String(saved.data.purchases_today):'');
+   const totals={البروست:0,الشوايه:0,المضغوط:0};
+   (issues.data||[]).forEach(x=>{const d=String(x.department||'').trim();const key=d==='الشواية'?'الشوايه':d;if(Object.prototype.hasOwnProperty.call(totals,key))totals[key]+=Number(x.issued_quantity||0)});
+   ChickenOutgoing(totals);
+  }catch(e){ChickenMessage(e.message||'تعذر تحميل مطابقة الدجاج')}finally{ChickenBusy(false)}
+ }
+ async function saveChickenReconciliation(){
+  const remaining=Number(chickenRemaining||0),purchases=Number(chickenPurchases||0);
+  if(!Number.isFinite(remaining)||remaining<0||!Number.isFinite(purchases)||purchases<0){ChickenMessage('أدخل كميات صحيحة لا تقل عن صفر');return}
+  ChickenBusy(true);ChickenMessage('');
+  try{
+   const {error}=await supabase.from('stocktake_chicken_reconciliation').upsert({branch_id:profile.branch_id,report_date:chickenDate,remaining_from_yesterday:remaining,purchases_today:purchases,created_by:profile.id},{onConflict:'branch_id,report_date'});
+   if(error)throw error;
+   ChickenMessage('تم حفظ وارد الدجاج وتحديث المطابقة');await loadChickenReconciliation(chickenDate);
+  }catch(e){ChickenMessage(e.message||'تعذر حفظ المطابقة')}finally{ChickenBusy(false)}
+ }
  async function refresh(){
   const [u,p,r,c,ip,np]=await Promise.all([
    supabase.from('profiles').select('id,full_name,phone,role,is_active,department_id,cash_box_id').eq('branch_id',profile.branch_id).order('full_name'),
@@ -838,8 +863,8 @@ function WalletHub({profile,targetRecordId=null}){
 
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
- const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر','النكهات والإضافات','المشروبات الساخنة','المشروبات البارده'];
- const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'البروست',statement:'',notes:'',editing:true}]);
+ const departments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الطعميه','الفلافل','المطبق','الشوايه','الشاورما','المشروبات الساخنه','الكاونتر','المقبلات','العصائر','المشروبات البراده','البروست','المحروقات'];
+ const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'المضغوط',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
  const [manufacturingDepartment,ManufacturingDepartment]=useState(''),[manufacturingRecipes,ManufacturingRecipes]=useState([]),[manufacturingRuns,ManufacturingRuns]=useState([]),[manufacturingRecipeMaterials,ManufacturingRecipeMaterials]=useState([]),[selectedManufacturingRecipe,SelectedManufacturingRecipe]=useState(''),[recipeEditingId,RecipeEditingId]=useState(null),[recipeForm,RecipeForm]=useState({product_name:'',output_quantity:'5.5',output_unit:'نفر'}),[recipeMaterialDrafts,RecipeMaterialDrafts]=useState([{material_name:'',standard_quantity:'1',standard_unit:'كيلو',is_yield_basis:true}]),[batchDate,BatchDate]=useState(localDate()),[batchConsumed,BatchConsumed]=useState({}),[batchActualOutput,BatchActualOutput]=useState(''),[batchNotes,BatchNotes]=useState('');
@@ -848,6 +873,7 @@ function StocktakeReports({profile}){
  const [entryTableOpen,EntryTableOpen]=useState(false);
  const [manufacturingReportDate,ManufacturingReportDate]=useState(localDate()),[manufacturingReportRows,ManufacturingReportRows]=useState([]),[manufacturingReportBusy,ManufacturingReportBusy]=useState(false),[manufacturingReportLoaded,ManufacturingReportLoaded]=useState(false);
  const [manufacturingReportDepartment,ManufacturingReportDepartment]=useState('');
+ const [chickenDate,ChickenDate]=useState(localDate()),[chickenRemaining,ChickenRemaining]=useState(''),[chickenPurchases,ChickenPurchases]=useState(''),[chickenOutgoing,ChickenOutgoing]=useState({البروست:0,الشوايه:0,المضغوط:0}),[chickenBusy,ChickenBusy]=useState(false),[chickenMessage,ChickenMessage]=useState('');
  const entryAutoSaved=useRef(new Set());
  const [incomingNew,IncomingNew]=useState({item_name:'',quantity:''}),[salesNew,SalesNew]=useState({item_name:'',quantity:''}),[editingStatements,EditingStatements]=useState({}),[statementEditDrafts,StatementEditDrafts]=useState({});
  async function refresh(){
@@ -1116,6 +1142,7 @@ function StocktakeReports({profile}){
   {view==='home'&&<div className="modules stocktake-menu">
    {permissions.create&&<button className="module" onClick={()=>{View('manufacturing');Message('')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>نماذج التصنيع</b><small>نماذج إدخال وحفظ التصنيع لكل قسم</small></span><ChevronLeft/></button>}
    <button className="module" onClick={()=>{ManufacturingReportDate(localDate());ManufacturingReportLoaded(false);ManufacturingReportDepartment('');View('manufacturing-report-menu')}}><span className="module-icon orange"><ChartNoAxesCombined/></span><span className="module-text"><b>تقارير التصنيع</b><small>تقارير يومية مفصلة لكل قسم والتقرير العام</small></span><ChevronLeft/></button>
+   <button className="module" onClick={()=>{ChickenDate(localDate());loadChickenReconciliation(localDate());View('chicken-warehouse')}}><span className="module-icon gold"><WarehouseMark/></span><span className="module-text"><b>قسم المخزن</b><small>مطابقة وارد وصادر الدجاج</small></span><ChevronLeft/></button>
   </div>}
   {message&&<div className="alert stocktake-message">{message}</div>}
   {view==='home'&&<div className="empty-state"><ClipboardList/><b>اختر إحدى الأيقونات للمتابعة</b><span>{permissions.create||permissions.view?'يمكنك إدارة نماذج التصنيع والكميات لكل قسم.':'لا توجد لديك صلاحيات لهذا القسم.'}</span></div>}
@@ -1152,8 +1179,17 @@ function StocktakeReports({profile}){
     {!manufacturingReportRows.length&&<div className="empty-state"><ClipboardList/><b>لا توجد بيانات لهذا اليوم</b><span>سيظهر التقرير تلقائياً بعد تسجيل الكميات الواصلة والمبيعات ووجود معايير تصنيع للأصناف.</span></div>}
    </>:<div className="empty-state">اختر التاريخ لإعداد التقرير.</div>}
   </section>}
-  {view==='manufacturing'&&<section className="stocktake-list"><div className="stocktake-form-head"><div><small>نماذج التصنيع</small><h2>اختر القسم</h2></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div><div className="modules stocktake-menu">{departments.map((department,i)=><button className="module" key={department} onClick={()=>loadManufacturingDepartment(department)}><span className={'module-icon '+(['red','orange','green','blue','gold'][i%5])}><Boxes/></span><span className="module-text"><b>{department}</b><small>معايير الإنتاج وعمليات التصنيع</small></span><ChevronLeft/></button>)}</div></section>}
+  {view==='manufacturing'&&<section className="stocktake-list"><div className="stocktake-form-head"><div><small>نماذج التصنيع</small><h2>اختر القسم</h2></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div><div className="modules stocktake-menu">{departments.map((department,i)=><button className="module" key={department} onClick={()=>loadManufacturingDepartment(department)}><span className={'module-icon '+(['red','orange','green','blue','gold'][i%5])}><Boxes/></span><span className="module-text"><b>{department}</b><small>معايير الإنتاج وعمليات التصنيع</small></span><ChevronLeft/></button>)}<button className="module" onClick={()=>{ChickenDate(localDate());loadChickenReconciliation(localDate());View('chicken-warehouse')}}><span className="module-icon gold"><WarehouseMark/></span><span className="module-text"><b>قسم المخزن</b><small>مطابقة الدجاج</small></span><ChevronLeft/></button></div></section>}
 
+  {view==='chicken-warehouse'&&<section className="stocktake-list">
+   <div className="stocktake-form-head"><div><small>إدارة التصنيع / قسم المخزن</small><h2>مطابقة الدجاج</h2><p>مطابقة الكمية الواردة مع الكمية المصروفة للأقسام والمتبقي في المخزن.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing')}>الأقسام</button></div>
+   <div className="stocktake-filters"><label>تاريخ المطابقة<input type="date" value={chickenDate} onChange={e=>{ChickenDate(e.target.value);loadChickenReconciliation(e.target.value)}}/></label><button type="button" className="soft" disabled={chickenBusy} onClick={()=>loadChickenReconciliation(chickenDate)}><RefreshCw/> تحديث</button></div>
+   <div className="stocktake-report-card"><h3>الكمية الواردة</h3><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th colSpan="2">الكمية الواردة</th></tr><tr><th>البيان</th><th>الكمية</th></tr></thead><tbody><tr><td>الكمية المتبقية من أمس</td><td><input type="number" min="0" step="0.001" value={chickenRemaining} onChange={e=>ChickenRemaining(e.target.value)} placeholder="أدخل الكمية"/></td></tr><tr><td>مشتريات اليوم</td><td><input type="number" min="0" step="0.001" value={chickenPurchases} onChange={e=>ChickenPurchases(e.target.value)} placeholder="أدخل الكمية"/></td></tr></tbody></table></div><div className="stocktake-card-actions"><button type="button" className="primary" disabled={chickenBusy} onClick={saveChickenReconciliation}>{chickenBusy?'جارٍ الحفظ…':'حفظ الكمية الواردة'}</button></div></div>
+   <div className="stocktake-report-card"><h3>الكمية الصادرة</h3><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th colSpan="2">الكمية الصادرة</th></tr><tr><th>البيان</th><th>الكمية</th></tr></thead><tbody><tr><td>الدجاج المصروف إلى قسم البروست</td><td>{Number(chickenOutgoing.البروست||0).toLocaleString('en-US')}</td></tr><tr><td>الدجاج المصروف إلى قسم الشوايه</td><td>{Number(chickenOutgoing.الشوايه||0).toLocaleString('en-US')}</td></tr><tr><td>الدجاج المصروف إلى قسم المضغوط</td><td>{Number(chickenOutgoing.المضغوط||0).toLocaleString('en-US')}</td></tr><tr><td>الدجاج المتبقي اليوم في المخزن</td><td>{(Number(chickenRemaining||0)+Number(chickenPurchases||0)-Object.values(chickenOutgoing).reduce((n,x)=>n+Number(x||0),0)).toLocaleString('en-US',{maximumFractionDigits:3})}</td></tr></tbody></table></div></div>
+   <div className="stocktake-report-grid"><article className="stocktake-report-card"><small>إجمالي الوارد</small><h3>{(Number(chickenRemaining||0)+Number(chickenPurchases||0)).toLocaleString('en-US',{maximumFractionDigits:3})}</h3></article><article className="stocktake-report-card"><small>إجمالي الصادر للأقسام</small><h3>{Object.values(chickenOutgoing).reduce((n,x)=>n+Number(x||0),0).toLocaleString('en-US',{maximumFractionDigits:3})}</h3></article><article className="stocktake-report-card"><small>المتبقي في المخزن</small><h3>{(Number(chickenRemaining||0)+Number(chickenPurchases||0)-Object.values(chickenOutgoing).reduce((n,x)=>n+Number(x||0),0)).toLocaleString('en-US',{maximumFractionDigits:3})}</h3></article></div>
+   {chickenMessage&&<div className="alert stocktake-message">{chickenMessage}</div>}
+   <p className="hint">الكميات الصادرة تُقرأ تلقائياً من سجل الكمية الواصلة للقسم عند تسجيل مادة باسم «دجاج» في البروست والشوايه والمضغوط.</p>
+  </section>}
   {view==='manufacturing-dept'&&<section className="stocktake-list">
    <div className="stocktake-form-head"><div><small>إدارة التصنيع / {manufacturingDepartment}</small><h2>{manufacturingDepartment}</h2><p>اختر نوع البيانات التي تريد تسجيلها لهذا القسم.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing')}>الأقسام</button></div>
    <div className="modules stocktake-menu">
