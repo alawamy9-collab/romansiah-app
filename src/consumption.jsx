@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
+import './consumption.css';
 import {RefreshCw,Plus,ClipboardList,Boxes,Calculator,AlertTriangle,CheckCircle2,Trash2} from 'lucide-react';
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
