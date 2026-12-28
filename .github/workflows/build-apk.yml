@@ -41,7 +41,9 @@ jobs:
           java-version: '21'
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          npm install
+          npm ls @capacitor/core @capacitor/android @capacitor/cli @capacitor/app @capacitor/local-notifications @capacitor/push-notifications
 
       - name: Build web application
         run: npm run build
