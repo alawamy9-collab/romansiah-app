@@ -993,7 +993,6 @@ function StocktakeReports({profile}){
      </tbody></table></div>
     </article>
    </div>
-   <h3>الأصناف المسجلة لمعايير القسم</h3><div className="stocktake-report-grid">{manufacturingRecipes.map(recipe=><article className="stocktake-report-card" key={recipe.id}><div className="stocktake-report-card-head"><div><small>{recipe.department}</small><h3>{recipe.product_name}</h3></div><b>{recipe.output_quantity} {recipe.output_unit}</b></div></article>)}</div>
   </section>}
   {view==='department-entry'&&<section className="stocktake-list">
    <div className="stocktake-form-head"><div><small>{manufacturingDepartment} / {entryKind==='incoming'?'الكمية الواصلة للقسم':'كمية المبيعات'}</small><h2>{entryKind==='incoming'?'الكمية الواصلة للقسم':'كمية المبيعات'}</h2></div><button type="button" className="soft" onClick={()=>View('manufacturing-dept')}>عودة للقسم</button></div>
