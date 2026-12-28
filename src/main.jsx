@@ -1041,7 +1041,7 @@ function StocktakeReports({profile}){
    <div className="stocktake-report-grid">
     {entryKind==='incoming'&&<article className="stocktake-report-card">
      <div className="stocktake-report-card-head"><div><small>بيان الكمية الواصلة للقسم</small><h3>{departmentIncoming.length} صنف</h3></div><b>{departmentIncoming.reduce((n,x)=>n+Number(x.issued_quantity||0),0).toLocaleString('en-US')}</b></div>
-     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody><datalist id="incoming-manufacturing-items">{departmentMaterials.map(m=><option key={m.item_name} value={m.item_name}/>)}</datalist><datalist id="sales-manufacturing-items">{manufacturingRecipes.map(m=><option key={m.id} value={m.product_name}/>)}</datalist>
+     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
       {departmentIncoming.map(x=>{const editing=!!editingStatements[x.id],draft=statementEditDrafts[x.id]||{};return <tr key={x.id}>
        <td>{editing?<select value={draft.item_name||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],item_name:e.target.value}}))}><option value="">اختر الصنف</option>{departmentMaterials.map(m=><option key={m.item_name} value={m.item_name}>{m.item_name}</option>)}</select>:x.material_name}</td>
        <td>{editing?<input type="number" min="0.001" step="0.001" value={draft.quantity||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],quantity:e.target.value}}))}/>:Number(x.issued_quantity).toLocaleString('en-US')}</td>
@@ -1071,6 +1071,7 @@ function StocktakeReports({profile}){
    {!entryTableOpen&&<div className="stocktake-actions"><button type="button" className="primary" onClick={()=>{EntryRows([{item_name:'',quantity:''}]);EntryTableOpen(true);Message('')}}><Plus/> إنشاء كمية جديدة</button></div>}
    {entryTableOpen&&<div className="stocktake-form">
     <h3>بيان الأصناف والكميات</h3>
+    <datalist id="incoming-manufacturing-items">{departmentMaterials.map(m=><option key={m.item_name} value={m.item_name}/>)}</datalist><datalist id="sales-manufacturing-items">{manufacturingRecipes.map(m=><option key={m.id} value={m.product_name}/>)}</datalist>
     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
      {entryRows.map((row,i)=>{const source=entryKind==='incoming'?departmentMaterials:manufacturingRecipes;const chosen=source.find(x=>(entryKind==='incoming'?x.item_name:x.product_name)===row.item_name);return <tr key={i}>
       <td><input list={entryKind==='incoming'?'incoming-manufacturing-items':'sales-manufacturing-items'} value={row.item_name} placeholder="ابحث عن الصنف" onChange={e=>{const next=entryRows.map((x,j)=>j===i?{...x,item_name:e.target.value,unmatchedName:''}:x);entryAutoSaved.current.delete([entryKind,entryDate,manufacturingDepartment,i].join('|'));if(i===next.length-1&&next[i].item_name&&Number(next[i].quantity)>0)next.push({item_name:'',quantity:''});EntryRows(next);if(next[i].item_name&&Number(next[i].quantity)>0)autoSaveDepartmentEntry(next[i],i)}}/></td>
