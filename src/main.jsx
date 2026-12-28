@@ -844,7 +844,7 @@ function StocktakeReports({profile}){
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
  const [manufacturingDepartment,ManufacturingDepartment]=useState(''),[manufacturingRecipes,ManufacturingRecipes]=useState([]),[manufacturingRuns,ManufacturingRuns]=useState([]),[manufacturingRecipeMaterials,ManufacturingRecipeMaterials]=useState([]),[selectedManufacturingRecipe,SelectedManufacturingRecipe]=useState(''),[recipeEditingId,RecipeEditingId]=useState(null),[recipeForm,RecipeForm]=useState({product_name:'',output_quantity:'5.5',output_unit:'نفر'}),[recipeMaterialDrafts,RecipeMaterialDrafts]=useState([{material_name:'',standard_quantity:'1',standard_unit:'كيلو',is_yield_basis:true}]),[batchDate,BatchDate]=useState(localDate()),[batchConsumed,BatchConsumed]=useState({}),[batchActualOutput,BatchActualOutput]=useState(''),[batchNotes,BatchNotes]=useState('');
  const [departmentMaterials,DepartmentMaterials]=useState([]),[entryKind,EntryKind]=useState('incoming'),[entryDate,EntryDate]=useState(localDate()),[entryRows,EntryRows]=useState([{item_name:'',quantity:''}]),[entryPaste,EntryPaste]=useState(''),[entryBusy,EntryBusy]=useState(false);
- const [departmentIncoming,DepartmentIncoming]=useState([]),[departmentSales,DepartmentSales]=useState([]);
+ const [departmentIncoming,DepartmentIncoming]=useState([]),[departmentSales,DepartmentSales]=useState([]),[departmentRemaining,DepartmentRemaining]=useState([]),[departmentTourism,DepartmentTourism]=useState([]);
  const [entryTableOpen,EntryTableOpen]=useState(false);
  const [manufacturingReportDate,ManufacturingReportDate]=useState(localDate()),[manufacturingReportRows,ManufacturingReportRows]=useState([]),[manufacturingReportBusy,ManufacturingReportBusy]=useState(false),[manufacturingReportLoaded,ManufacturingReportLoaded]=useState(false);
  const [manufacturingReportDepartment,ManufacturingReportDepartment]=useState('');
@@ -929,7 +929,8 @@ function StocktakeReports({profile}){
   const item=statementSource(kind).find(x=>statementName(kind,x)===draft.item_name);
   if(!item){Message('الصنف غير موجود في قائمة القسم');return}
   const incoming=kind==='incoming',table=incoming?'consumption_material_issues':'consumption_daily_sales';
-  const payload=incoming?{issue_date:entryDate,department:manufacturingDepartment,material_name:draft.item_name,issued_quantity:qty,unit:statementUnit(kind,item)}:{sale_date:entryDate,department:manufacturingDepartment,product_name:draft.item_name,quantity:qty,unit:statementUnit(kind,item),source_kind:'manual'};
+  const sourceKind=kind==='remaining'?'remaining':kind==='tourism'?'tourism':'manual';
+  const payload=incoming?{issue_date:entryDate,department:manufacturingDepartment,material_name:draft.item_name,issued_quantity:qty,unit:statementUnit(kind,item)}:{sale_date:entryDate,department:manufacturingDepartment,product_name:draft.item_name,quantity:qty,unit:statementUnit(kind,item),source_kind:sourceKind};
   EntryBusy(true);Message('');
   try{
    let query;
@@ -958,7 +959,8 @@ function StocktakeReports({profile}){
   entryAutoSaved.current.add(saveKey);EntryBusy(true);Message('');
   try{
    const incoming=entryKind==='incoming';
-   const payload=incoming?{branch_id:profile.branch_id,issue_date:entryDate,department:manufacturingDepartment,material_name:itemName,issued_quantity:quantity,unit:item.unit||'',created_by:profile.id}:{branch_id:profile.branch_id,sale_date:entryDate,department:manufacturingDepartment,product_name:itemName,quantity,unit:item.output_unit||'',source_kind:'manual',created_by:profile.id};
+   const sourceKind=entryKind==='remaining'?'remaining':entryKind==='tourism'?'tourism':'manual';
+   const payload=incoming?{branch_id:profile.branch_id,issue_date:entryDate,department:manufacturingDepartment,material_name:itemName,issued_quantity:quantity,unit:item.unit||'',created_by:profile.id}:{branch_id:profile.branch_id,sale_date:entryDate,department:manufacturingDepartment,product_name:itemName,quantity,unit:item.output_unit||'',source_kind:sourceKind,created_by:profile.id};
    const table=incoming?'consumption_material_issues':'consumption_daily_sales';
    const conflict=incoming?'branch_id,issue_date,department,material_name':'branch_id,sale_date,department,product_name,source_kind';
    const {error}=await supabase.from(table).upsert(payload,{onConflict:conflict});
@@ -973,10 +975,11 @@ function StocktakeReports({profile}){
   try{
    const [recipesResult,salesResult,issuesResult]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true),
-    supabase.from('consumption_daily_sales').select('department,product_name,quantity,unit').eq('branch_id',profile.branch_id).eq('sale_date',date),
+    supabase.from('consumption_daily_sales').select('department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id).eq('sale_date',date),
     supabase.from('consumption_material_issues').select('department,material_name,issued_quantity,unit').eq('branch_id',profile.branch_id).eq('issue_date',date)
    ]);
    const err=recipesResult.error||salesResult.error||issuesResult.error;if(err)throw err;
+   const productionSales=(salesResult.data||[]).filter(s=>s.source_kind!=='remaining');
    const norm=v=>String(v||'').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
    const kg=['كيلو','كجم','كغ','kg','كجم.'],weight=[...kg,'جرام','غرام','جم','g'];
    const isWeight=u=>weight.includes(String(u||'').trim().toLowerCase());
@@ -993,14 +996,14 @@ function StocktakeReports({profile}){
     if(kind==='expected')row.expected+=amount*factor(itemUnit);else row.received+=amount*factor(itemUnit);
     totals.set(key,row);
    };
-   (salesResult.data||[]).forEach(sale=>{
+   productionSales.forEach(sale=>{
     const recipe=recipeMap.get(sale.department+'¦'+norm(sale.product_name));if(!recipe)return;
     (recipe.manufacturing_recipe_materials||[]).forEach(material=>{const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);add(sale.department,material.material_name,qty,material.standard_unit,'expected');if(['خبز عيش','خبز عربي','الخبز العربي'].includes(norm(material.material_name)))add('الخبز',material.material_name,qty,material.standard_unit,'expected')});
    });
-   (salesResult.data||[]).filter(s=>s.department==='الخبز'&&norm(s.product_name)==='خبز عيش').forEach(s=>add('الخبز','خبز عيش',Number(s.quantity),s.unit||'كيس','expected'));
+   productionSales.filter(s=>s.department==='الخبز'&&norm(s.product_name)==='خبز عيش').forEach(s=>add('الخبز','خبز عيش',Number(s.quantity),s.unit||'كيس','expected'));
    // Packaging and counter supplies are consumed by sales in their originating departments.
    const portions=quantity=>Math.ceil(Math.max(0,Number(quantity)||0)-1e-9);
-   (salesResult.data||[]).forEach(sale=>{
+   productionSales.forEach(sale=>{
     const dept=norm(sale.department),product=norm(sale.product_name),qty=portions(sale.quantity);
     if(dept.includes('النكهات')&&dept.includes('الإضافات')){
      const amount=Number(sale.quantity)||0;
@@ -1033,12 +1036,14 @@ function StocktakeReports({profile}){
  }
  async function refreshDepartmentStatements(date=localDate()){
   try{
-   const [incomingResult,salesResult]=await Promise.all([
+   const [incomingResult,salesResult,remainingResult,tourismResult]=await Promise.all([
     supabase.from('consumption_material_issues').select('id,material_name,issued_quantity,unit,issue_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('issue_date',date).order('created_at'),
-    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('sale_date',date).eq('source_kind','manual').order('created_at')
+    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('sale_date',date).eq('source_kind','manual').order('created_at'),
+    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('sale_date',date).eq('source_kind','remaining').order('created_at'),
+    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('sale_date',date).eq('source_kind','tourism').order('created_at')
    ]);
-   if(incomingResult.error)throw incomingResult.error;if(salesResult.error)throw salesResult.error;
-   DepartmentIncoming(incomingResult.data||[]);DepartmentSales(salesResult.data||[]);
+   if(incomingResult.error)throw incomingResult.error;if(salesResult.error)throw salesResult.error;if(remainingResult.error)throw remainingResult.error;if(tourismResult.error)throw tourismResult.error;
+   DepartmentIncoming(incomingResult.data||[]);DepartmentSales(salesResult.data||[]);DepartmentRemaining(remainingResult.data||[]);DepartmentTourism(tourismResult.data||[]);
   }catch(e){Message(e.message||'تعذر تحميل كشوف القسم')}
  }
  useEffect(()=>{
@@ -1149,6 +1154,8 @@ function StocktakeReports({profile}){
    <div className="modules stocktake-menu">
     {manufacturingDepartment!=='النكهات والإضافات'&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');View('department-entry')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>الكمية الواصلة للقسم</b><small>تسجيل المواد والكميات التي وصلت للقسم</small></span><ChevronLeft/></button>}
     <button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('sales');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon orange"><ClipboardList/></span><span className="module-text"><b>كمية المبيعات</b><small>تسجيل الأصناف المباعة وكمياتها</small></span><ChevronLeft/></button>
+    {['المضغوط','الرز الأبيض','المشكلات والملوخية','الشواية','البروست'].includes(manufacturingDepartment)&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('remaining');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon green"><PackageCheck/></span><span className="module-text"><b>الكمية المتبقية</b><small>تسجيل الكميات المتبقية من أصناف القسم</small></span><ChevronLeft/></button>}
+    {['الرز الأبيض','المشكلات والملوخية'].includes(manufacturingDepartment)&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('tourism');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon orange"><ClipboardList/></span><span className="module-text"><b>الكميات السياحية</b><small>تسجيل الكميات السياحية وتحتسب ضمن الإنتاج</small></span><ChevronLeft/></button>}
    </div>
    {manager&&manufacturingDepartment!=='النكهات والإضافات'&&<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>View('recipe-editor')}><Pencil/> إدارة معايير الأصناف والوصفات</button></div>}
    <div className="stocktake-filters"><label>تاريخ عرض الكشوف<input type="date" value={entryDate} onChange={e=>{EntryDate(e.target.value);refreshDepartmentStatements(e.target.value)}}/></label></div>
@@ -1177,14 +1184,16 @@ function StocktakeReports({profile}){
       <tr><td><select value={salesNew.item_name} onChange={e=>SalesNew(old=>({...old,item_name:e.target.value}))}><option value="">اختر الصنف لإضافته</option>{manufacturingRecipes.map(m=><option key={m.id} value={m.product_name}>{m.product_name}</option>)}</select></td><td><input type="number" min="0.001" step="0.001" placeholder="الكمية" value={salesNew.quantity} onChange={e=>SalesNew(old=>({...old,quantity:e.target.value}))}/></td><td>{manufacturingRecipes.find(m=>m.product_name===salesNew.item_name)?.output_unit||'—'}</td><td><button type="button" className="icon-button" title="إضافة الصنف" disabled={entryBusy||!salesNew.item_name||!salesNew.quantity} onClick={()=>saveDepartmentStatement('sales')}><Plus/></button></td></tr>
      </tbody></table></div>
     </article>}
+    {['المضغوط','الرز الأبيض','المشكلات والملوخية','الشواية','البروست'].includes(manufacturingDepartment)&&<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>بيان الكمية المتبقية</small><h3>{departmentRemaining.length} صنف</h3></div><b>{departmentRemaining.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString('en-US')}</b></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية المتبقية</th><th>الوحدة</th></tr></thead><tbody>{departmentRemaining.map(x=><tr key={x.id}><td>{x.product_name}</td><td>{Number(x.quantity).toLocaleString('en-US')}</td><td>{x.unit||'—'}</td></tr>)}</tbody></table></div></article>}
+    {['الرز الأبيض','المشكلات والملوخية'].includes(manufacturingDepartment)&&<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>بيان الكميات السياحية</small><h3>{departmentTourism.length} صنف</h3></div><b>{departmentTourism.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString('en-US')}</b></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية السياحية</th><th>الوحدة</th></tr></thead><tbody>{departmentTourism.map(x=><tr key={x.id}><td>{x.product_name}</td><td>{Number(x.quantity).toLocaleString('en-US')}</td><td>{x.unit||'—'}</td></tr>)}</tbody></table></div></article>}
    </div>
   </section>}
   {view==='department-entry'&&<section className="stocktake-list">
-   <div className="stocktake-form-head"><div><small>{manufacturingDepartment} / {entryKind==='incoming'?'الكمية الواصلة للقسم':'كمية المبيعات'}</small><h2>{entryKind==='incoming'?'الكمية الواصلة للقسم':'كمية المبيعات'}</h2></div><button type="button" className="soft" onClick={()=>View('manufacturing-dept')}>عودة للقسم</button></div>
+   <div className="stocktake-form-head"><div><small>{manufacturingDepartment} / {entryKind==='incoming'?'الكمية الواصلة للقسم':entryKind==='remaining'?'الكمية المتبقية':entryKind==='tourism'?'الكميات السياحية':'كمية المبيعات'}</small><h2>{entryKind==='incoming'?'الكمية الواصلة للقسم':entryKind==='remaining'?'الكمية المتبقية':entryKind==='tourism'?'الكميات السياحية':'كمية المبيعات'}</h2></div><button type="button" className="soft" onClick={()=>View('manufacturing-dept')}>عودة للقسم</button></div>
    <div className="stocktake-filters"><label>تاريخ الإدخال<input type="date" value={entryDate} onChange={e=>EntryDate(e.target.value)}/></label><label>القسم<input value={manufacturingDepartment} readOnly/></label></div>
    {!entryTableOpen&&<div className="stocktake-actions"><button type="button" className="primary" onClick={()=>{EntryRows((entryKind==='incoming'?departmentMaterials:manufacturingRecipes).map(item=>({item_name:entryKind==='incoming'?item.item_name:item.product_name,quantity:''})));EntryTableOpen(true);Message('')}}><Plus/> إنشاء كمية جديدة</button></div>}
    {entryTableOpen&&<div className="stocktake-form">
-    <h3>بيان أصناف القسم — أدخل الكميات فقط</h3>
+    <h3>{entryKind==='remaining'?'بيان الكميات المتبقية':entryKind==='tourism'?'بيان الكميات السياحية':'بيان أصناف القسم'} — أدخل الكميات فقط</h3>
     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th></tr></thead><tbody>
      {entryRows.map((row,i)=>{const source=entryKind==='incoming'?departmentMaterials:manufacturingRecipes;const chosen=source.find(x=>(entryKind==='incoming'?x.item_name:x.product_name)===row.item_name);return <tr key={i}>
       <td>{row.item_name}</td>
