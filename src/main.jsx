@@ -1034,6 +1034,23 @@ function StocktakeReports({profile}){
   </div>}
   {message&&<div className="alert stocktake-message">{message}</div>}
   {view==='home'&&<div className="empty-state"><ClipboardList/><b>اختر إحدى الأيقونات للمتابعة</b><span>{permissions.create||permissions.view?'يمكنك إدارة نماذج التصنيع والكميات لكل قسم.':'لا توجد لديك صلاحيات لهذا القسم.'}</span></div>}
+  {view==='manufacturing-reports'&&<section className="stocktake-list">
+   <div className="stocktake-form-head"><div><small>إدارة المطبخ / تقارير التصنيع</small><h2>التقرير اليومي للأقسام</h2><p>مقارنة الاستهلاك النظري من المبيعات مع الكميات الواصلة والمسجلة لكل مادة.</p></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div>
+   <div className="stocktake-filters"><label>تاريخ التقرير<input type="date" value={manufacturingReportDate} onChange={e=>{ManufacturingReportDate(e.target.value);loadManufacturingDailyReport(e.target.value)}}/></label><button type="button" className="soft" disabled={manufacturingReportBusy} onClick={()=>loadManufacturingDailyReport()}><RefreshCw/> تحديث التقرير</button></div>
+   {manufacturingReportBusy?<div className="empty-state">جارٍ إعداد تقرير التصنيع…</div>:manufacturingReportLoaded?<>
+    <div className="stocktake-report-grid">
+     <article className="stocktake-report-card"><small>عدد الأقسام</small><h3>{new Set(manufacturingReportRows.map(x=>x.department)).size}</h3></article>
+     <article className="stocktake-report-card"><small>عدد المواد</small><h3>{manufacturingReportRows.length}</h3></article>
+     <article className="stocktake-report-card"><small>إجمالي الاستهلاك النظري</small><h3>{manufacturingReportRows.reduce((n,x)=>n+x.expected,0).toLocaleString('en-US',{maximumFractionDigits:3})}</h3></article>
+     <article className="stocktake-report-card"><small>إجمالي الكمية الواصلة</small><h3>{manufacturingReportRows.reduce((n,x)=>n+x.received,0).toLocaleString('en-US',{maximumFractionDigits:3})}</h3></article>
+    </div>
+    {[...new Set(manufacturingReportRows.map(x=>x.department))].map(department=><article className="stocktake-report-card" key={department}>
+     <div className="stocktake-report-card-head"><div><small>تقرير القسم</small><h3>{department||'قسم غير محدد'}</h3></div><span>{manufacturingReportRows.filter(x=>x.department===department).length} مواد</span></div>
+     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المادة</th><th>الاستهلاك النظري حسب المبيعات</th><th>الكمية الواصلة</th><th>الفرق</th><th>الحالة</th></tr></thead><tbody>{manufacturingReportRows.filter(x=>x.department===department).map((x,i)=><tr key={department+'-'+x.name+'-'+i}><td>{x.name}</td><td>{x.expected.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.received.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.difference.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{Math.abs(x.difference)<0.0005?'متطابق':x.difference>0?'الواصل أكثر من المعيار':'الواصل أقل من المعيار'}</td></tr>)}</tbody></table></div>
+    </article>)}
+    {!manufacturingReportRows.length&&<div className="empty-state"><ClipboardList/><b>لا توجد بيانات لهذا اليوم</b><span>سيظهر التقرير تلقائياً بعد تسجيل الكميات الواصلة والمبيعات ووجود معايير تصنيع للأصناف.</span></div>}
+   </>:<div className="empty-state">اختر التاريخ لإعداد التقرير.</div>}
+  </section>}
   {view==='manufacturing'&&<section className="stocktake-list"><div className="stocktake-form-head"><div><small>نماذج التصنيع</small><h2>اختر القسم</h2></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div><div className="modules stocktake-menu">{departments.map((department,i)=><button className="module" key={department} onClick={()=>loadManufacturingDepartment(department)}><span className={'module-icon '+(['red','orange','green','blue','gold'][i%5])}><Boxes/></span><span className="module-text"><b>{department}</b><small>معايير الإنتاج وعمليات التصنيع</small></span><ChevronLeft/></button>)}</div></section>}
 
   {view==='manufacturing-dept'&&<section className="stocktake-list">
