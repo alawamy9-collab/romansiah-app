@@ -907,7 +907,9 @@ function StocktakeReports({profile}){
    const isBreadDepartment=department==='الخبز';
    const isCounterDepartment=department==='الكاونتر';
    const isFlavorAddonsDepartment=department==='النكهات والإضافات';
-   const readyMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:uniqueMaterials;
+   const gasDepartments=new Set(['المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المطبق','الشواية','الشاورما','المشروبات الساخنة','الكاونتر','المحروقات']);
+   const baseMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:uniqueMaterials;
+   const readyMaterials=gasDepartments.has(department)?[...baseMaterials.filter(x=>x.item_name!=='الغاز'),{item_name:'الغاز',unit:'لتر'}]:baseMaterials;
    const flavorAddonSales=[['نفر ثوم','نفر'],['نص نفر ثوم','نص نفر'],['علبه ثوم','علبة'],['نفر شبس ابو 200','نفر'],['نفر صوص','نفر'],['نص نفر صوص','نص نفر'],['علبه صوص','علبة'],['نفر شيبس ابو 300','نفر'],['نفر شبس ابو500','نفر'],['بيض (حبة)','حبة'],['جبنه (حبة)','حبة'],['تونه صغير (حبة)','حبة'],['تونه كبير (حبة)','حبة']].map(([product_name,output_unit],i)=>({id:'flavor-addon-'+i,department:'النكهات والإضافات',product_name,output_quantity:1,output_unit,is_active:true}));
    const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:recipesResult.data||[];
    ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
@@ -1023,9 +1025,7 @@ function StocktakeReports({profile}){
     }
    });
    (issuesResult.data||[]).forEach(issue=>add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received'));
-   // Fixed daily gas allocations are included as received material in each department's full-day report.
-   const dailyGasAllocations=[['المضغوط',4],['الرز الأبيض',5],['المشكلات والملوخية',5],['إنتاج الطعمية',15],['المطبق',10],['الشواية',10],['الشاورما',8],['المشروبات الساخنة',2],['الكاونتر',4],['المحروقات',6]];
-   dailyGasAllocations.forEach(([department,liters])=>add(department,'الغاز',liters,'لتر','received'));
+   // تظهر كمية الغاز في التقرير من إدخال الكمية الواصلة الفعلية لكل قسم، دون إضافة توزيع ثابت تلقائياً.
    ManufacturingReportRows([...totals.values()].map(row=>({...row,difference:row.received-row.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
    ManufacturingReportDate(date);ManufacturingReportLoaded(true);
   }catch(e){Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}
