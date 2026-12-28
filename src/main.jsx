@@ -838,7 +838,7 @@ function WalletHub({profile,targetRecordId=null}){
 
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
- const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر','النكهات والإضافات','المشروبات الساخنة'];
+ const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر','النكهات والإضافات','المشروبات الساخنة','المشروبات البارده'];
  const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'البروست',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
@@ -907,13 +907,15 @@ function StocktakeReports({profile}){
    const isBreadDepartment=department==='الخبز';
    const isCounterDepartment=department==='الكاونتر';
    const isFlavorAddonsDepartment=department==='النكهات والإضافات';
+   const isColdDrinksDepartment=department==='المشروبات البارده';
+   const coldDrinksItems=[['ماء صنعاء وسط *20','حبه'],['بيبسي طويل كنزا *30','حبه'],['بيبسي ون سي ابو زياده','حبه']];
    const gasDepartments=new Set(['المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المطبق','الشواية','الشاورما','المشروبات الساخنة','الكاونتر','المحروقات']);
    const isFuelDepartment=department==='المحروقات';
    const isFalafelDepartment=department==='الفلافل';
-   const baseMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:isFalafelDepartment?[{item_name:'الطعمية',unit:'حبة'},{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'},{item_name:'البيض',unit:'حبة'},{item_name:'الجبن',unit:'حبة'}]:isFuelDepartment?[...uniqueMaterials.filter(x=>x.item_name!=='كبده مخزن'),{item_name:'كبده مخزن',unit:'جرام'}]:uniqueMaterials;
+   const baseMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:isColdDrinksDepartment?coldDrinksItems.map(([item_name,unit])=>({item_name,unit})):isFalafelDepartment?[{item_name:'الطعمية',unit:'حبة'},{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'},{item_name:'البيض',unit:'حبة'},{item_name:'الجبن',unit:'حبة'}]:isFuelDepartment?[...uniqueMaterials.filter(x=>x.item_name!=='كبده مخزن'),{item_name:'كبده مخزن',unit:'جرام'}]:uniqueMaterials;
    const readyMaterials=gasDepartments.has(department)?[...baseMaterials.filter(x=>x.item_name!=='الغاز'),{item_name:'الغاز',unit:'لتر'}]:baseMaterials;
    const flavorAddonSales=[['نفر ثوم','نفر'],['نص نفر ثوم','نص نفر'],['علبه ثوم','علبة'],['نفر شبس ابو 200','نفر'],['نفر صوص','نفر'],['نص نفر صوص','نص نفر'],['علبه صوص','علبة'],['نفر شيبس ابو 300','نفر'],['نفر شبس ابو500','نفر'],['بيض (حبة)','حبة'],['جبنه (حبة)','حبة'],['تونه صغير (حبة)','حبة'],['تونه كبير (حبة)','حبة']].map(([product_name,output_unit],i)=>({id:'flavor-addon-'+i,department:'النكهات والإضافات',product_name,output_quantity:1,output_unit,is_active:true}));
-   const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:recipesResult.data||[];
+   const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:isColdDrinksDepartment?coldDrinksItems.map(([product_name,output_unit],i)=>({id:'cold-drink-'+i,department:'المشروبات البارده',product_name,output_quantity:1,output_unit,is_active:true})):recipesResult.data||[];
    ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
  }
