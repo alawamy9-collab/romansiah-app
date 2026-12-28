@@ -293,36 +293,38 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
 @media(max-width:600px){.daily-voucher{margin:10px 8px}.daily-voucher-head{flex-wrap:wrap}.daily-voucher-head>span{order:3;width:100%}.voucher-table-head{margin:10px 8px 0}.voucher-table-row{margin:0 8px;padding:11px 5px}}
 
 
-/* Daily multi-voucher: keep beneficiary, amount and description aligned;
-   place edit/delete controls in a compact vertical rail at the far left. */
+/* Daily multi-voucher: keep the three action buttons on one horizontal line. */
 .daily-voucher .voucher-table-row{
   direction:rtl;
   display:grid;
-  grid-template-columns:minmax(92px,1fr) 76px minmax(90px,1.35fr) 72px;
+  grid-template-columns:minmax(92px,1fr) 76px minmax(90px,1.35fr);
   align-items:center;
   column-gap:10px;
-  row-gap:0;
+  row-gap:8px;
   padding:14px 8px;
 }
 .daily-voucher .voucher-line-actions{
-  grid-column:4;
-  grid-row:1;
+  grid-column:1/-1;
+  grid-row:2;
   display:flex;
-  flex-direction:column;
-  align-items:stretch;
-  justify-content:center;
+  flex-direction:row;
+  flex-wrap:nowrap;
+  align-items:center;
+  justify-content:flex-start;
   gap:7px;
   margin:0;
   min-width:0;
 }
 .daily-voucher .voucher-line-actions button{
-  width:100%;
+  width:auto;
+  min-width:0;
+  flex:0 1 auto;
   min-height:34px;
-  display:flex;
+  display:inline-flex;
   align-items:center;
   justify-content:center;
   gap:5px;
-  padding:6px 4px;
+  padding:6px 12px;
   white-space:nowrap;
 }
 .daily-voucher .voucher-line-actions button svg{width:15px;height:15px;flex:none}
@@ -330,13 +332,13 @@ input,textarea,select,button{font-family:'IBM Plex Sans Arabic','Noto Sans Arabi
 .daily-voucher .voucher-table-row>span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:600px){
   .daily-voucher .voucher-table-row{
-    grid-template-columns:minmax(78px,1fr) 62px minmax(72px,1.15fr) 62px;
+    grid-template-columns:minmax(78px,1fr) 62px minmax(72px,1.15fr);
     column-gap:7px;
     padding:13px 5px;
     font-size:13px;
   }
   .daily-voucher .voucher-line-actions{gap:6px}
-  .daily-voucher .voucher-line-actions button{min-height:32px;font-size:10px;padding:5px 2px}
+  .daily-voucher .voucher-line-actions button{min-height:32px;font-size:10px;padding:5px 9px}
 }
 
 
