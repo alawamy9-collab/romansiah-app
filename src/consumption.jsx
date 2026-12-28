@@ -54,7 +54,7 @@ export default function Consumption({profile}){
    (inv.data||[]).forEach(invoice=>(invoice.invoice_items||[]).forEach(item=>{
     const recipe=mapped.find(r=>r.product_name===item.item_name);
     if(recipe)invoiceSales.push({id:invoice.id+'-'+item.item_name,sale_date:invoice.issue_date,department:recipe.department,product_name:item.item_name,quantity:Number(item.quantity||0),unit:item.unit||recipe.output_unit,source_kind:'invoice'});
-   })));
+   }));
    const grouped=new Map();
    invoiceSales.forEach(x=>{const k=x.sale_date+'¦'+x.department+'¦'+x.product_name;const v=grouped.get(k)||{...x,quantity:0};v.quantity+=x.quantity;grouped.set(k,v)});
    Sales([...manual,...grouped.values()]);
