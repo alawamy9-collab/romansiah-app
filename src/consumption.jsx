@@ -17,7 +17,7 @@ function parsePastedRows(raw,department,recipes){
  return lines.map((line,index)=>{
   let name='',amount='';
   const cells=line.split('\t');
-  if(cells.length>=2){name=cells[0].trim();amount=cells[1].trim()}
+  if(cells.length>=2){name=cells[0].trim();amount=cells[1].trim();if(normalize(name).includes('الصنف')||normalize(name).toLowerCase()==='item')return null}
   else{
    const m=line.match(/^(.+?)[,;|]\s*([0-9٠-٩۰-۹]+(?:[.,][0-9٠-٩۰-۹]+)?)\s*$/);
    const alt=line.match(/^(.+?)\s{2,}([0-9٠-٩۰-۹]+(?:[.,][0-9٠-٩۰-۹]+)?)\s*$/);
@@ -26,7 +26,7 @@ function parsePastedRows(raw,department,recipes){
   const q=Number(digits(amount).replace(',','.'));
   const recipe=recipeMap.get(normalize(name));
   return {line:index+1,name,quantity:q,recipe,valid:!!recipe&&Number.isFinite(q)&&q>0};
- });
+ }).filter(Boolean);
 }
 export default function Consumption({profile}){
  const [mode,Mode]=useState('day'),[date,DateValue]=useState(today()),[month,Month]=useState(today().slice(0,7));
