@@ -190,6 +190,7 @@ function Documents({profile,initialView='home',targetRecordId=null}){
   let request=supabase.from('financial_vouchers')
    .select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at,cash_box_id,created_by,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method,entered)')
    .gte('voucher_date',start).lte('voucher_date',end).order('voucher_date',{ascending:true}).order('created_at',{ascending:true});
+  if(documentView==='vouchers'&&targetRecordId)request=request.eq('id',targetRecordId);
   const {data,error}=await request;
   if(error)ErrorMsg('تعذر تحميل السندات: '+error.message);else Records(data||[]);
  }
@@ -219,7 +220,7 @@ function Documents({profile,initialView='home',targetRecordId=null}){
  async function loadPurchaseInvoices(imagesOnly=showPurchaseImages){
   Busy(true);ErrorMsg('');
   try{
-   let request=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,purchase_kind,total,issue_date,created_at,notes,payment_method,created_by,purchase_receipt_path,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);if(!isManagerRole(profile.role))request=request.eq('created_by',profile.id);
+   let request=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,purchase_kind,total,issue_date,created_at,notes,payment_method,created_by,purchase_receipt_path,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);if(targetRecordId&&documentView==='purchases')request=request.eq('id',targetRecordId);if(!isManagerRole(profile.role))request=request.eq('created_by',profile.id);
    const todayDate=localDate();let dateFrom=null,dateTo=todayDate;if(purchaseFilterMode==='day'){dateFrom=purchaseCreateDate;dateTo=purchaseCreateDate}else if(purchaseFilterMode==='month'){const y=Number(purchaseFilterMonth.slice(0,4)),m=Number(purchaseFilterMonth.slice(5,7));dateFrom=purchaseFilterMonth+'-01';dateTo=purchaseFilterMonth+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')}else if(purchaseFilterMode==='range'){dateFrom=purchaseFilterFrom;dateTo=purchaseFilterTo}if(dateFrom&&dateFrom>dateTo){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');Busy(false);return}if(dateFrom)request=request.gte('issue_date',dateFrom);request=request.lte('issue_date',dateTo);if(imagesOnly)request=request.not('purchase_receipt_path','is',null);
    const {data,error}=await request;
    if(error)throw error;
@@ -898,6 +899,7 @@ async function loadDashboardStats(){
 async function markNotificationRead(id){const {error}=await supabase.from('user_notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('recipient_id',profile.id);if(!error)Notifications(old=>old.map(n=>n.id===id?{...n,read_at:new Date().toISOString()}:n))}
 async function markAllNotificationsRead(){const {error}=await supabase.from('user_notifications').update({read_at:new Date().toISOString()}).eq('recipient_id',profile.id).is('read_at',null);if(!error)Notifications(old=>old.map(n=>({...n,read_at:n.read_at||new Date().toISOString()})))}
 async function openNotification(source){
+ if(!profile?.id){const pendingId=source?.id||source?.notification_id||source?.extra?.notification_id||source?.data?.notification_id;if(pendingId)localStorage.setItem('romansiah_pending_notification_id',String(pendingId));return;}
  let notification=source||{};
  const notificationId=notification.id||notification.notification_id||notification.extra?.notification_id||notification.data?.notification_id;
  if(notificationId){const {data,error}=await supabase.from('user_notifications').select('id,title,body,created_at,read_at,operation_type,target_table,target_id,section_key').eq('id',notificationId).eq('recipient_id',profile.id).maybeSingle();if(!error&&data)notification=data;}
