@@ -913,6 +913,15 @@ async function openNotification(source){
  if(section==='wallets'){A('wallets');T('wallets');return;}
  if(section){await load(section);}
 }
+notificationActionRef.current=openNotification;
+useEffect(()=>{
+ let localHandle=null,pushHandle=null;
+ const receiveAction=action=>{const id=action?.notification?.extra?.notification_id||action?.notification?.data?.notification_id||action?.notification?.data?.id;if(!id)return;localStorage.setItem('romansiah_pending_notification_id',String(id));notificationActionRef.current?.({notification_id:String(id)});};
+ LocalNotifications.addListener('localNotificationActionPerformed',receiveAction).then(handle=>{localHandle=handle}).catch(error=>console.warn('Local notification action listener:',error));
+ PushNotifications.addListener('pushNotificationActionPerformed',receiveAction).then(handle=>{pushHandle=handle}).catch(error=>console.warn('Push notification action listener:',error));
+ return()=>{localHandle?.remove();pushHandle?.remove()};
+},[]);
+useEffect(()=>{if(!profile?.id)return;const pending=localStorage.getItem('romansiah_pending_notification_id');if(!pending)return;localStorage.removeItem('romansiah_pending_notification_id');openNotification({notification_id:pending});},[profile?.id]);
 useEffect(()=>{
  if(!profile?.id||!session?.user?.id)return;
  let active=true,channel=null,pollTimer=null,initialized=false,pushRegistrationListener=null,pushErrorListener=null;
@@ -1031,6 +1040,7 @@ useEffect(()=>{
   pushRegistrationListener?.remove();pushErrorListener?.remove();
  };
 },[profile?.id,session?.user?.id]);
+useEffect(()=>{if(page!=='module'||!moduleTargetRecordId)return;const timer=setTimeout(()=>document.querySelector('[data-operation-id="'+moduleTargetRecordId+'"]')?.scrollIntoView({behavior:'smooth',block:'center'}),350);return()=>clearTimeout(timer)},[page,active,rows,moduleTargetRecordId]);
 useEffect(()=>{if(!profile?.branch_id||!session?.user?.id)return;let active=true;const refresh=()=>{if(active)loadDashboardStats()};refresh();const channel=supabase.channel('dashboard-live-'+profile.branch_id).on('postgres_changes',{event:'*',schema:'public',table:'invoices',filter:'branch_id=eq.'+profile.branch_id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'financial_vouchers',filter:'branch_id=eq.'+profile.branch_id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'cash_boxes',filter:'branch_id=eq.'+profile.branch_id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'stock_daily_statements',filter:'branch_id=eq.'+profile.branch_id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'stock_daily_statement_items'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'stock_daily_receipts',filter:'branch_id=eq.'+profile.branch_id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'stock_daily_receipt_items'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'problem_solution_notes',filter:'branch_id=eq.'+profile.branch_id},refresh).subscribe();const timer=setInterval(refresh,12000);return()=>{active=false;clearInterval(timer);supabase.removeChannel(channel)}},[profile?.branch_id,session?.user?.id]);
 async function load(id){if(!isManagerRole(profile.role)&&sectionPermissions.find(x=>x.section_key===id)?.can_access===false){X('ليس لديك صلاحية لاستخدام هذا القسم');return}if(id==='problems'){A(id);T('module');Q('');return}A(id);T('module');Q('');let table=id==='warehouse'?'stock_requests':id==='violations'?'violations':'invoices';let q=supabase.from(table).select('*').eq('branch_id',profile.branch_id).order('created_at',{ascending:false}).limit(100);if(id==='delivery'||id==='nutrition')q=q.eq('invoice_type',id);const{data,error}=await q;R(data||[]);if(error)X('تعذر تحميل السجلات: '+error.message)}
 async function save(e){
