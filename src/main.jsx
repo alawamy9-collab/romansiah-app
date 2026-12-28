@@ -178,7 +178,7 @@ function Documents({profile,initialView='home',targetRecordId=null}){
  const purchaseInlineSaving=useRef(new Set());
  const [voucherType,VT]=useState('payment'),[issueDate,ID]=useState(localDate()),[voucherFilterMode,VoucherFilterMode]=useState('day'),[voucherFilterDay,VoucherFilterDay]=useState(localDate()),[voucherFilterMonth,VoucherFilterMonth]=useState(localDate().slice(0,7)),[voucherFilterFrom,VoucherFilterFrom]=useState(localDate()),[voucherFilterTo,VoucherFilterTo]=useState(localDate()),[party,Party]=useState(''),[amount,Amount]=useState(''),[description,Description]=useState(''),[payMethod,PM]=useState('cash'),[voiceBusy,VoiceBusy]=useState(false),[voucherCashBoxes,VoucherCashBoxes]=useState([]),[voucherAccounts,VoucherAccounts]=useState([]),[targetCashBoxId,TargetCashBoxId]=useState(profile.cash_box_id||'');
  const [records,Records]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState(''),[show,Show]=useState(false),[editingLine,EditingLine]=useState(null),[cashBoxName,CashBoxName]=useState('');
- const [journalAccounts,JournalAccounts]=useState([]),[journalEntries,JournalEntries]=useState([]),[journalDate,JournalDate]=useState(localDate()),[journalDescription,JournalDescription]=useState(''),[journalDebit,JournalDebit]=useState(''),[journalCredit,JournalCredit]=useState(''),[journalAmount,JournalAmount]=useState(''),[journalBusy,JournalBusy]=useState(false);
+ const [journalAccounts,JournalAccounts]=useState([]),[journalEntries,JournalEntries]=useState([]),[journalDate,JournalDate]=useState(localDate()),[journalDescription,JournalDescription]=useState(''),[journalDebit,JournalDebit]=useState(''),[journalCredit,JournalCredit]=useState(''),[journalAmount,JournalAmount]=useState(''),[journalBusy,JournalBusy]=useState(false);const [journalDebitSearch,JournalDebitSearch]=useState(''),[journalCreditSearch,JournalCreditSearch]=useState('');
  function voucherDateRange(){
   const today=localDate();
   if(voucherFilterMode==='day')return {start:voucherFilterDay,end:voucherFilterDay};
@@ -218,8 +218,8 @@ function Documents({profile,initialView='home',targetRecordId=null}){
   ]);
   if(a.error||e.error){ErrorMsg('تعذر تحميل سندات القيد: '+(a.error||e.error).message);return}
   JournalAccounts(a.data||[]);JournalEntries(e.data||[]);
-  if(!journalDebit&&a.data?.length)JournalDebit(a.data[0].id);
-  if(!journalCredit&&a.data?.length>1)JournalCredit(a.data[1].id);
+  if(!journalDebit&&a.data?.length){JournalDebit(a.data[0].id);JournalDebitSearch((a.data[0].account_code||'')+' · '+a.data[0].account_name)}
+  if(!journalCredit&&a.data?.length>1){JournalCredit(a.data[1].id);JournalCreditSearch((a.data[1].account_code||'')+' · '+a.data[1].account_name)}
  }
  useEffect(()=>{if(documentView==='journal')loadJournalEntries()},[documentView,voucherFilterMode,voucherFilterDay,voucherFilterMonth,voucherFilterFrom,voucherFilterTo,profile.branch_id]);
  async function saveJournalEntry(e){
@@ -522,8 +522,8 @@ function Documents({profile,initialView='home',targetRecordId=null}){
  <form className="records operation-form" onSubmit={saveJournalEntry}>
   <div className="operation-fields">
    <label>تاريخ القيد<input type="date" required value={journalDate} onChange={e=>JournalDate(e.target.value)}/></label>
-   <label>الحساب المدين<select required value={journalDebit} onChange={e=>JournalDebit(e.target.value)}><option value="">اختر الحساب المدين</option>{journalAccounts.map(a=><option key={a.id} value={a.id}>{a.account_code} · {a.account_name}</option>)}</select></label>
-   <label>الحساب الدائن<select required value={journalCredit} onChange={e=>JournalCredit(e.target.value)}><option value="">اختر الحساب الدائن</option>{journalAccounts.map(a=><option key={a.id} value={a.id}>{a.account_code} · {a.account_name}</option>)}</select></label>
+   <label>الحساب المدين<input required list="journal-debit-accounts" autoComplete="off" placeholder="ابحث باسم الحساب أو رقمه" value={journalDebitSearch} onChange={e=>{const v=e.target.value;JournalDebitSearch(v);const a=journalAccounts.find(x=>(x.account_code||"")+" · "+x.account_name===v||x.account_name===v);JournalDebit(a?.id||"")}}/><datalist id="journal-debit-accounts">{journalAccounts.map(a=><option key={a.id} value={(a.account_code||"")+" · "+a.account_name}/>)}</datalist></label>
+   <label>الحساب الدائن<input required list="journal-credit-accounts" autoComplete="off" placeholder="ابحث باسم الحساب أو رقمه" value={journalCreditSearch} onChange={e=>{const v=e.target.value;JournalCreditSearch(v);const a=journalAccounts.find(x=>(x.account_code||"")+" · "+x.account_name===v||x.account_name===v);JournalCredit(a?.id||"")}}/><datalist id="journal-credit-accounts">{journalAccounts.map(a=><option key={a.id} value={(a.account_code||"")+" · "+a.account_name}/>)}</datalist></label>
    <label>المبلغ<input required type="number" min="0.01" step="0.01" value={journalAmount} onChange={e=>JournalAmount(e.target.value)} placeholder="0.00"/></label>
    <label className="full">البيان<textarea required rows="2" value={journalDescription} onChange={e=>JournalDescription(e.target.value)} placeholder="اكتب سبب القيد أو تفاصيل العملية"/></label>
   </div>
