@@ -24,7 +24,7 @@ function NutritionMark(){return <svg viewBox="0 0 48 48" aria-hidden="true"><pat
 function WarehouseMark(){return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="m5 17 19-10 19 10v23H5z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/><path d="M5 17h38M15 40V25h18v15M19 29h10M19 34h10M24 7v10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"/><path d="m18 12 6 5 6-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>}
 function ViolationMark(){return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 40 11v11c0 10-6 17-16 21C14 39 8 32 8 22V11z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/><path d="M24 15v11M24 32v1" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/><path d="m17 8 7-3 7 3" fill="none" stroke="currentColor" strokeWidth="2"/></svg>}
 function LedgerMark(){return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 6h22l7 7v29H10z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/><path d="M32 6v8h7M17 21h15M17 27h15M17 33h9" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/><path d="M6 12v31h26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>}
-const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:DeliveryMark,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:NutritionMark,color:'orange'},{id:'warehouse',title:'البضاعة',desc:'البضاعة المطلوبة والواصلة',icon:WarehouseMark,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ViolationMark,color:'green'},{id:'documents',title:'الأستاذ العام',desc:'فواتير وسندات القبض والصرف والقيود المالية',icon:LedgerMark,color:'gold'},{id:'wallets',title:'المحافظ الإلكترونية',desc:'إدارة حسابات المحافظ الشخصية من مكان واحد',icon:Wallet,color:'purple'},{id:'problems',title:'المشكلات والحلول',desc:'تسجيل المشكلات وتوثيق الحلول والملاحظات',icon:Lightbulb,color:'teal'},{id:'stocktake_reports',title:'إدارة المطبخ',desc:'إدارة نماذج التصنيع وكميات المواد والمبيعات',icon:ClipboardList,color:'orange'},{id:'consumption',title:'تقارير الاستهلاك',desc:'مقارنة المبيعات والصرف بالوصفات',icon:ClipboardList,color:'red'}];
+const modules=[{id:'delivery',title:'التوصيل',desc:'طلبات وفواتير التوصيل',icon:DeliveryMark,color:'red'},{id:'nutrition',title:'التغذية',desc:'طلبات وعمليات التغذية',icon:NutritionMark,color:'orange'},{id:'warehouse',title:'البضاعة',desc:'البضاعة المطلوبة والواصلة',icon:WarehouseMark,color:'blue'},{id:'violations',title:'المخالفات',desc:'التسجيل والمتابعة والمعالجة',icon:ViolationMark,color:'green'},{id:'documents',title:'الأستاذ العام',desc:'فواتير وسندات القبض والصرف والقيود المالية',icon:LedgerMark,color:'gold'},{id:'wallets',title:'المحافظ الإلكترونية',desc:'إدارة حسابات المحافظ الشخصية من مكان واحد',icon:Wallet,color:'purple'},{id:'problems',title:'المشكلات والحلول',desc:'تسجيل المشكلات وتوثيق الحلول والملاحظات',icon:Lightbulb,color:'teal'},{id:'stocktake_reports',title:'إدارة التصنيع',desc:'إدارة نماذج التصنيع وكميات المواد والمبيعات',icon:ClipboardList,color:'orange'},{id:'consumption',title:'تقارير الاستهلاك',desc:'مقارنة المبيعات والصرف بالوصفات',icon:ClipboardList,color:'red'}];
 const permissionActionLabels={create:'الإضافة',edit:'التعديل',delete:'الحذف',print:'الطباعة',reprint:'إعادة الطباعة',view:'العرض'};
 const permissionScopeLabels={all:'',own:'ما يخص المستخدم',others:'ما يخص المستخدمين الآخرين'};
 const permissionCatalog=[
@@ -838,7 +838,7 @@ function WalletHub({profile,targetRecordId=null}){
 
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
- const departments=['البروست','الشاورما','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر'];
+ const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر'];
  const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'البروست',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
@@ -904,7 +904,10 @@ function StocktakeReports({profile}){
    const materialsResult=recipeIds.length?await supabase.from('manufacturing_recipe_materials').select('material_name,standard_unit,recipe_id').in('recipe_id',recipeIds).order('material_name'):{data:[],error:null};
    if(materialsResult.error)throw materialsResult.error;
    const uniqueMaterials=[...new Map((materialsResult.data||[]).map(x=>[String(x.material_name||'').trim().toLocaleLowerCase('ar'),{item_name:String(x.material_name||'').trim(),unit:x.standard_unit||''}])).values()].filter(x=>x.item_name);
-   ManufacturingRecipes(recipesResult.data||[]);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(uniqueMaterials);EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
+   const isBreadDepartment=department==='الخبز';
+   const readyMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:uniqueMaterials;
+   const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:recipesResult.data||[];
+   ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
  }
  function statementSource(kind){return kind==='incoming'?departmentMaterials:manufacturingRecipes}
@@ -976,15 +979,20 @@ function StocktakeReports({profile}){
    const family=u=>isWeight(u)?'weight':String(u||'').trim();
    const totals=new Map(),recipeMap=new Map((recipesResult.data||[]).map(r=>[r.department+'¦'+norm(r.product_name),r]));
    const add=(department,name,qty,unit,kind)=>{
-    const key=department+'¦'+norm(name)+'¦'+family(unit);
-    const row=totals.get(key)||{department,name,unit:isWeight(unit)?'جرام':unit,expected:0,received:0};
-    if(kind==='expected')row.expected+=Number(qty||0)*factor(unit);else row.received+=Number(qty||0)*factor(unit);
+    let itemName=String(name||'').trim(),itemUnit=String(unit||'').trim(),amount=Number(qty||0);
+    const breadName=norm(itemName);
+    if(breadName==='خبز عيش'&&itemUnit==='كيس'){amount*=5;itemUnit='رغيف'}
+    if(breadName==='خبز عربي')itemName='الخبز العربي';
+    const key=department+'¦'+norm(itemName)+'¦'+family(itemUnit);
+    const row=totals.get(key)||{department,name:itemName,unit:isWeight(itemUnit)?'جرام':itemUnit,expected:0,received:0};
+    if(kind==='expected')row.expected+=amount*factor(itemUnit);else row.received+=amount*factor(itemUnit);
     totals.set(key,row);
    };
    (salesResult.data||[]).forEach(sale=>{
     const recipe=recipeMap.get(sale.department+'¦'+norm(sale.product_name));if(!recipe)return;
-    (recipe.manufacturing_recipe_materials||[]).forEach(material=>add(sale.department,material.material_name,Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1),material.standard_unit,'expected'));
+    (recipe.manufacturing_recipe_materials||[]).forEach(material=>{const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);add(sale.department,material.material_name,qty,material.standard_unit,'expected');if(['خبز عيش','خبز عربي','الخبز العربي'].includes(norm(material.material_name)))add('الخبز',material.material_name,qty,material.standard_unit,'expected')});
    });
+   (salesResult.data||[]).filter(s=>s.department==='الخبز'&&norm(s.product_name)==='خبز عيش').forEach(s=>add('الخبز','خبز عيش',Number(s.quantity),s.unit||'كيس','expected'));
    (issuesResult.data||[]).forEach(issue=>add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received'));
    ManufacturingReportRows([...totals.values()].map(row=>({...row,difference:row.received-row.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
    ManufacturingReportDate(date);ManufacturingReportLoaded(true);
@@ -1061,7 +1069,7 @@ function StocktakeReports({profile}){
 
 
  return <div className="stocktake-page">
-  <div className="page-title"><div><small>إدارة المخزون والمتابعة</small><h1>إدارة المطبخ</h1><p>إدارة نماذج التصنيع وتسجيل الكميات الواصلة والمبيعات لكل قسم.</p></div>{permissions.view&&<button className="soft" onClick={refresh}><RefreshCw/> تحديث</button>}</div>
+  <div className="page-title"><div><small>إدارة المخزون والمتابعة</small><h1>إدارة التصنيع</h1><p>إدارة نماذج التصنيع وتسجيل الكميات الواصلة والمبيعات لكل قسم.</p></div>{permissions.view&&<button className="soft" onClick={refresh}><RefreshCw/> تحديث</button>}</div>
   {view==='home'&&<div className="modules stocktake-menu">
    {permissions.create&&<button className="module" onClick={()=>{View('manufacturing');Message('')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>نماذج التصنيع</b><small>نماذج إدخال وحفظ التصنيع لكل قسم</small></span><ChevronLeft/></button>}
    <button className="module" onClick={()=>{ManufacturingReportDate(localDate());ManufacturingReportLoaded(false);ManufacturingReportDepartment('');View('manufacturing-report-menu')}}><span className="module-icon orange"><ChartNoAxesCombined/></span><span className="module-text"><b>تقارير التصنيع</b><small>تقارير يومية مفصلة لكل قسم والتقرير العام</small></span><ChevronLeft/></button>
