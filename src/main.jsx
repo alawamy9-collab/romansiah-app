@@ -846,6 +846,7 @@ function StocktakeReports({profile}){
  const [departmentMaterials,DepartmentMaterials]=useState([]),[entryKind,EntryKind]=useState('incoming'),[entryDate,EntryDate]=useState(localDate()),[entryRows,EntryRows]=useState([{item_name:'',quantity:''}]),[entryPaste,EntryPaste]=useState(''),[entryBusy,EntryBusy]=useState(false);
  const [departmentIncoming,DepartmentIncoming]=useState([]),[departmentSales,DepartmentSales]=useState([]);
  const [entryTableOpen,EntryTableOpen]=useState(false);
+ const [manufacturingReportDate,ManufacturingReportDate]=useState(localDate()),[manufacturingReportRows,ManufacturingReportRows]=useState([]),[manufacturingReportBusy,ManufacturingReportBusy]=useState(false),[manufacturingReportLoaded,ManufacturingReportLoaded]=useState(false);
  const entryAutoSaved=useRef(new Set());
  const [incomingNew,IncomingNew]=useState({item_name:'',quantity:''}),[salesNew,SalesNew]=useState({item_name:'',quantity:''}),[editingStatements,EditingStatements]=useState({}),[statementEditDrafts,StatementEditDrafts]=useState({});
  async function refresh(){
@@ -958,6 +959,37 @@ function StocktakeReports({profile}){
   }catch(e){entryAutoSaved.current.delete(saveKey);Message(e.message||'تعذر حفظ الصنف تلقائياً')}
   finally{EntryBusy(false)}
  }
+ async function loadManufacturingDailyReport(date=manufacturingReportDate){
+  ManufacturingReportBusy(true);Message('');
+  try{
+   const [recipesResult,salesResult,issuesResult]=await Promise.all([
+    supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true),
+    supabase.from('consumption_daily_sales').select('department,product_name,quantity,unit').eq('branch_id',profile.branch_id).eq('sale_date',date),
+    supabase.from('consumption_material_issues').select('department,material_name,issued_quantity,unit').eq('branch_id',profile.branch_id).eq('issue_date',date)
+   ]);
+   const err=recipesResult.error||salesResult.error||issuesResult.error;if(err)throw err;
+   const norm=v=>String(v||'').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
+   const kg=['كيلو','كجم','كغ','kg','كجم.'],weight=[...kg,'جرام','غرام','جم','g'];
+   const isWeight=u=>weight.includes(String(u||'').trim().toLowerCase());
+   const factor=u=>kg.includes(String(u||'').trim().toLowerCase())?1000:1;
+   const family=u=>isWeight(u)?'weight':String(u||'').trim();
+   const totals=new Map(),recipeMap=new Map((recipesResult.data||[]).map(r=>[r.department+'¦'+norm(r.product_name),r]));
+   const add=(department,name,qty,unit,kind)=>{
+    const key=department+'¦'+norm(name)+'¦'+family(unit);
+    const row=totals.get(key)||{department,name,unit:isWeight(unit)?'جرام':unit,expected:0,received:0};
+    if(kind==='expected')row.expected+=Number(qty||0)*factor(unit);else row.received+=Number(qty||0)*factor(unit);
+    totals.set(key,row);
+   };
+   (salesResult.data||[]).forEach(sale=>{
+    const recipe=recipeMap.get(sale.department+'¦'+norm(sale.product_name));if(!recipe)return;
+    (recipe.manufacturing_recipe_materials||[]).forEach(material=>add(sale.department,material.material_name,Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1),material.standard_unit,'expected'));
+   });
+   (issuesResult.data||[]).forEach(issue=>add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received'));
+   ManufacturingReportRows([...totals.values()].map(row=>({...row,difference:row.received-row.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
+   ManufacturingReportDate(date);ManufacturingReportLoaded(true);
+  }catch(e){Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}
+  finally{ManufacturingReportBusy(false)}
+ }
  async function refreshDepartmentStatements(date=localDate()){
   try{
    const [incomingResult,salesResult]=await Promise.all([
@@ -1031,6 +1063,7 @@ function StocktakeReports({profile}){
   <div className="page-title"><div><small>إدارة المخزون والمتابعة</small><h1>إدارة المطبخ</h1><p>إدارة نماذج التصنيع وتسجيل الكميات الواصلة والمبيعات لكل قسم.</p></div>{permissions.view&&<button className="soft" onClick={refresh}><RefreshCw/> تحديث</button>}</div>
   {view==='home'&&<div className="modules stocktake-menu">
    {permissions.create&&<button className="module" onClick={()=>{View('manufacturing');Message('')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>نماذج التصنيع</b><small>نماذج إدخال وحفظ التصنيع لكل قسم</small></span><ChevronLeft/></button>}
+   <button className="module" onClick={()=>{ManufacturingReportDate(localDate());loadManufacturingDailyReport(localDate());View('manufacturing-reports')}}><span className="module-icon orange"><ChartNoAxesCombined/></span><span className="module-text"><b>تقارير التصنيع</b><small>تقرير يومي تلقائي لكل قسم حسب الكميات والوصفات</small></span><ChevronLeft/></button>
   </div>}
   {message&&<div className="alert stocktake-message">{message}</div>}
   {view==='home'&&<div className="empty-state"><ClipboardList/><b>اختر إحدى الأيقونات للمتابعة</b><span>{permissions.create||permissions.view?'يمكنك إدارة نماذج التصنيع والكميات لكل قسم.':'لا توجد لديك صلاحيات لهذا القسم.'}</span></div>}
