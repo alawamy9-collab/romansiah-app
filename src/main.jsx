@@ -189,10 +189,10 @@ function Documents({profile,initialView='home',targetRecordId=null}){
   if(start>end){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');return}
   let request=supabase.from('financial_vouchers')
    .select('id,voucher_number,voucher_type,status,party_name,amount,voucher_date,created_at,cash_box_id,created_by,financial_voucher_lines(id,line_number,party_name,amount,description,payment_method,entered)')
-   .gte('voucher_date',start).lte('voucher_date',end).order('voucher_date',{ascending:true}).order('created_at',{ascending:true});
-  if(documentView==='vouchers'&&targetRecordId)request=request.eq('id',targetRecordId);
+   .order('voucher_date',{ascending:true}).order('created_at',{ascending:true});
+  if(documentView==='vouchers'&&targetRecordId)request=request.eq('id',targetRecordId);else request=request.gte('voucher_date',start).lte('voucher_date',end);
   const {data,error}=await request;
-  if(error)ErrorMsg('تعذر تحميل السندات: '+error.message);else Records(data||[]);
+  if(error)ErrorMsg('تعذر تحميل السندات: '+error.message);else{Records(data||[]);if(documentView==='vouchers'&&targetRecordId&&data?.[0]?.voucher_type)VT(data[0].voucher_type);}
  }
  useEffect(()=>{refresh()},[voucherFilterMode,voucherFilterDay,voucherFilterMonth,voucherFilterFrom,voucherFilterTo]);
  useEffect(()=>{
@@ -221,7 +221,7 @@ function Documents({profile,initialView='home',targetRecordId=null}){
   Busy(true);ErrorMsg('');
   try{
    let request=supabase.from('invoices').select('id,invoice_number,invoice_type,status,customer_name,purchase_kind,total,issue_date,created_at,notes,payment_method,created_by,purchase_receipt_path,invoice_items(id,item_name,quantity,unit,unit_price,line_total)').eq('branch_id',profile.branch_id).eq('invoice_type','purchase').order('issue_date',{ascending:false}).limit(300);if(targetRecordId&&documentView==='purchases')request=request.eq('id',targetRecordId);if(!isManagerRole(profile.role))request=request.eq('created_by',profile.id);
-   const todayDate=localDate();let dateFrom=null,dateTo=todayDate;if(purchaseFilterMode==='day'){dateFrom=purchaseCreateDate;dateTo=purchaseCreateDate}else if(purchaseFilterMode==='month'){const y=Number(purchaseFilterMonth.slice(0,4)),m=Number(purchaseFilterMonth.slice(5,7));dateFrom=purchaseFilterMonth+'-01';dateTo=purchaseFilterMonth+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')}else if(purchaseFilterMode==='range'){dateFrom=purchaseFilterFrom;dateTo=purchaseFilterTo}if(dateFrom&&dateFrom>dateTo){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');Busy(false);return}if(dateFrom)request=request.gte('issue_date',dateFrom);request=request.lte('issue_date',dateTo);if(imagesOnly)request=request.not('purchase_receipt_path','is',null);
+   const todayDate=localDate();let dateFrom=null,dateTo=todayDate;if(purchaseFilterMode==='day'){dateFrom=purchaseCreateDate;dateTo=purchaseCreateDate}else if(purchaseFilterMode==='month'){const y=Number(purchaseFilterMonth.slice(0,4)),m=Number(purchaseFilterMonth.slice(5,7));dateFrom=purchaseFilterMonth+'-01';dateTo=purchaseFilterMonth+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')}else if(purchaseFilterMode==='range'){dateFrom=purchaseFilterFrom;dateTo=purchaseFilterTo}if(dateFrom&&dateFrom>dateTo){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');Busy(false);return}if(!(targetRecordId&&documentView==='purchases')){if(dateFrom)request=request.gte('issue_date',dateFrom);request=request.lte('issue_date',dateTo);}if(imagesOnly)request=request.not('purchase_receipt_path','is',null);
    const {data,error}=await request;
    if(error)throw error;
    PurchaseInvoices((data||[]).filter(x=>!imagesOnly||(typeof x.purchase_receipt_path==='string'&&x.purchase_receipt_path.trim().length>0)));
