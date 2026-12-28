@@ -4,7 +4,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <application android:allowBackup="false" android:label="اتصالات الرومانسية" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <application android:allowBackup="false" android:label="اتصالات الرومانسية" android:theme="@style/AppTheme" android:usesCleartextTraffic="false">
         <activity android:name=".CallScreenActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
