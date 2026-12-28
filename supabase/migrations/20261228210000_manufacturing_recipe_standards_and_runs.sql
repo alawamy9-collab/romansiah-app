@@ -45,3 +45,15 @@ create policy manufacturing_runs_select on public.manufacturing_runs for select 
 create policy manufacturing_runs_insert on public.manufacturing_runs for insert to authenticated with check(created_by=(select auth.uid()) and exists(select 1 from public.profiles p join public.manufacturing_recipes mr on mr.branch_id=p.branch_id where p.id=(select auth.uid()) and p.is_active and p.branch_id=manufacturing_runs.branch_id and mr.id=manufacturing_runs.recipe_id));
 create policy manufacturing_run_materials_select on public.manufacturing_run_materials for select to authenticated using(exists(select 1 from public.manufacturing_runs r where r.id=manufacturing_run_materials.run_id and (r.created_by=(select auth.uid()) or exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.is_active and p.branch_id=r.branch_id and lower(trim(coalesce(p.role,'')))=any(array['owner','manager','admin','administrator','مدير','المدير'])))));
 create policy manufacturing_run_materials_insert on public.manufacturing_run_materials for insert to authenticated with check(exists(select 1 from public.manufacturing_runs r where r.id=manufacturing_run_materials.run_id and r.created_by=(select auth.uid())));
+
+-- Initial editable example: 1 kg of Al-Diwan rice yields 5.5 portions of white rice.
+insert into public.manufacturing_recipes(branch_id,department,product_name,output_quantity,output_unit,created_by)
+select p.branch_id,'الرز الأبيض','رز أبيض',5.5,'نفر',p.id
+from public.profiles p
+where p.is_active and lower(trim(coalesce(p.role,'')))='owner'
+on conflict(branch_id,department,product_name) do nothing;
+insert into public.manufacturing_recipe_materials(recipe_id,material_name,standard_quantity,standard_unit,is_yield_basis)
+select r.id,'أرز الديوان 4*10كجم',1,'كيلو',true
+from public.manufacturing_recipes r
+where r.department='الرز الأبيض' and r.product_name='رز أبيض'
+and not exists(select 1 from public.manufacturing_recipe_materials m where m.recipe_id=r.id and m.is_yield_basis);
