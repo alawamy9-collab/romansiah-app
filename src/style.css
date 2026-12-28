@@ -2163,18 +2163,20 @@ tr:nth-child(even) td{background:#fbfdfb}
  .stocktake-form-head h2{font-size:18px}
  .stocktake-form-head label{width:100%;font-size:12px}
  .stocktake-form-head input,.stocktake-filters input{min-height:44px;font-size:14px}
- .stocktake-table-wrap{width:100%;overflow:visible}
- .stocktake-table{width:100%;min-width:0;display:block;border:0}
- .stocktake-table thead{display:none}
- .stocktake-table tbody{display:grid;gap:10px;width:100%}
- .stocktake-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line,#e6e1dc);border-radius:12px;background:var(--surface,#fff);overflow:hidden}
- .stocktake-table tbody td{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px;width:auto!important;padding:9px 10px;border:0;border-bottom:1px solid var(--line,#eee);font-size:12px;min-width:0}
- .stocktake-table tbody td:before{font-weight:800;color:var(--muted,#777);font-size:11px}
- .stocktake-table tbody td:nth-child(1):before{content:"القسم"}
- .stocktake-table tbody td:nth-child(2):before{content:"البيان"}
- .stocktake-table tbody td:nth-child(3):before{content:"الملاحظات"}
- .stocktake-table tbody td:nth-child(4){display:block;border-bottom:0;padding:8px}
- .stocktake-table tbody td input,.stocktake-table tbody td select{width:100%;min-width:0;min-height:42px;padding:9px;font-size:13px}
+ /* Keep manufacturing entries as one compact four-column table on mobile. */
+ .stocktake-table-wrap{width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+ .stocktake-table{width:100%;min-width:560px;display:table;table-layout:fixed;border-collapse:collapse}
+ .stocktake-table thead{display:table-header-group}
+ .stocktake-table tbody{display:table-row-group;width:auto}
+ .stocktake-table tbody tr{display:table-row;border:0;border-radius:0;background:transparent;overflow:visible}
+ .stocktake-table tbody td{display:table-cell;width:auto!important;padding:8px 6px;border:1px solid var(--line,#e6e1dc);font-size:12px;min-width:0;vertical-align:middle}
+ .stocktake-table tbody td:before{content:none!important;display:none!important}
+ .stocktake-table th{font-size:12px;padding:8px 6px;white-space:nowrap}
+ .stocktake-table tbody td input,.stocktake-table tbody td select{width:100%;min-width:0;min-height:42px;padding:8px 6px;font-size:13px}
+ .stocktake-table td:first-child{width:38%!important}
+ .stocktake-table td:nth-child(2){width:25%!important}
+ .stocktake-table td:nth-child(3){width:17%!important}
+ .stocktake-table td:nth-child(4){width:20%!important}
  .stocktake-row-actions{display:flex;justify-content:flex-end;gap:8px}
  .stocktake-row-actions .icon-button{width:40px;height:38px}
  .stocktake-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
