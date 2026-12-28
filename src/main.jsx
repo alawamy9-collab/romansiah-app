@@ -905,8 +905,9 @@ function StocktakeReports({profile}){
    if(materialsResult.error)throw materialsResult.error;
    const uniqueMaterials=[...new Map((materialsResult.data||[]).map(x=>[String(x.material_name||'').trim().toLocaleLowerCase('ar'),{item_name:String(x.material_name||'').trim(),unit:x.standard_unit||''}])).values()].filter(x=>x.item_name);
    const isBreadDepartment=department==='الخبز';
-   const readyMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:uniqueMaterials;
-   const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:recipesResult.data||[];
+   const isCounterDepartment=department==='الكاونتر';
+   const readyMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:uniqueMaterials;
+   const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:recipesResult.data||[];
    ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
  }
@@ -993,6 +994,22 @@ function StocktakeReports({profile}){
     (recipe.manufacturing_recipe_materials||[]).forEach(material=>{const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);add(sale.department,material.material_name,qty,material.standard_unit,'expected');if(['خبز عيش','خبز عربي','الخبز العربي'].includes(norm(material.material_name)))add('الخبز',material.material_name,qty,material.standard_unit,'expected')});
    });
    (salesResult.data||[]).filter(s=>s.department==='الخبز'&&norm(s.product_name)==='خبز عيش').forEach(s=>add('الخبز','خبز عيش',Number(s.quantity),s.unit||'كيس','expected'));
+   // Packaging and counter supplies are consumed by sales in their originating departments.
+   const portions=quantity=>Math.ceil(Math.max(0,Number(quantity)||0)-1e-9);
+   (salesResult.data||[]).forEach(sale=>{
+    const dept=norm(sale.department),product=norm(sale.product_name),qty=portions(sale.quantity);
+    if(!qty)return;
+    if(dept.includes('الكاونتر')&&product.includes('زبادي صغير'))add('الكاونتر','زبادي صغير',Number(sale.quantity),'حبة','expected');
+    if((dept.includes('الرز الابيض')||dept.includes('المضغوط'))&&(product.includes('رز')||product.includes('الرز')))add('الكاونتر','صحون سفري',qty,'حبة','expected');
+    if(dept.includes('المشكلات والملوخيه')||dept.includes('المشكلات والملوخية')){
+     if(product.includes('مشكل فرن'))add('الكاونتر','صحون سفري',qty,'حبة','expected');
+     if(product.includes('مشكل عادي')||product==='مشكل'||product.includes('ملوخيه')||product.includes('ملوخية'))add('الكاونتر','علب ملوخيه',qty,'علبة','expected');
+    }
+    if(dept.includes('المقبلات')&&(product.includes('سحاوق')||product.includes('سحاوق')||product.includes('سلطه')||product.includes('سلطة')))add('الكاونتر','علب سحاوق',qty,'علبة','expected');
+    if(dept.includes('الاضافات')||dept.includes('الإضافات')||dept.includes('النكهات')){
+     if(product.includes('صوص')||product.includes('ثوم'))add('الكاونتر','علب سحاوق',qty,'علبة','expected');
+    }
+   });
    (issuesResult.data||[]).forEach(issue=>add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received'));
    ManufacturingReportRows([...totals.values()].map(row=>({...row,difference:row.received-row.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
    ManufacturingReportDate(date);ManufacturingReportLoaded(true);
