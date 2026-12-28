@@ -17,6 +17,7 @@ import html2canvas from 'html2canvas';
 import { getPairedPrinters, printEscPos } from './printer';
 import'./style.css';
 const isManagerRole=role=>['owner','manager','admin','administrator','مدير','المدير'].includes(String(role||'').trim().toLowerCase());
+const isGeneralManagerRole=role=>['owner','مالك','المدير العام'].includes(String(role||'').trim().toLowerCase());
 const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function DeliveryMark(){return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 29h23l5-10h5l3 10v5H7z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/><path d="M13 29l4-9h11l4 9M9 17h10M12 12h7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/><circle cx="15" cy="35" r="4" fill="none" stroke="currentColor" strokeWidth="2.4"/><circle cx="36" cy="35" r="4" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M33 13h7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>}
 function NutritionMark(){return <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 24h34c-1 11-8 17-17 17S8 35 7 24Z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/><path d="M12 19c2-4 5-5 8-3 2-6 8-7 11-2 4-2 7 0 8 5M24 10V6M18 13l-3-3M31 13l3-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/><path d="M14 31h20" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>}
@@ -558,7 +559,7 @@ function Documents({profile,initialView='home',targetRecordId=null}){
 
 
 function CashboxBalances({profile}){
- const manager=isManagerRole(profile.role);
+ const manager=isGeneralManagerRole(profile.role);
  const [boxes,Boxes]=useState([]),[selected,Selected]=useState(null),[invoices,Invoices]=useState([]),[vouchers,Vouchers]=useState([]),[periodMode,PeriodMode]=useState('until'),[filterFrom,FilterFrom]=useState(localDate()),[filterTo,FilterTo]=useState(localDate()),[filterMonth,FilterMonth]=useState(localDate().slice(0,7)),[from,From]=useState('2000-01-01'),[to,To]=useState(localDate()),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[voucherModal,VoucherModal]=useState(null),[voucherDate,VoucherDate]=useState(localDate()),[voucherParty,VoucherParty]=useState(''),[voucherAmountInput,VoucherAmount]=useState(''),[voucherDescription,VoucherDescription]=useState(''),[voucherMethod,VoucherMethod]=useState('cash'),[voucherBusy,VoucherBusy]=useState(false),[voucherMessage,VoucherMessage]=useState(''),[voucherPermissions,VoucherPermissions]=useState({receipt:false,payment:false}),[voucherCashBoxes,VoucherCashBoxes]=useState([]),[voucherAccounts,VoucherAccounts]=useState([]),[voucherTargetCashBoxId,VoucherTargetCashBoxId]=useState(profile.cash_box_id||'');
  const fmt=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2});
  const flow=x=>x.invoice_type==='purchase'?-1:1;
@@ -1147,7 +1148,7 @@ async function loadDashboardStats(){
  ]);
  const failed=[boxesResult,vouchersResult,invoicesResult,requestedResult,receivedResult,problemsResult].find(x=>x.error);
  if(failed){DashboardStats(old=>({...old,loading:false,error:failed.error.message}));return}
- const allBoxes=boxesResult.data||[],boxes=isManagerRole(profile.role)?allBoxes:allBoxes.filter(box=>box.id===profile.cash_box_id),vouchers=vouchersResult.data||[],invoices=invoicesResult.data||[];
+ const allBoxes=boxesResult.data||[],boxes=isGeneralManagerRole(profile.role)?allBoxes:allBoxes.filter(box=>box.id===profile.cash_box_id),vouchers=vouchersResult.data||[],invoices=invoicesResult.data||[];
  const cashBalance=boxes.reduce((total,box)=>{
   const boxInvoices=invoices.filter(x=>x.cash_box_id===box.id);
   const boxVouchers=vouchers.filter(x=>x.cash_box_id===box.id);
@@ -1361,7 +1362,7 @@ return <div className="app"><aside className="sidebar"><div className="sidebrand
  </div>
  </section>
  <section className="dashboard-kpis" aria-label="ملخص مؤشرات العمل">
-  {canAccess('documents')&&<button type="button" className="dashboard-kpi cash cashbox-kpi-button" onClick={()=>T('cashboxes')} disabled={!isManagerRole(profile.role)&&!profile.cash_box_id}><span className="dashboard-kpi-icon"><Wallet/></span><div><small>أرصدة الصناديق</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.cashBalance.toLocaleString('en-US')}</b><em>{dashboardStats.cashboxCount} صناديق · اضغط لعرض التفاصيل</em></div></button>}
+  {canAccess('documents')&&<button type="button" className="dashboard-kpi cash cashbox-kpi-button" onClick={()=>T('cashboxes')} disabled={!isManagerRole(profile.role)&&!profile.cash_box_id}><span className="dashboard-kpi-icon"><Wallet/></span><div><small>أرصدة الصناديق</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.cashBalance.toLocaleString('en-US')}</b><em>{isGeneralManagerRole(profile.role)?dashboardStats.cashboxCount+' صناديق':'صندوقك'} · اضغط لعرض التفاصيل</em></div></button>}
   {canAccess('delivery')&&<button type="button" className="dashboard-kpi dashboard-kpi-action delivery" onClick={()=>{SetOperationsInitialView('home');A('delivery');T('operations')}}><span className="dashboard-kpi-icon"><Bike/></span><div><small>طلبات التوصيل</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.deliveryCount.toLocaleString('en-US')}</b><em>اضغط لعرض التفاصيل</em></div></button>}
   {canAccess('documents')&&<button type="button" className="dashboard-kpi dashboard-kpi-action purchase" onClick={()=>{SetDocumentsInitialView('purchases');T('documents');A(null)}}><span className="dashboard-kpi-icon"><ReceiptText/></span><div><small>أصناف الشراء</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.purchaseCount.toLocaleString('en-US')}</b><em>اضغط لعرض تفاصيل الأصناف</em></div></button>}
   {canAccess('warehouse')&&<button type="button" className="dashboard-kpi dashboard-kpi-action requested" onClick={()=>{SetOperationsInitialView('requested');A('warehouse');T('operations')}}><span className="dashboard-kpi-icon"><ClipboardList/></span><div><small>أصناف البضاعة المطلوبة</small><b>{dashboardStats.loading?'…':dashboardStats.error?'—':dashboardStats.requestedCount.toLocaleString('en-US')}</b><em>اضغط لعرض التفاصيل</em></div></button>}
