@@ -34,7 +34,7 @@ const permissionCatalog=[
  {key:'violations',label:'المخالفات',items:[{key:'records',label:'سجلات المخالفات',actions:['create','edit','delete','print','reprint','view']}]},{key:'problems',label:'المشكلات والحلول',items:[{key:'notes',label:'الملاحظات',actions:['create','edit','delete','view']}]}, 
  {key:'documents',label:'الأستاذ العام',items:[{key:'receipt_vouchers',label:'سندات القبض المتعدد',actions:['create','edit','delete','print','reprint','view']},{key:'payment_vouchers',label:'سندات الصرف المتعدد',actions:['create','edit','delete','print','reprint','view']},{key:'purchase_invoices',label:'فواتير الشراء',actions:['create','edit','delete','print','reprint','view']},{key:'journal_entries',label:'سندات القيد',actions:['create','view']}]},
  {key:'reports',label:'التقارير',items:[{key:'delivery_reports',label:'تقارير التوصيل',actions:['view']},{key:'nutrition_reports',label:'تقارير التغذية',actions:['view']},{key:'warehouse_reports',label:'تقارير البضاعة',actions:['view']},{key:'ledger_reports',label:'تقارير الأستاذ العام',actions:['view']},{key:'cashbox_reports',label:'تقارير الصناديق',actions:['view']},{key:'violation_reports',label:'تقارير المخالفات',actions:['view']}]},
- {key:'stocktake_reports',label:'إدارة المطبخ',items:[{key:'manufacturing',label:'نماذج التصنيع',actions:['create','view']}]}
+ {key:'stocktake_reports',label:'إدارة التصنيع',items:[{key:'manufacturing',label:'نماذج التصنيع',actions:['create','view']}]}
 ];
 const permissionScopesFor=action=>['edit','delete','view'].includes(action)?['own','others']:['all'];
 const defaultItemPermission=(action,scope)=>action==='create'||action==='print'||(scope==='own'&&(action==='edit'||action==='view'));
@@ -1077,7 +1077,7 @@ function StocktakeReports({profile}){
   {message&&<div className="alert stocktake-message">{message}</div>}
   {view==='home'&&<div className="empty-state"><ClipboardList/><b>اختر إحدى الأيقونات للمتابعة</b><span>{permissions.create||permissions.view?'يمكنك إدارة نماذج التصنيع والكميات لكل قسم.':'لا توجد لديك صلاحيات لهذا القسم.'}</span></div>}
   {view==='manufacturing-report-menu'&&<section className="stocktake-list">
-   <div className="stocktake-form-head"><div><small>إدارة المطبخ / تقارير التصنيع</small><h2>اختر التقرير المطلوب</h2><p>تقارير يومية مفصلة حسب القسم أو تقرير عام يجمع جميع الأقسام.</p></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div>
+   <div className="stocktake-form-head"><div><small>إدارة التصنيع / تقارير التصنيع</small><h2>اختر التقرير المطلوب</h2><p>تقارير يومية مفصلة حسب القسم أو تقرير عام يجمع جميع الأقسام.</p></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div>
    <div className="modules stocktake-menu">
     <button className="module" onClick={()=>{ManufacturingReportDepartment('');loadManufacturingDailyReport(localDate());View('manufacturing-reports')}}><span className="module-icon orange"><ChartNoAxesCombined/></span><span className="module-text"><b>التقرير العام لليوم</b><small>تقرير كامل مفصل ومقسم حسب جميع الأقسام</small></span><ChevronLeft/></button>
     {departments.map((department,i)=><button className="module" key={department} onClick={()=>{ManufacturingReportDepartment(department);loadManufacturingDailyReport(localDate());View('manufacturing-report-dept')}}><span className={'module-icon '+(['red','orange','green','blue','gold'][i%5])}><Boxes/></span><span className="module-text"><b>تقرير {department}</b><small>كل تفاصيل التصنيع والمواد الخاصة بالقسم</small></span><ChevronLeft/></button>)}
