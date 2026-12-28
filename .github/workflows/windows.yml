@@ -35,16 +35,16 @@ jobs:
         shell: pwsh
         env:
           VITE_SUPABASE_URL: https://saivlhsojosaycsakupn.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_lTKEnh1NzUulpM7czHmQCg_xBmiKkOG
         run: |
           if ([string]::IsNullOrWhiteSpace($env:VITE_SUPABASE_URL) -or [string]::IsNullOrWhiteSpace($env:VITE_SUPABASE_PUBLISHABLE_KEY)) {
-            throw "Supabase configuration is missing. Add the VITE_SUPABASE_PUBLISHABLE_KEY repository secret."
+            throw "Supabase configuration is missing. Supabase publishable key is not configured."
           }
 
       - name: Build Windows installer
         env:
           VITE_SUPABASE_URL: https://saivlhsojosaycsakupn.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_lTKEnh1NzUulpM7czHmQCg_xBmiKkOG
         run: npm run desktop:dist
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
