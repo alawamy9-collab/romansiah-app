@@ -84,7 +84,7 @@ export default function Consumption({profile}){
  }
  useEffect(()=>{load()},[profile.branch_id,from,to]);
  async function saveIssues(){
-  const rows=materialRows.filter(m=>Number(issueValues[m.material_name])>0).map(m=>({branch_id:profile.branch_id,issue_date:date,department,material_name:m.material_name,issued_quantity:Number(issueValues[m.material_name]),unit:m.unit,created_by:profile.id}));
+  const rows=materialRows.filter(m=>issueValues[m.material_name]!==undefined&&issueValues[m.material_name]!==''&&Number(issueValues[m.material_name])>=0).map(m=>({branch_id:profile.branch_id,issue_date:date,department,material_name:m.material_name,issued_quantity:Number(issueValues[m.material_name]),unit:m.unit,created_by:profile.id}));
   if(!department){ErrorMsg('اختر القسم أولاً.');return}
   if(!rows.length){ErrorMsg('أدخل كمية منصرفة لمادة واحدة على الأقل.');return}
   Saving(true);ErrorMsg('');Success('');
