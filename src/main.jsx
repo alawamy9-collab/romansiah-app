@@ -213,7 +213,7 @@ function Documents({profile,initialView='home',targetRecordId=null}){
   const {start,end}=voucherDateRange();
   if(start>end){ErrorMsg('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');return}
   const [a,e]=await Promise.all([
-   supabase.from('chart_of_accounts').select('id,account_code,account_name,account_type').eq('branch_id',profile.branch_id).eq('is_active',true).order('account_code'),
+   supabase.from('chart_of_accounts').select('id,account_code,account_name,account_type').eq('branch_id',profile.branch_id).eq('is_active',true).neq('account_name','جاري العمال والموظفين').order('account_code'),
    supabase.from('journal_entries').select('id,entry_number,entry_date,description,total_amount,created_by,created_at,journal_entry_lines(id,entry_side,amount,chart_of_accounts(account_code,account_name))').eq('branch_id',profile.branch_id).gte('entry_date',start).lte('entry_date',end).order('entry_date',{ascending:false}).order('created_at',{ascending:false})
   ]);
   if(a.error||e.error){ErrorMsg('تعذر تحميل سندات القيد: '+(a.error||e.error).message);return}
