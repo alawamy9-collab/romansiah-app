@@ -830,7 +830,7 @@ const [recordPeriodMode,RecordPeriodMode]=useState('until'),[recordPeriodFrom,Re
 const[operationsInitialView,SetOperationsInitialView]=useState('home'),[documentsInitialView,SetDocumentsInitialView]=useState('home');
  const[dashboardStats,DashboardStats]=useState({loading:true,cashBalance:0,cashboxCount:0,deliveryCount:0,purchaseCount:0,requestedCount:0,receivedCount:0,problemsCount:0,error:''});
 const[loadingMessage,SetLoadingMessage]=useState('لحظات ونفتح لك أبواب الرومانسية ✨');
-useEffect(()=>{const messages=['رجعت لنا؟ نورت الرومانسية! ✨','نرتّب لك المكان… والقهوة علينا ☕','أهلاً بعودتك، يومك جميل بإذن الله 🌷','لحظات ونكون معك… لا تروح بعيد 😄','الرومانسية تجهّز لك كل شيء بحب ❤️','يا هلا! النظام يصحصح ويرتب أوراقه 😎'];const choose=()=>SetLoadingMessage(messages[Math.floor(Math.random()*messages.length)]);const onVisible=()=>{if(document.visibilityState==='visible')choose()};document.addEventListener('visibilitychange',onVisible);let appListener;CapacitorApp.addListener('appStateChange',state=>{if(state.isActive)choose()}).then(handle=>{appListener=handle});return()=>{document.removeEventListener('visibilitychange',onVisible);appListener?.remove()}},[]);
+useEffect(()=>{const messages=['رجعت لنا؟ نورت الرومانسية! ✨','نرتّب لك المكان… والقهوة علينا ☕','أهلاً بعودتك، يومك جميل بإذن الله 🌷','لحظات ونكون معك… لا تروح بعيد 😄','الرومانسية تجهّز لك كل شيء بحب ❤️','يا هلا! النظام يصحصح ويرتب أوراقه 😎'];const choose=()=>SetLoadingMessage(messages[Math.floor(Math.random()*messages.length)]);const onVisible=()=>{if(document.visibilityState==='visible')choose()};document.addEventListener('visibilitychange',onVisible);let appListener;if(window.Capacitor?.isNativePlatform?.()){CapacitorApp.addListener('appStateChange',state=>{if(state.isActive)choose()}).then(handle=>{appListener=handle}).catch(error=>console.warn('App state listener unavailable:',error))}return()=>{document.removeEventListener('visibilitychange',onVisible);appListener?.remove()}},[]);
 useEffect(()=>{NotificationsOpen(false)},[page,active]);
  useEffect(()=>{if(session?.user?.id){localStorage.setItem('romansiah_page',page);if(active)localStorage.setItem('romansiah_active',active);else localStorage.removeItem('romansiah_active');}},[page,active,session?.user?.id]);
 useEffect(()=>{const persistRoute=()=>{if(!session?.user?.id)return;try{localStorage.setItem('romansiah_page',page);if(active)localStorage.setItem('romansiah_active',active);else localStorage.removeItem('romansiah_active')}catch{}};window.addEventListener('pagehide',persistRoute);document.addEventListener('visibilitychange',persistRoute);return()=>{window.removeEventListener('pagehide',persistRoute);document.removeEventListener('visibilitychange',persistRoute)}},[page,active,session?.user?.id]);
@@ -847,7 +847,7 @@ useEffect(()=>{
  };
  const onRootBack=()=>{T('home');A(null)};
  window.addEventListener('romansiah:back-root',onRootBack);
- CapacitorApp.addListener('backButton',onBack).then(handle=>{listener=handle});
+ if(window.Capacitor?.isNativePlatform?.()){CapacitorApp.addListener('backButton',onBack).then(handle=>{listener=handle}).catch(error=>console.warn('Android back listener unavailable:',error))}
  return()=>{listener?.remove();window.removeEventListener('romansiah:back-root',onRootBack)};
 },[]);
 const suppressHistory=useRef(false);
