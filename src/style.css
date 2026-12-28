@@ -2128,3 +2128,13 @@ tr:nth-child(even) td{background:#fbfdfb}
 @media(max-width:700px){.stock-data-table{min-width:760px}.stock-data-table th:first-child,.stock-data-table td:first-child{width:14%;min-width:100px;max-width:125px}.stock-inline-actions{gap:4px}.stock-inline-actions button{min-height:30px;padding:4px 6px;font-size:10px}}
 
 .delivery-order-status{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:150px}.delivery-order-status select{max-width:190px;min-width:145px;padding:7px 9px;border:1px solid #dedede;border-radius:9px;background:#fff;color:#292929;font:inherit;font-size:12px}.delivery-order-status a{font-size:11px;color:#8b2635;text-decoration:underline}.delivery-status-preparing{background:#fff4e5;color:#8a4b08}.delivery-status-on_the_way{background:#edf4ff;color:#245a9b}.delivery-status-delivered{background:#eaf7ee;color:#23683a}
+
+
+/* Stock status rows: purchased rows green; received-and-entered rows yellow. */
+.stock-data-table tbody tr.stock-row-purchased td{background:#e7f5e9!important;color:#205b35!important}
+.stock-data-table tbody tr.stock-row-entered td{background:#fff6cc!important;color:#73550b!important}
+.stock-data-table tbody tr.stock-row-purchased:hover td{background:#d9efdd!important}
+.stock-data-table tbody tr.stock-row-entered:hover td{background:#ffefad!important}
+.stock-data-table th:nth-child(2),.stock-data-table td:nth-child(2){width:9%;min-width:70px;max-width:95px;text-align:center}
+.stock-data-table th:nth-child(3),.stock-data-table td:nth-child(3){width:10%;min-width:78px;max-width:105px;text-align:center}
+@media(max-width:700px){.stock-data-table th:nth-child(2),.stock-data-table td:nth-child(2){width:8%;min-width:65px}.stock-data-table th:nth-child(3),.stock-data-table td:nth-child(3){width:9%;min-width:72px}}
