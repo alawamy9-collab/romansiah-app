@@ -838,7 +838,7 @@ function WalletHub({profile,targetRecordId=null}){
 
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
- const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر','النكهات والإضافات'];
+ const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر','النكهات والإضافات','المشروبات الساخنة'];
  const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'البروست',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
@@ -1023,6 +1023,9 @@ function StocktakeReports({profile}){
     }
    });
    (issuesResult.data||[]).forEach(issue=>add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received'));
+   // Fixed daily gas allocations are included as received material in each department's full-day report.
+   const dailyGasAllocations=[['المضغوط',4],['الرز الأبيض',5],['المشكلات والملوخية',5],['إنتاج الطعمية',15],['المطبق',10],['الشواية',10],['الشاورما',8],['المشروبات الساخنة',2],['الكاونتر',4],['المحروقات',6]];
+   dailyGasAllocations.forEach(([department,liters])=>add(department,'الغاز',liters,'لتر','received'));
    ManufacturingReportRows([...totals.values()].map(row=>({...row,difference:row.received-row.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
    ManufacturingReportDate(date);ManufacturingReportLoaded(true);
   }catch(e){Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}
