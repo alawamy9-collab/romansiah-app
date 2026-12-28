@@ -18,14 +18,14 @@
   </style>
   <script>
     (function(){
-      function showFailure(message){
+      function showFailure(message,details){
         var root=document.getElementById('root');
         if(!root)return;
-        root.innerHTML='<div id="startup"><img class="mark" src="./icon.svg?v=8" alt="الرومانسية"><h2>تعذر تشغيل التطبيق</h2><p>وصلنا إلى الصفحة، لكن حدث خطأ أثناء تحميل النظام.<br>أرسل لنا صورة هذه الرسالة حتى نصلح السبب.</p><div class="error"></div></div>';
-        root.querySelector('.error').textContent=String(message||'خطأ غير معروف').slice(0,700);
+        root.innerHTML='<div id="startup"><img class="mark" src="./icon.svg?v=8" alt="الرومانسية"><h2>تعذر تشغيل التطبيق</h2><p>وصلنا إلى الصفحة، لكن حدث خطأ أثناء تحميل النظام.<br>أرسل لنا صورة هذه الرسالة حتى نحدد السطر المسبب.</p><div class="error"></div></div>';
+        root.querySelector('.error').textContent=(String(message||'خطأ غير معروف')+(details?'\n'+String(details):'')).slice(0,1800);
       }
-      window.addEventListener('error',function(e){showFailure(e.message||e.error||'تعذر تحميل أحد ملفات التطبيق: '+(e.filename||''));});
-      window.addEventListener('unhandledrejection',function(e){showFailure(e.reason&&e.reason.message||e.reason||'حدث خطأ غير معالج أثناء التشغيل');});
+      window.addEventListener('error',function(e){var detail=e.error&&e.error.stack?e.error.stack:(e.filename?e.filename+':'+e.lineno+':'+e.colno:'');showFailure(e.message||e.error||'تعذر تحميل أحد ملفات التطبيق',detail);});
+      window.addEventListener('unhandledrejection',function(e){var reason=e.reason;showFailure(reason&&reason.message||reason||'حدث خطأ غير معالج أثناء التشغيل',reason&&reason.stack?reason.stack:'');});
       window.__romansiahStartupError=showFailure;
     })();
   </script>
