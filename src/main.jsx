@@ -906,10 +906,11 @@ async function openNotification(source){
  let notification=source||{};
  const notificationId=notification.id||notification.notification_id||notification.extra?.notification_id||notification.data?.notification_id;
  if(notificationId){const {data,error}=await supabase.from('user_notifications').select('id,title,body,created_at,read_at,operation_type,target_table,target_id,section_key').eq('id',notificationId).eq('recipient_id',profile.id).maybeSingle();if(!error&&data)notification=data;}
- if(!notification.section_key&&!notification.target_table)return;
+ const legacyText=String(notification.title||'')+' '+String(notification.body||'');
+ const section=notification.section_key||({invoices:'delivery',stock_daily_statements:'warehouse',stock_daily_receipts:'warehouse',stock_requests:'warehouse',financial_vouchers:'documents',violations:'violations',problem_solution_notes:'problems',wallet_balances:'wallets'}[notification.target_table]||(/توصيل/.test(legacyText)?'delivery':/تغذية/.test(legacyText)?'nutrition':/بضاعة/.test(legacyText)?'warehouse':/مخالفات/.test(legacyText)?'violations':/مشكلات|الحلول/.test(legacyText)?'problems':/سندات|مشتريات|الأستاذ العام/.test(legacyText)?'documents':/محافظ/.test(legacyText)?'wallets':''));
+ if(!section)return;
  if(notification.id)await markNotificationRead(notification.id);
  NotificationsOpen(false);
- const section=notification.section_key||({invoices:'delivery',stock_daily_statements:'warehouse',stock_daily_receipts:'warehouse',stock_requests:'warehouse',financial_vouchers:'documents',violations:'violations',problem_solution_notes:'problems',wallet_balances:'wallets'}[notification.target_table]||'');
  const targetId=notification.target_id||null;
  SetModuleTargetRecordId(['violations','problems','wallets'].includes(section)||(section==='warehouse'&&notification.target_table==='stock_requests')?targetId:null);SetOperationsTargetRecordId(['delivery','nutrition'].includes(section)||(section==='warehouse'&&['stock_daily_statements','stock_daily_receipts'].includes(notification.target_table))?targetId:null);SetDocumentsTargetRecordId(section==='documents'?targetId:null);
  if(section==='delivery'||section==='nutrition'){SetOperationsInitialView('home');A(section);T('operations');return;}
