@@ -838,7 +838,7 @@ function WalletHub({profile,targetRecordId=null}){
 
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
- const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر'];
+ const departments=['البروست','الشاورما','الفلافل','الخبز','الشواية','المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المحروقات','المطبق','العصائر','الكاونتر','النكهات والإضافات'];
  const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'البروست',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
@@ -906,9 +906,11 @@ function StocktakeReports({profile}){
    const uniqueMaterials=[...new Map((materialsResult.data||[]).map(x=>[String(x.material_name||'').trim().toLocaleLowerCase('ar'),{item_name:String(x.material_name||'').trim(),unit:x.standard_unit||''}])).values()].filter(x=>x.item_name);
    const isBreadDepartment=department==='الخبز';
    const isCounterDepartment=department==='الكاونتر';
-   const readyMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:uniqueMaterials;
-   const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:recipesResult.data||[];
-   ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
+   const isFlavorAddonsDepartment=department==='النكهات والإضافات';
+   const readyMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:uniqueMaterials;
+   const flavorAddonSales=[['نفر ثوم','نفر'],['نص نفر ثوم','نص نفر'],['علبه ثوم','علبة'],['نفر شبس ابو 200','نفر'],['نفر صوص','نفر'],['نص نفر صوص','نص نفر'],['علبه صوص','علبة'],['نفر شيبس ابو 300','نفر'],['نفر شبس ابو500','نفر'],['بيض (حبة)','حبة'],['جبنه (حبة)','حبة'],['تونه صغير (حبة)','حبة'],['تونه كبير (حبة)','حبة']].map(([product_name,output_unit],i)=>({id:'flavor-addon-'+i,department:'النكهات والإضافات',product_name,output_quantity:1,output_unit,is_active:true}));
+   const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:recipesResult.data||[];
+   ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
  }
  function statementSource(kind){return kind==='incoming'?departmentMaterials:manufacturingRecipes}
@@ -998,6 +1000,16 @@ function StocktakeReports({profile}){
    const portions=quantity=>Math.ceil(Math.max(0,Number(quantity)||0)-1e-9);
    (salesResult.data||[]).forEach(sale=>{
     const dept=norm(sale.department),product=norm(sale.product_name),qty=portions(sale.quantity);
+    if(dept.includes('النكهات')&&dept.includes('الإضافات')){
+     const amount=Number(sale.quantity)||0;
+     if(product.includes('بيض'))add('الفلافل','البيض',amount,'حبة','expected');
+     if(product.includes('جبنه')||product.includes('جبنة'))add('الفلافل','الجبن',amount,'حبة','expected');
+     if(product.includes('تونه صغير'))add('المحروقات','تونه صغير',amount,'حبة','expected');
+     if(product.includes('تونه كبير'))add('المحروقات','تونه كبير',amount,'حبة','expected');
+     if(product.includes('ثوم')||product.includes('صوص'))add('الكاونتر','علب سحاوق',amount,'علبة','expected');
+     if(product.includes('شيبس ابو 300')||product.includes('شبس ابو500'))add('الكاونتر','صحون سفري',amount,'حبة','expected');
+     return;
+    }
     if(!qty)return;
     if(dept.includes('الكاونتر')&&product.includes('زبادي صغير'))add('الكاونتر','زبادي صغير',Number(sale.quantity),'حبة','expected');
     if((dept.includes('الرز الابيض')||dept.includes('المضغوط'))&&(product.includes('رز')||product.includes('الرز')))add('الكاونتر','صحون سفري',qty,'حبة','expected');
@@ -1038,7 +1050,7 @@ function StocktakeReports({profile}){
   return()=>window.removeEventListener('romansiah:back-inner',onBack);
  },[view]);
  async function openRecipeEditor(recipe=null){
-  if(recipe?.id==='counter-yogurt-sales-item'){Message('صنف الزبادي الصغير ثابت في قسم الكاونتر ولا يحتاج إلى معيار وصفة.');return}
+  if(recipe?.id==='counter-yogurt-sales-item'||String(recipe?.id||'').startsWith('flavor-addon-')){Message('هذا الصنف ثابت في قائمة المبيعات ولا يحتاج إلى معيار وصفة.');return}
   RecipeEditingId(recipe?.id||null);RecipeForm(recipe?{product_name:recipe.product_name,output_quantity:String(recipe.output_quantity),output_unit:recipe.output_unit}:{product_name:'',output_quantity:'5.5',output_unit:'نفر'});
   if(recipe){Busy(true);try{const {data,error}=await supabase.from('manufacturing_recipe_materials').select('id,material_name,standard_quantity,standard_unit,is_yield_basis').eq('recipe_id',recipe.id).order('created_at');if(error)throw error;RecipeMaterialDrafts((data||[]).map(x=>({material_name:x.material_name,standard_quantity:String(x.standard_quantity),standard_unit:x.standard_unit,is_yield_basis:x.is_yield_basis})));}catch(e){Message(e.message||'تعذر تحميل معيار المواد')}finally{Busy(false)}}
   else RecipeMaterialDrafts([{material_name:'',standard_quantity:'1',standard_unit:'كيلو',is_yield_basis:true}]);
@@ -1132,10 +1144,10 @@ function StocktakeReports({profile}){
   {view==='manufacturing-dept'&&<section className="stocktake-list">
    <div className="stocktake-form-head"><div><small>إدارة التصنيع / {manufacturingDepartment}</small><h2>{manufacturingDepartment}</h2><p>اختر نوع البيانات التي تريد تسجيلها لهذا القسم.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing')}>الأقسام</button></div>
    <div className="modules stocktake-menu">
-    <button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');View('department-entry')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>الكمية الواصلة للقسم</b><small>تسجيل المواد والكميات التي وصلت للقسم</small></span><ChevronLeft/></button>
+    {manufacturingDepartment!=='النكهات والإضافات'&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');View('department-entry')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>الكمية الواصلة للقسم</b><small>تسجيل المواد والكميات التي وصلت للقسم</small></span><ChevronLeft/></button>}
     <button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('sales');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon orange"><ClipboardList/></span><span className="module-text"><b>كمية المبيعات</b><small>تسجيل الأصناف المباعة وكمياتها</small></span><ChevronLeft/></button>
    </div>
-   {manager&&<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>View('recipe-editor')}><Pencil/> إدارة معايير الأصناف والوصفات</button></div>}
+   {manager&&manufacturingDepartment!=='النكهات والإضافات'&&<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>View('recipe-editor')}><Pencil/> إدارة معايير الأصناف والوصفات</button></div>}
    <div className="stocktake-filters"><label>تاريخ عرض الكشوف<input type="date" value={entryDate} onChange={e=>{EntryDate(e.target.value);refreshDepartmentStatements(e.target.value)}}/></label></div>
    <div className="stocktake-report-grid">
     {entryKind==='incoming'&&<article className="stocktake-report-card">
