@@ -63,6 +63,21 @@ export const isFalafelMaterial=name=>canonicalFalafelMaterial('الفلافل',n
 export const eggOnlyMaterialOverride=sale=>isEggOnlyFalafelSandwich(sale)&&sale.source_kind==='manual'?Number(sale.quantity)||0:0;
 export const canonicalFalafelEgg=canonicalFalafelMaterial;
 
+// The approved production yield is shared by both reports. Convert the
+// number of taamiya pieces used in falafel sales to the two raw ingredients.
+export const TAAMIYA_YIELD_PIECES=110;
+export const TAAMIYA_YIELD_GRAMS=500;
+export function taamiyaRawRequirements(pieces){
+ const quantity=Math.max(0,Number(pieces)||0)*TAAMIYA_YIELD_GRAMS/TAAMIYA_YIELD_PIECES;
+ return ['دال','حمص'].map(material_name=>({material_name,standard_quantity:quantity,standard_unit:'جرام'}));
+}
+export function canonicalTaamiyaRawName(department,name){
+ if(department!=='الطعميه')return name;
+ const key=clean(name);
+ return ['دال','الدال'].includes(key)?'دال':['حمص','الحمص'].includes(key)?'حمص':name;
+}
+export const isTaamiyaProductionProduct=(department,product)=>department==='الطعميه'&&falafelProductKey(product)==='طعمية';
+
 // Daily theoretical output uses the limiting raw material (both inputs are necessary).
 export function calculateTaamiyaBalance(rows){
  let dal=0,chickpeas=0,consumed=0;
@@ -74,6 +89,6 @@ export function calculateTaamiyaBalance(rows){
   }
   if(isFalafelDepartment(row.department)&&name==='الطعمية'&&row.unit==='حبة')consumed+=Number(row.expected)||0;
  }
- const produced=Math.floor(Math.max(0,Math.min(dal,chickpeas))*110/500+1e-9);
+ const produced=Math.floor(Math.max(0,Math.min(dal,chickpeas))*TAAMIYA_YIELD_PIECES/TAAMIYA_YIELD_GRAMS+1e-9);
  return {dal,chickpeas,produced,consumed,balance:produced-consumed};
 }
