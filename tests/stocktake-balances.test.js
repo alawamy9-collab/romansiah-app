@@ -1,3 +1,4 @@
+import {makeManufacturingPeriod,manufacturingEntryDate} from '../src/manufacturing-period.js';
 import test from 'node:test';
 import {getFalafelStandard,isFalafelMaterial,taamiyaRawRequirements,isTaamiyaProductionProduct,canonicalTaamiyaRawName} from '../src/manufacturing-standards.js';
 import assert from 'node:assert/strict';
@@ -131,4 +132,14 @@ test('falafel sold pieces convert to raw dal and chickpeas at the approved yield
  assert.equal(isTaamiyaProductionProduct('الطعميه','طعمية'),true);
  assert.equal(isTaamiyaProductionProduct('الفلافل','طعمية (حبة)'),false);
  assert.equal(canonicalTaamiyaRawName('الطعميه','الدال'),'دال');
+});
+
+test('new-entry date stays inside the selected day, month or date range',()=>{
+ const today='2026-12-29',p=makeManufacturingPeriod(today);
+ assert.equal(manufacturingEntryDate({...p,day:'2026-12-24'},today),'2026-12-24');
+ assert.equal(manufacturingEntryDate({...p,mode:'month',month:'2026-11'},today),'2026-11-30');
+ assert.equal(manufacturingEntryDate({...p,mode:'range',from:'2026-12-20',to:'2026-12-24'},today),'2026-12-24');
+ assert.equal(manufacturingEntryDate({...p,mode:'month',month:'2026-12'},today),today);
+ assert.equal(manufacturingEntryDate({...p,mode:'all'},today),today);
+ assert.equal(manufacturingEntryDate({...p,mode:'range',from:'2027-01-01',to:'2027-01-04'},today),'2027-01-01');
 });
