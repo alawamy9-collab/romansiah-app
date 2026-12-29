@@ -1,0 +1,4 @@
+/* Full material-row status backgrounds, not just the difference number. */
+table tbody tr.manufacturing-variance-row.variance-deficit > td{background-color:#fce1df;color:#3d211e}
+table tbody tr.manufacturing-variance-row.variance-surplus > td{background-color:#e1f3e6;color:#193c24}
+table tbody tr.manufacturing-variance-row.variance-matched > td{background-color:#fff;color:#202620}
