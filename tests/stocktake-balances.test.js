@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {getFalafelStandard,isFalafelMaterial,taamiyaRawRequirements,isTaamiyaProductionProduct,canonicalTaamiyaRawName} from '../src/manufacturing-standards.js';
 import assert from 'node:assert/strict';
 import {dayShift,grossQuantity,issueQuantities,warehouseMaterial,warehouseHistory,carriedMaterialRows,departmentOpeningIssues,departmentActualUsage} from '../src/stocktake-balances.js';
 import {correctedIncomingMaterials,correctedDepartmentRecipes,canonicalHotDrinksMaterial,departmentProductUnit} from '../src/manufacturing-departments.js';
@@ -118,4 +119,16 @@ test('department actual use reconciles opening plus new issues minus closing, in
  assert.equal(following.find(x=>x.material_name==='شاي').issued_quantity,130);
  const month=departmentActualUsage(issues,openings,'2026-12-01','2026-12-31',norm);
  assert.equal(month.filter(x=>x.material_name==='شاي').reduce((n,x)=>n+x.issued_quantity,0),300);
+});
+
+test('falafel sold pieces convert to raw dal and chickpeas at the approved yield',()=>{
+ const sale=(product_name,quantity)=>({department:'الفلافل',product_name,quantity,source_kind:'manual'});
+ const sales=[sale('طعمية (حبة)',10),sale('فلافل  دبل',20),sale('فلافل ماكس',6),sale('بيض بدون فلافل',7)];
+ const pieces=sales.reduce((total,row)=>total+(getFalafelStandard(row).materials.find(m=>isFalafelMaterial(m.material_name))?.standard_quantity||0)*row.quantity,0);
+ assert.equal(pieces,110);
+ assert.deepEqual(taamiyaRawRequirements(pieces),[{material_name:'دال',standard_quantity:500,standard_unit:'جرام'},{material_name:'حمص',standard_quantity:500,standard_unit:'جرام'}]);
+ assert.equal(taamiyaRawRequirements(1)[0].standard_quantity,500/110);
+ assert.equal(isTaamiyaProductionProduct('الطعميه','طعمية'),true);
+ assert.equal(isTaamiyaProductionProduct('الفلافل','طعمية (حبة)'),false);
+ assert.equal(canonicalTaamiyaRawName('الطعميه','الدال'),'دال');
 });
