@@ -839,6 +839,10 @@ function WalletHub({profile,targetRecordId=null}){
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
  const departments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الطعميه','الفلافل','المطبق','الشوايه','الشاورما','المشروبات الساخنه','الكاونتر','المقبلات','العصائر','المشروبات البراده','البروست','المحروقات'];
+ const dailyGasAllocations=[['المضغوط',4],['الرز الأبيض',5],['المشكلات والملوخية',5],['الطعميه',15],['المطبق',10],['الشوايه',10],['الشاورما',8],['المشروبات الساخنه',2],['الكاونتر',4],['المحروقات',6]];
+ const gasDepartmentName=department=>({'إنتاج الطعمية':'الطعميه','الطعمية':'الطعميه','الشواية':'الشوايه','المشروبات الساخنة':'المشروبات الساخنه'}[String(department||'').trim()]||String(department||'').trim());
+ const isDailyGasDepartment=department=>dailyGasAllocations.some(([name])=>name===gasDepartmentName(department));
+ const isGasMaterial=name=>['الغاز','غاز'].includes(String(name||'').trim());
  const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'المضغوط',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [from,From]=useState(localDate().slice(0,8)+'01'),[to,To]=useState(localDate()),[search,SearchText]=useState('');
@@ -938,11 +942,10 @@ function StocktakeReports({profile}){
    const isFlavorAddonsDepartment=department==='النكهات والإضافات';
    const isColdDrinksDepartment=department==='المشروبات البارده';
    const coldDrinksItems=[['ماء صنعاء وسط *20','حبه'],['بيبسي طويل كنزا *30','حبه'],['بيبسي ون سي ابو زياده','حبه']];
-   const gasDepartments=new Set(['المضغوط','الرز الأبيض','المشكلات والملوخية','إنتاج الطعمية','المطبق','الشواية','الشاورما','المشروبات الساخنة','الكاونتر','المحروقات']);
    const isFuelDepartment=department==='المحروقات';
    const isFalafelDepartment=department==='الفلافل';
    const baseMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:isColdDrinksDepartment?coldDrinksItems.map(([item_name,unit])=>({item_name,unit})):isFalafelDepartment?[{item_name:'الطعمية',unit:'حبة'},{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'},{item_name:'البيض',unit:'حبة'},{item_name:'الجبن',unit:'حبة'}]:isFuelDepartment?[...uniqueMaterials.filter(x=>x.item_name!=='كبده مخزن'),{item_name:'كبده مخزن',unit:'جرام'}]:uniqueMaterials;
-   const readyMaterials=gasDepartments.has(department)?[...baseMaterials.filter(x=>x.item_name!=='الغاز'),{item_name:'الغاز',unit:'لتر'}]:baseMaterials;
+   const readyMaterials=isDailyGasDepartment(department)?[...baseMaterials.filter(x=>!isGasMaterial(x.item_name)),{item_name:'الغاز',unit:'لتر'}]:baseMaterials;
    const flavorAddonSales=[['نفر ثوم','نفر'],['نص نفر ثوم','نص نفر'],['علبه ثوم','علبة'],['نفر شبس ابو 200','نفر'],['نفر صوص','نفر'],['نص نفر صوص','نص نفر'],['علبه صوص','علبة'],['نفر شيبس ابو 300','نفر'],['نفر شبس ابو500','نفر'],['بيض (حبة)','حبة'],['جبنه (حبة)','حبة'],['تونه صغير (حبة)','حبة'],['تونه كبير (حبة)','حبة']].map(([product_name,output_unit],i)=>({id:'flavor-addon-'+i,department:'النكهات والإضافات',product_name,output_quantity:1,output_unit,is_active:true}));
    const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:isColdDrinksDepartment?coldDrinksItems.map(([product_name,output_unit],i)=>({id:'cold-drink-'+i,department:'المشروبات البارده',product_name,output_quantity:1,output_unit,is_active:true})):recipesResult.data||[];
    if(departmentStatementsScope.current.department!==department)return;
@@ -1023,6 +1026,7 @@ function StocktakeReports({profile}){
    const totals=new Map(),recipeMap=new Map((recipesResult.data||[]).map(r=>[r.department+'¦'+norm(r.product_name),r]));
    const add=(department,name,qty,unit,kind)=>{
     let itemName=String(name||'').trim(),itemUnit=String(unit||'').trim(),amount=Number(qty||0);
+    if(isGasMaterial(itemName)){department=gasDepartmentName(department);itemName='الغاز';}
     const breadName=norm(itemName);
     if(breadName==='خبز عيش'&&itemUnit==='كيس'){amount*=5;itemUnit='رغيف'}
     if(breadName==='خبز عربي')itemName='الخبز العربي';
@@ -1033,7 +1037,7 @@ function StocktakeReports({profile}){
    };
    productionSales.forEach(sale=>{
     const recipe=recipeMap.get(sale.department+'¦'+norm(sale.product_name));if(!recipe)return;
-    (recipe.manufacturing_recipe_materials||[]).forEach(material=>{const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);add(sale.department,material.material_name,qty,material.standard_unit,'expected');if(['خبز عيش','خبز عربي','الخبز العربي'].includes(norm(material.material_name)))add('الخبز',material.material_name,qty,material.standard_unit,'expected')});
+    (recipe.manufacturing_recipe_materials||[]).forEach(material=>{if(isDailyGasDepartment(sale.department)&&isGasMaterial(material.material_name))return;const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);add(sale.department,material.material_name,qty,material.standard_unit,'expected');if(['خبز عيش','خبز عربي','الخبز العربي'].includes(norm(material.material_name)))add('الخبز',material.material_name,qty,material.standard_unit,'expected')});
    });
    productionSales.filter(s=>s.department==='الخبز'&&norm(s.product_name)==='خبز عيش').forEach(s=>add('الخبز','خبز عيش',Number(s.quantity),s.unit||'كيس','expected'));
    // Packaging and counter supplies are consumed by sold quantities; remaining production is not treated as sold.
@@ -1063,7 +1067,8 @@ function StocktakeReports({profile}){
     }
    });
    (issuesResult.data||[]).forEach(issue=>add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received'));
-   // تظهر كمية الغاز في التقرير من إدخال الكمية الواصلة الفعلية لكل قسم، دون إضافة توزيع ثابت تلقائياً.
+   // الغاز معيار يومي ثابت (استهلاك نظري)، والوارد الفعلي يأتي فقط من سجل الكميات الواصلة.
+   dailyGasAllocations.forEach(([department,liters])=>add(department,'الغاز',liters,'لتر','expected'));
    ManufacturingReportRows([...totals.values()].map(row=>({...row,difference:row.received-row.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
    ManufacturingReportDate(date);ManufacturingReportLoaded(true);
   }catch(e){Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}
