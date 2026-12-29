@@ -17,6 +17,7 @@ export function summarizeManufacturingVariance(rows){
  const makeGroup=()=>({count:0,quantities:new Map(),items:[]});
  const deficit=makeGroup(),surplus=makeGroup(),matched=makeGroup();
  for(const row of rows||[]){
+  if(row.review)continue;
   const n=Number(row.difference);
   if(!Number.isFinite(n))continue;
   const group=Math.abs(n)<THRESHOLD?matched:n<0?deficit:surplus;
