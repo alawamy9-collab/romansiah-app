@@ -78,3 +78,14 @@ export function carriedMaterialRows(seeds,issues,from,to){
  const returned=issues.filter(x=>Number(x.remaining_quantity)>0).map(x=>({department:x.department,material_name:x.material_name,quantity:Number(x.remaining_quantity),unit:x.unit,balance_date:x.issue_date,available_date:dayShift(x.issue_date,1),kind:'return'}));
  return [...seedRows,...returned].filter(x=>(!from||x.available_date>=from||x.kind==='opening'&&x.balance_date>=from)&& (x.available_date<=to||x.kind==='opening'&&x.balance_date<=to)).sort((a,b)=>b.balance_date.localeCompare(a.balance_date)||a.department.localeCompare(b.department,'ar')||a.material_name.localeCompare(b.material_name,'ar'));
 }
+
+// Department opening balances are available on the day after the closing count.
+// Project them as read-only receipt/issue rows, never as additional DB movements.
+// Warehouse opening inventory remains stock, not an issue to a department.
+export function departmentOpeningIssues(seeds,from,to){
+ return seeds.filter(x=>x.department!=='المخزون'&&x.balance_date&&Number(x.quantity)>0)
+  .map(x=>({department:x.department,material_name:x.material_name,unit:x.unit,
+   issue_date:dayShift(x.balance_date,1),issued_quantity:Number(x.quantity),
+   gross_issued_quantity:Number(x.quantity),remaining_quantity:0,opening_balance:true}))
+  .filter(x=>(!from||x.issue_date>=from)&&x.issue_date<=to);
+}
