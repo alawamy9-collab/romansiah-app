@@ -1123,7 +1123,7 @@ function StocktakeReports({profile}){
    }
    productionSales.forEach(sale=>{
     const falafel=isFalafelDepartment(sale.department);
-    if((falafel||isHotDrinksDepartment(sale.department))&&sale.source_kind!=='manual')return;
+    if((falafel||isHotDrinksDepartment(sale.department)||sale.department==='المقبلات')&&sale.source_kind!=='manual')return;
     const product=norm(departmentProductName(sale.department,sale.product_name));
      const recipe=falafel?getFalafelStandard(sale):(recipeMap.get(sale.department+'¦'+product)||departmentNames(sale.department).map(name=>recipeMap.get(name+'¦'+product)).find(Boolean));if(!recipe)return;
     (recipe.manufacturing_recipe_materials||[]).forEach(material=>{
@@ -1153,7 +1153,7 @@ function StocktakeReports({profile}){
      return;
     }
     if(!qty)return;
-    if(dept.includes('الكاونتر')&&product.includes('زبادي صغير'))addSoldMaterial(sale,'الكاونتر','زبادي صغير',Number(sale.quantity),'حبة');
+    if((dept.includes('الكاونتر')||dept==='المقبلات')&&product.includes('زبادي صغير'))addSoldMaterial(sale,'الكاونتر','زبادي صغير',Number(sale.quantity),'حبة');
     if((dept.includes('الرز الابيض')||dept.includes('المضغوط'))&&(product.includes('رز')||product.includes('الرز')))addSoldMaterial(sale,'الكاونتر','صحون سفري',qty,'حبة');
     if(dept.includes('المشكلات والملوخيه')||dept.includes('المشكلات والملوخية')){
      if(product.includes('مشكل فرن'))addSoldMaterial(sale,'الكاونتر','صحون سفري',qty,'حبة');
