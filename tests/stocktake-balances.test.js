@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dayShift,grossQuantity,issueQuantities,warehouseMaterial,warehouseHistory,carriedMaterialRows,departmentOpeningIssues} from '../src/stocktake-balances.js';
+import {dayShift,grossQuantity,issueQuantities,warehouseMaterial,warehouseHistory,carriedMaterialRows,departmentOpeningIssues,departmentActualUsage} from '../src/stocktake-balances.js';
 import {correctedIncomingMaterials,correctedDepartmentRecipes,canonicalHotDrinksMaterial,departmentProductUnit} from '../src/manufacturing-departments.js';
 const seeds=[
  {balance_date:'2026-12-23',department:'المخزون',material_name:'دجاج',quantity:100,unit:'حبة'},
@@ -89,4 +89,33 @@ test('remaining-only row carries to tomorrow without creating a warehouse issue'
  assert.equal(row.issued_quantity,0);
  assert.equal(carriedMaterialRows([], [row],'2026-12-30','2026-12-30')[0].quantity,8);
  assert.equal(carriedMaterialRows([], [row],'2026-12-29','2026-12-29').length,0);
+});
+
+test('department actual use reconciles opening plus new issues minus closing, including days without new issues',()=>{
+ const dept='المشروبات الساخنه';
+ const norm=(department,name,qty,unit)=>({key:department+'|'+name+'|'+unit,department,name,unit,amount:Number(qty)});
+ const openings=[
+  {department:dept,material_name:'بن مطحون',quantity:50,unit:'جرام',balance_date:'2026-12-23'},
+  {department:dept,material_name:'شاي',quantity:500,unit:'جرام',balance_date:'2026-12-23'},
+  {department:dept,material_name:'الغاز',quantity:3,unit:'لتر',balance_date:'2026-12-23'},
+  {department:dept,material_name:'سكر',quantity:100,unit:'جرام',balance_date:'2026-12-23'},
+  {department:dept,material_name:'مادة بلا جرد',quantity:30,unit:'جرام',balance_date:'2026-12-23'},
+  ...seeds
+ ];
+ const count=(material_name,unit,issue_date,gross,remaining)=>({department:dept,material_name,unit,issue_date,...issueQuantities(gross,remaining)});
+ const issues=[count('بن مطحون','جرام','2026-12-24',0,50), count('شاي','جرام','2026-12-24',0,330),count('الغاز','لتر','2026-12-24',0,6),count('سكر','جرام','2026-12-24',2000,50),count('شاي','جرام','2026-12-25',0,200)];
+ const report=departmentActualUsage(issues,openings,'2026-12-24','2026-12-24',norm);
+ const map=new Map(report.map(x=>[x.material_name,x]));
+ assert.equal(map.get('بن مطحون').issued_quantity,0);
+ assert.equal(map.get('شاي').issued_quantity,170);
+ assert.equal(map.get('سكر').issued_quantity,2050);
+ assert.equal(map.get('الغاز').unexplained_quantity,3);
+ assert.equal(map.get('الغاز').issued_quantity,0);
+ assert.equal(map.get('مادة بلا جرد').unclosed,true);
+ assert.equal(map.get('مادة بلا جرد').issued_quantity,0);
+ assert.equal(report.length,5);
+ const following=departmentActualUsage(issues,openings,'2026-12-25','2026-12-25',norm);
+ assert.equal(following.find(x=>x.material_name==='شاي').issued_quantity,130);
+ const month=departmentActualUsage(issues,openings,'2026-12-01','2026-12-31',norm);
+ assert.equal(month.filter(x=>x.material_name==='شاي').reduce((n,x)=>n+x.issued_quantity,0),300);
 });
