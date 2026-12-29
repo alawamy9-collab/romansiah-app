@@ -850,6 +850,7 @@ function StocktakeReports({profile}){
  const [manufacturingReportDepartment,ManufacturingReportDepartment]=useState('');
  const [chickenDate,ChickenDate]=useState(localDate()),[chickenRemaining,ChickenRemaining]=useState(''),[chickenPurchases,ChickenPurchases]=useState(''),[chickenOutgoing,ChickenOutgoing]=useState({البروست:0,الشوايه:0,المضغوط:0}),[chickenBusy,ChickenBusy]=useState(false),[chickenMessage,ChickenMessage]=useState('');
  const entryAutoSaved=useRef(new Set());
+ const departmentStatementsScope=useRef({department:'',request:0});
  const [incomingNew,IncomingNew]=useState({item_name:'',quantity:''}),[salesNew,SalesNew]=useState({item_name:'',quantity:''}),[editingStatements,EditingStatements]=useState({}),[statementEditDrafts,StatementEditDrafts]=useState({});
  async function loadChickenReconciliation(date=chickenDate){
   ChickenBusy(true);ChickenMessage('');
@@ -919,6 +920,8 @@ function StocktakeReports({profile}){
  const filtered=reports.filter(r=>r.report_date>=from&&r.report_date<=to&&(!search||r.lines.some(x=>(x.department+' '+x.statement+' '+(x.notes||'')).includes(search))));
  const updateLine=(i,key,value)=>Lines(old=>old.map((x,j)=>i===j?{...x,[key]:value}:x));
  async function loadManufacturingDepartment(department){
+  departmentStatementsScope.current={department,request:departmentStatementsScope.current.request+1};
+  DepartmentIncoming([]);DepartmentSales([]);DepartmentRemaining([]);DepartmentTourism([]);EditingStatements({});StatementEditDrafts({});
   ManufacturingDepartment(department);ManufacturingRecipes([]);ManufacturingRuns([]);SelectedManufacturingRecipe('');Busy(true);Message('');
   try{
    const [recipesResult,runsResult]=await Promise.all([
@@ -942,7 +945,8 @@ function StocktakeReports({profile}){
    const readyMaterials=gasDepartments.has(department)?[...baseMaterials.filter(x=>x.item_name!=='الغاز'),{item_name:'الغاز',unit:'لتر'}]:baseMaterials;
    const flavorAddonSales=[['نفر ثوم','نفر'],['نص نفر ثوم','نص نفر'],['علبه ثوم','علبة'],['نفر شبس ابو 200','نفر'],['نفر صوص','نفر'],['نص نفر صوص','نص نفر'],['علبه صوص','علبة'],['نفر شيبس ابو 300','نفر'],['نفر شبس ابو500','نفر'],['بيض (حبة)','حبة'],['جبنه (حبة)','حبة'],['تونه صغير (حبة)','حبة'],['تونه كبير (حبة)','حبة']].map(([product_name,output_unit],i)=>({id:'flavor-addon-'+i,department:'النكهات والإضافات',product_name,output_quantity:1,output_unit,is_active:true}));
    const readyRecipes=isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:isColdDrinksDepartment?coldDrinksItems.map(([product_name,output_unit],i)=>({id:'cold-drink-'+i,department:'المشروبات البارده',product_name,output_quantity:1,output_unit,is_active:true})):recipesResult.data||[];
-   ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate());View('manufacturing-dept');
+   if(departmentStatementsScope.current.department!==department)return;
+   ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');await refreshDepartmentStatements(localDate(),department);if(departmentStatementsScope.current.department===department)View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
  }
  function statementSource(kind){return kind==='incoming'?departmentMaterials:manufacturingRecipes}
@@ -964,7 +968,7 @@ function StocktakeReports({profile}){
   EntryBusy(true);Message('');
   try{
    let query;
-   if(row)query=supabase.from(table).update(payload).eq('id',row.id).eq('branch_id',profile.branch_id);
+   if(row)query=supabase.from(table).update(payload).eq('id',row.id).eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment);
    else query=supabase.from(table).upsert({...payload,branch_id:profile.branch_id,created_by:profile.id},{onConflict:incoming?'branch_id,issue_date,department,material_name':'branch_id,sale_date,department,product_name,source_kind'});
    const {error}=await query;if(error)throw error;
    if(row){EditingStatements(old=>({...old,[row.id]:false}));StatementEditDrafts(old=>{const n={...old};delete n[row.id];return n})}
@@ -975,7 +979,7 @@ function StocktakeReports({profile}){
  async function deleteDepartmentStatement(kind,row){
   if(!window.confirm('هل تريد حذف هذا الصنف من البيان؟'))return;
   EntryBusy(true);Message('');
-  try{const table=kind==='incoming'?'consumption_material_issues':'consumption_daily_sales';const {error}=await supabase.from(table).delete().eq('id',row.id).eq('branch_id',profile.branch_id);if(error)throw error;await refreshDepartmentStatements(entryDate);Message('تم حذف الصنف من البيان')}
+  try{const table=kind==='incoming'?'consumption_material_issues':'consumption_daily_sales';const {error}=await supabase.from(table).delete().eq('id',row.id).eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment);if(error)throw error;await refreshDepartmentStatements(entryDate);Message('تم حذف الصنف من البيان')}
   catch(e){Message(e.message||'تعذر حذف الصنف')}finally{EntryBusy(false)}
  }
  async function autoSaveDepartmentEntry(row,rowIndex){
@@ -1065,17 +1069,20 @@ function StocktakeReports({profile}){
   }catch(e){Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}
   finally{ManufacturingReportBusy(false)}
  }
- async function refreshDepartmentStatements(date=localDate()){
+ async function refreshDepartmentStatements(date=localDate(),department=manufacturingDepartment){
+  if(!department||departmentStatementsScope.current.department!==department)return;
+  const request=++departmentStatementsScope.current.request;
   try{
    const [incomingResult,salesResult,remainingResult,tourismResult]=await Promise.all([
-    supabase.from('consumption_material_issues').select('id,material_name,issued_quantity,unit,issue_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('issue_date',date).order('created_at'),
-    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('sale_date',date).eq('source_kind','manual').order('created_at'),
-    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('sale_date',date).eq('source_kind','remaining').order('created_at'),
-    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',manufacturingDepartment).eq('sale_date',date).eq('source_kind','tourism').order('created_at')
+    supabase.from('consumption_material_issues').select('id,material_name,issued_quantity,unit,issue_date,created_at').eq('branch_id',profile.branch_id).eq('department',department).eq('issue_date',date).order('created_at'),
+    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',department).eq('sale_date',date).eq('source_kind','manual').order('created_at'),
+    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',department).eq('sale_date',date).eq('source_kind','remaining').order('created_at'),
+    supabase.from('consumption_daily_sales').select('id,product_name,quantity,unit,sale_date,created_at').eq('branch_id',profile.branch_id).eq('department',department).eq('sale_date',date).eq('source_kind','tourism').order('created_at')
    ]);
    if(incomingResult.error)throw incomingResult.error;if(salesResult.error)throw salesResult.error;if(remainingResult.error)throw remainingResult.error;if(tourismResult.error)throw tourismResult.error;
+   if(departmentStatementsScope.current.department!==department||departmentStatementsScope.current.request!==request)return;
    DepartmentIncoming(incomingResult.data||[]);DepartmentSales(salesResult.data||[]);DepartmentRemaining(remainingResult.data||[]);DepartmentTourism(tourismResult.data||[]);
-  }catch(e){Message(e.message||'تعذر تحميل كشوف القسم')}
+  }catch(e){if(departmentStatementsScope.current.department===department&&departmentStatementsScope.current.request===request)Message(e.message||'تعذر تحميل كشوف القسم')}
  }
  useEffect(()=>{
   const onBack=()=>{
