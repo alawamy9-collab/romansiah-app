@@ -897,7 +897,17 @@ function StocktakeReports({profile}){
     supabase.from('consumption_material_issues').select('department,material_name,issued_quantity').eq('branch_id',profile.branch_id).eq('issue_date',date).in('department',['البروست','الشوايه','الشواية','المضغوط']).ilike('material_name','%دجاج%')
    ]);
    if(saved.error)throw saved.error;if(issues.error)throw issues.error;
-   ChickenRemaining(saved.data?String(saved.data.remaining_from_yesterday):'');
+   let opening=saved.data?String(saved.data.remaining_from_yesterday):'';
+   if(!saved.data){
+    const previous=new Date(date+'T12:00:00Z');previous.setUTCDate(previous.getUTCDate()-1);const yesterday=previous.toISOString().slice(0,10);
+    const [prior,priorIssues]=await Promise.all([
+     supabase.from('stocktake_chicken_reconciliation').select('remaining_from_yesterday,purchases_today').eq('branch_id',profile.branch_id).eq('report_date',yesterday).maybeSingle(),
+     supabase.from('consumption_material_issues').select('issued_quantity').eq('branch_id',profile.branch_id).eq('issue_date',yesterday).in('department',['البروست','الشوايه','الشواية','المضغوط']).ilike('material_name','%دجاج%')
+    ]);
+    if(prior.error)throw prior.error;if(priorIssues.error)throw priorIssues.error;
+    if(prior.data)opening=String(Number(prior.data.remaining_from_yesterday||0)+Number(prior.data.purchases_today||0)-(priorIssues.data||[]).reduce((n,x)=>n+Number(x.issued_quantity||0),0));
+   }
+   ChickenRemaining(opening);
    ChickenPurchases(saved.data?String(saved.data.purchases_today):'');
    const totals={البروست:0,الشوايه:0,المضغوط:0};
    (issues.data||[]).forEach(x=>{const d=String(x.department||'').trim();const key=d==='الشواية'?'الشوايه':d;if(Object.prototype.hasOwnProperty.call(totals,key))totals[key]+=Number(x.issued_quantity||0)});
