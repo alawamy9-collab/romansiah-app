@@ -11,11 +11,12 @@ import{configured,supabase}from'./supabase';
 import{Check,Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,Lightbulb,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,Eye,EyeOff,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2,Wallet,Pencil,Smartphone,ArrowLeftRight,CircleDollarSign,Printer,PackageCheck,X as CloseIcon}from'lucide-react';
 import Operations from './operations';
 import Consumption from './consumption';
+import {ADDONS_DEPARTMENT,COLD_DRINKS_DEPARTMENT,isAddonsDepartment,isColdDrinksDepartment,departmentReportName,departmentNames,departmentStorageName,flavorAddonSales,coldDrinksItems,coldDrinksSales,isFalafelTransferredMaterial,isChipsTakeawaySale} from './manufacturing-departments';
 import {buildSalesEquivalentIndex,salesEquivalents} from './sales-equivalents';
 import SalesEquivalentCell from './sales-equivalent-cell';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
 import {makeManufacturingPeriod,asManufacturingPeriod,manufacturingPeriodBounds,fetchManufacturingPeriodRows,periodDayCount,periodLabel} from './manufacturing-period';
-import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,falafelStandards,canonicalFalafelMaterial,calculateTaamiyaBalance} from './manufacturing-standards';
+import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,falafelStandardMaterials,falafelStandards,canonicalFalafelMaterial,calculateTaamiyaBalance} from './manufacturing-standards';
 import ItemCatalog from './item-catalog';
 import { shareElementAsPdf } from './pdf';
 import html2canvas from 'html2canvas';
@@ -843,7 +844,7 @@ function WalletHub({profile,targetRecordId=null}){
 
 function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
- const departments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الطعميه','الفلافل','المطبق','الشوايه','الشاورما','المشروبات الساخنه','الكاونتر','المقبلات','العصائر','المشروبات البراده','البروست','المحروقات'];
+ const departments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الطعميه','الفلافل','المطبق','الشوايه','الشاورما','المشروبات الساخنه','الكاونتر','المقبلات','العصائر',COLD_DRINKS_DEPARTMENT,'البروست','المحروقات',ADDONS_DEPARTMENT];
  const manufacturingDepartments=[...departments,'الخبز'];
  const breadConsumptionDepartments=['الفلافل','البروست','الخبز'];
  const remainingDepartments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الشواية','الشوايه','البروست'];
@@ -851,10 +852,7 @@ function StocktakeReports({profile}){
  const gasDepartmentName=department=>({'إنتاج الطعمية':'الطعميه','الطعمية':'الطعميه','الشواية':'الشوايه','المشروبات الساخنة':'المشروبات الساخنه'}[String(department||'').trim()]||String(department||'').trim());
  const isDailyGasDepartment=department=>dailyGasAllocations.some(([name])=>name===gasDepartmentName(department));
  const isGasMaterial=name=>['الغاز','غاز'].includes(String(name||'').trim());
- const taamiyaDepartments=['إنتاج الطعمية','الطعميه','الطعمية'];
- const departmentNames=department=>taamiyaDepartments.includes(department)?taamiyaDepartments:[department];
- const departmentStorageName=department=>taamiyaDepartments.includes(department)?taamiyaDepartments[0]:department;
- const departmentReportName=department=>taamiyaDepartments.includes(department)?'الطعميه':department;
+
  const [view,View]=useState('home'),[reportDate,ReportDate]=useState(localDate()),[lines,Lines]=useState([{department:'المضغوط',statement:'',notes:'',editing:true}]);
  const [reports,Reports]=useState([]),[busy,Busy]=useState(false),[message,Message]=useState(''),[selected,Selected]=useState(null),[permissions,Permissions]=useState({create:false,view:false,deleteOwn:false});
  const [legacyPeriod,LegacyPeriod]=useState(()=>({...makeManufacturingPeriod(),mode:'month'})),[search,SearchText]=useState('');
@@ -865,7 +863,7 @@ function StocktakeReports({profile}){
  const [manufacturingReportPeriod,ManufacturingReportPeriod]=useState(()=>makeManufacturingPeriod()),[manufacturingReportRows,ManufacturingReportRows]=useState([]),[manufacturingReportBusy,ManufacturingReportBusy]=useState(false),[manufacturingReportLoaded,ManufacturingReportLoaded]=useState(false);
  const [manufacturingReportDepartment,ManufacturingReportDepartment]=useState('');
  const [departmentPeriod,DepartmentPeriod]=useState(()=>makeManufacturingPeriod()),departmentPeriodRef=useRef(makeManufacturingPeriod());
- const [reportProduction,ReportProduction]=useState(0);
+ const [reportProduction,ReportProduction]=useState(0),[reportAddonSales,ReportAddonSales]=useState([]);
  const [chickenPeriod,ChickenPeriod]=useState(()=>makeManufacturingPeriod()),[chickenHistory,ChickenHistory]=useState([]);
  const manufacturingReportOrigin=useRef('manufacturing-report-menu'),manufacturingReportRequest=useRef(0);
  const [chickenDate,ChickenDate]=useState(localDate()),[chickenRemaining,ChickenRemaining]=useState(''),[chickenPurchases,ChickenPurchases]=useState(''),[chickenOutgoing,ChickenOutgoing]=useState({البروست:0,الشوايه:0,المضغوط:0}),[chickenBusy,ChickenBusy]=useState(false),[chickenMessage,ChickenMessage]=useState('');
@@ -972,15 +970,13 @@ function StocktakeReports({profile}){
    const uniqueMaterials=[...new Map((materialsResult.data||[]).map(x=>[String(x.material_name||'').trim().toLocaleLowerCase('ar'),{item_name:String(x.material_name||'').trim(),unit:x.standard_unit||''}])).values()].filter(x=>x.item_name);
    const isBreadDepartment=department==='الخبز';
    const isCounterDepartment=department==='الكاونتر';
-   const isFlavorAddonsDepartment=department==='النكهات والإضافات';
-   const isColdDrinksDepartment=department==='المشروبات البارده';
-   const coldDrinksItems=[['ماء صنعاء وسط *20','حبه'],['بيبسي طويل كنزا *30','حبه'],['بيبسي ون سي ابو زياده','حبه']];
+   const isFlavorAddonsDepartment=isAddonsDepartment(department);
+   const coldDrinksDepartment=isColdDrinksDepartment(department);
    const isFuelDepartment=department==='المحروقات';
    const falafelDepartment=isFalafelDepartment(department);
-   const baseMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:isColdDrinksDepartment?coldDrinksItems.map(([item_name,unit])=>({item_name,unit})):falafelDepartment?falafelIncomingMaterials:isFuelDepartment?[...uniqueMaterials.filter(x=>x.item_name!=='كبده مخزن'),{item_name:'كبده مخزن',unit:'جرام'}]:uniqueMaterials;
+   const baseMaterials=isBreadDepartment?[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]:isCounterDepartment?[{item_name:'صحون سفري',unit:'حبة'},{item_name:'علب سحاوق',unit:'علبة'},{item_name:'علب ملوخيه',unit:'علبة'},{item_name:'زبادي صغير',unit:'حبة'}]:isFlavorAddonsDepartment?[]:coldDrinksDepartment?coldDrinksItems.map(([item_name,unit])=>({item_name,unit})):falafelDepartment?falafelIncomingMaterials:isFuelDepartment?[...uniqueMaterials.filter(x=>x.item_name!=='كبده مخزن'),{item_name:'كبده مخزن',unit:'جرام'}]:uniqueMaterials;
    const readyMaterials=isDailyGasDepartment(department)?[...baseMaterials.filter(x=>!isGasMaterial(x.item_name)),{item_name:'الغاز',unit:'لتر'}]:baseMaterials;
-   const flavorAddonSales=[['نفر ثوم','نفر'],['نص نفر ثوم','نص نفر'],['علبه ثوم','علبة'],['نفر شبس ابو 200','نفر'],['نفر صوص','نفر'],['نص نفر صوص','نص نفر'],['علبه صوص','علبة'],['نفر شيبس ابو 300','نفر'],['نفر شبس ابو500','نفر'],['بيض (حبة)','حبة'],['جبنه (حبة)','حبة'],['تونه صغير (حبة)','حبة'],['تونه كبير (حبة)','حبة']].map(([product_name,output_unit],i)=>({id:'flavor-addon-'+i,department:'النكهات والإضافات',product_name,output_quantity:1,output_unit,is_active:true}));
-   const readyRecipes=falafelDepartment?falafelRecipeCatalog(recipesResult.data||[]):isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:isColdDrinksDepartment?coldDrinksItems.map(([product_name,output_unit],i)=>({id:'cold-drink-'+i,department:'المشروبات البارده',product_name,output_quantity:1,output_unit,is_active:true})):recipesResult.data||[];
+   const readyRecipes=falafelDepartment?falafelRecipeCatalog(recipesResult.data||[]):isBreadDepartment?[{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:isCounterDepartment?[{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isFlavorAddonsDepartment?flavorAddonSales:coldDrinksDepartment?coldDrinksSales:recipesResult.data||[];
    if(departmentStatementsScope.current.department!==department)return;
    ManufacturingRecipes(readyRecipes);ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(readyMaterials);EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');const period=makeManufacturingPeriod();departmentPeriodRef.current=period;DepartmentPeriod(period);await refreshDepartmentStatements(period,department);if(departmentStatementsScope.current.department===department)View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
@@ -1083,7 +1079,10 @@ function StocktakeReports({profile}){
    const isWeight=u=>weight.includes(String(u||'').trim().toLowerCase());
    const factor=u=>kg.includes(String(u||'').trim().toLowerCase())?1000:1;
    const family=u=>isWeight(u)?'weight':String(u||'').trim();
-   const totals=new Map(),recipeMap=new Map((recipesResult.data||[]).map(r=>[r.department+'¦'+norm(r.product_name),r]));
+   const dbRecipes=recipesResult.data||[];
+   const coldFallback=coldDrinksSales.filter(r=>!dbRecipes.some(x=>isColdDrinksDepartment(x.department)&&norm(x.product_name)===norm(r.product_name)));
+   const allRecipes=[...dbRecipes,...coldFallback];
+   const totals=new Map(),recipeMap=new Map(allRecipes.map(r=>[r.department+'¦'+norm(r.product_name),r]));
    const normalizeReportMaterial=(department,name,qty,unit)=>{
     let itemName=String(name||'').trim(),itemUnit=String(unit||'').trim(),amount=Number(qty||0);
     department=departmentReportName(department);
@@ -1105,7 +1104,7 @@ function StocktakeReports({profile}){
     if(kind==='expected')row.expected+=item.amount;else row.received+=item.amount;
     totals.set(item.key,row);
    };
-   const standardRecipes=[...(recipesResult.data||[]).filter(r=>!isFalafelDepartment(r.department)&&!isDirectBreadSale(r)),...falafelRecipeCatalog(recipesResult.data||[]),{department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',manufacturing_recipe_materials:[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'كيس'}]}];
+   const standardRecipes=[...allRecipes.filter(r=>!isFalafelDepartment(r.department)&&!isDirectBreadSale(r)),...falafelRecipeCatalog(dbRecipes),{department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',manufacturing_recipe_materials:[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'كيس'}]}];
    const specialEquivalentRecipes=new Map();
    function addSoldMaterial(sale,department,name,qty,unit){
     add(department,name,qty,unit,'expected');
@@ -1132,15 +1131,15 @@ function StocktakeReports({profile}){
    // Packaging and counter supplies are consumed by sold quantities; remaining production is not treated as sold.
    const portions=quantity=>Math.ceil(Math.max(0,Number(quantity)||0)-1e-9);
    soldSales.forEach(sale=>{
-    const dept=norm(sale.department),product=norm(sale.product_name),qty=portions(sale.quantity);
-    if(dept.includes('النكهات')&&dept.includes('الإضافات')){
+    const dept=norm(departmentReportName(sale.department)),product=norm(sale.product_name),qty=portions(sale.quantity);
+    if(isAddonsDepartment(sale.department)){
      const amount=Number(sale.quantity)||0;
      if(product.includes('بيض'))addSoldMaterial(sale,'الفلافل','البيض',amount,'حبة');
      if(product.includes('جبنه')||product.includes('جبنة'))addSoldMaterial(sale,'الفلافل','الجبن',amount,'حبة');
      if(product.includes('تونه صغير'))addSoldMaterial(sale,'المحروقات','تونه صغير',amount,'حبة');
      if(product.includes('تونه كبير'))addSoldMaterial(sale,'المحروقات','تونه كبير',amount,'حبة');
      if(product.includes('ثوم')||product.includes('صوص'))addSoldMaterial(sale,'الكاونتر','علب سحاوق',amount,'علبة');
-     if(product.includes('شيبس ابو 300')||product.includes('شبس ابو500'))addSoldMaterial(sale,'الكاونتر','صحون سفري',amount,'حبة');
+     if(isChipsTakeawaySale(sale.product_name))addSoldMaterial(sale,'الفلافل','صحون سفري شبس',amount,'حبة');
      return;
     }
     if(!qty)return;
@@ -1173,6 +1172,9 @@ function StocktakeReports({profile}){
     return items;
    });
    ManufacturingReportRows([...totals.entries()].map(([key,row])=>{const difference=row.received-row.expected;return {...row,difference,equivalents:salesEquivalents(equivalentIndex,key,difference)}}).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
+   const addonTotals=new Map();
+   soldSales.filter(s=>isAddonsDepartment(s.department)&&s.source_kind==='manual').forEach(s=>{const key=s.product_name+'¦'+s.unit;const row=addonTotals.get(key)||{name:s.product_name,unit:s.unit,quantity:0};row.quantity+=Number(s.quantity)||0;addonTotals.set(key,row)});
+   ReportAddonSales([...addonTotals.values()].sort((a,b)=>a.name.localeCompare(b.name,'ar')));
    ReportProduction(produced);ManufacturingReportLoaded(true);
   }catch(e){if(request===manufacturingReportRequest.current){ManufacturingReportLoaded(false);Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}}
   finally{if(request===manufacturingReportRequest.current)ManufacturingReportBusy(false)}
@@ -1268,6 +1270,8 @@ function StocktakeReports({profile}){
  const taamiyaConsumption=calculateTaamiyaBalance(manufacturingReportRows).consumed;
  const taamiyaBalance={produced:reportProduction,consumed:taamiyaConsumption,balance:reportProduction-taamiyaConsumption};
  const taamiyaReconciliation=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>مطابقة إنتاج واستهلاك الطعمية — بالحبة</small><h3>إنتاج قسم الطعمية واستهلاك قسم الفلافل</h3></div></div><p>الناتج النظري من الكميات الواصلة: كل 500 جرام دال و500 جرام حمص ينتجان 110 حبات. المتبقي النظري = الناتج النظري ناقص استهلاك مبيعات الفلافل.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>ناتج الطعمية النظري</th><th>استهلاك الفلافل النظري</th><th>المتبقي النظري</th></tr></thead><tbody><tr><td>{taamiyaBalance.produced.toLocaleString('en-US')} حبة</td><td>{taamiyaBalance.consumed.toLocaleString('en-US',{maximumFractionDigits:3})} حبة</td><td>{taamiyaBalance.balance.toLocaleString('en-US',{maximumFractionDigits:3})} حبة{taamiyaBalance.balance<0?' — عجز':''}</td></tr></tbody></table></div></article>;
+ const visibleManufacturingReportRows=manufacturingReportRows.filter(x=>!(isFalafelDepartment(x.department)&&isFalafelTransferredMaterial(x.name)));
+ const addonsSalesStatement=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>مبيعات قسم الإضافات والنكهات</h3><span>{periodLabel(manufacturingReportPeriod)}</span></div><p>تُحتسب المواد المستخدمة ضمن الأقسام المسؤولة عنها.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية المباعة</th><th>الوحدة</th></tr></thead><tbody>{reportAddonSales.map(x=><tr key={x.name+'¦'+x.unit}><td>{x.name}</td><td>{x.quantity.toLocaleString('en-US',{maximumFractionDigits:3})}</td><td>{x.unit}</td></tr>)}</tbody></table></div>{!reportAddonSales.length&&<p>لا توجد مبيعات للإضافات والنكهات خلال الفترة.</p>}</article>;
  const breadBagRows=manufacturingReportRows.filter(x=>x.name==='خبز عيش'&&x.unit==='كيس');
  const breadTotal=breadBagRows.find(x=>x.department==='الخبز')||{expected:0,received:0};
  const breadSectionNames=breadConsumptionDepartments.filter(d=>d!=='الخبز');
@@ -1278,8 +1282,8 @@ function StocktakeReports({profile}){
  const breadBreakdown=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>خبز العيش — الوحدة: كيس (5 أرغفة)</small><h3>استهلاك خبز العيش حسب القسم</h3></div></div>
  <p>الاستهلاك النظري للخبز يقتصر على مبيعات الفلافل والبروست وقسم الخبز حسب معيار الوصفة. الكمية الواصلة ليست استهلاكاً فعلياً مقاساً.</p>
  <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>القسم</th><th>الاستهلاك النظري (كيس)</th><th>الكمية الواصلة (كيس)</th><th>الفرق (كيس)</th><th>الفارق بما يعادل المبيعات</th></tr></thead><tbody>
- {breadSections.map(x=><tr key={x.department}><td>{x.department}</td><td>{formatBread(x.expected)}</td><td>{formatBread(x.received)}</td><td>{formatBread(x.received-x.expected)}</td><td><SalesEquivalentCell row={x}/></td></tr>)}
- <tr><td>مجموع الأقسام</td><td>{formatBread(breadSectionExpected)}</td><td>{formatBread(breadSections.reduce((total,x)=>total+x.received,0))}</td><td>{formatBread(breadSections.reduce((total,x)=>total+x.received-x.expected,0))}</td><td>—</td></tr>
+ {breadSections.map(x=><tr key={x.department}><td>{x.department}</td><td>{formatBread(x.expected)}</td><td>{isFalafelDepartment(x.department)?'—':formatBread(x.received)}</td><td>{isFalafelDepartment(x.department)?'—':formatBread(x.received-x.expected)}</td><td>{isFalafelDepartment(x.department)?'—':<SalesEquivalentCell row={x}/>}</td></tr>)}
+ <tr><td>مجموع الأقسام</td><td>{formatBread(breadSectionExpected)}</td><td>—</td><td>—</td><td>—</td></tr>
  <tr><td>مبيعات قسم الخبز المباشرة</td><td>{formatBread(breadDirectExpected)}</td><td>—</td><td>—</td><td>—</td></tr>
  <tr><td><b>إجمالي الاستهلاك النظري للخبز</b></td><td><b>{formatBread(breadTotal.expected)}</b></td><td>—</td><td>—</td><td>—</td></tr>
  </tbody></table></div></article>;
@@ -1304,11 +1308,12 @@ function StocktakeReports({profile}){
    <div className="stocktake-form-head"><div><small>تقارير التصنيع / {manufacturingReportDepartment}</small><h2>التقرير التفصيلي للقسم</h2><p>تفاصيل المبيعات والاستهلاك النظري والكميات الواصلة والفروقات. معادل المبيعات نظري لكل صنف ولا تُجمع البدائل.</p></div><button type="button" className="soft" onClick={closeManufacturingReport}>{manufacturingReportOrigin.current==='manufacturing-dept'?'رجوع إلى القسم':'رجوع إلى التقارير'}</button></div>
    <ManufacturingPeriodFilter period={manufacturingReportPeriod} onChange={p=>{ManufacturingReportPeriod(p);loadManufacturingDailyReport(p)}}><button type="button" className="soft" disabled={manufacturingReportBusy||!manufacturingPeriodBounds(manufacturingReportPeriod).valid} onClick={()=>loadManufacturingDailyReport()}><RefreshCw/> تحديث التقرير</button></ManufacturingPeriodFilter>
    {manufacturingReportBusy?<div className="empty-state">جارٍ إعداد التقرير…</div>:manufacturingReportLoaded?<>
-    {manufacturingReportDepartment==='الخبز'?<div className="stocktake-report-grid"><article className="stocktake-report-card"><small>الاستهلاك النظري لخبز العيش</small><h3>{formatBread(breadTotal.expected)} كيس</h3></article><article className="stocktake-report-card"><small>الكمية الواصلة إلى قسم الخبز</small><h3>{formatBread(breadTotal.received)} كيس</h3></article><article className="stocktake-report-card"><small>الفرق</small><h3>{formatBread(breadTotal.received-breadTotal.expected)} كيس</h3></article></div>:<div className="stocktake-report-grid"><article className="stocktake-report-card"><small>عدد المواد</small><h3>{manufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment).length}</h3></article></div>}
+    {manufacturingReportDepartment==='الخبز'?<div className="stocktake-report-grid"><article className="stocktake-report-card"><small>الاستهلاك النظري لخبز العيش</small><h3>{formatBread(breadTotal.expected)} كيس</h3></article><article className="stocktake-report-card"><small>الكمية الواصلة إلى قسم الخبز</small><h3>{formatBread(breadTotal.received)} كيس</h3></article><article className="stocktake-report-card"><small>الفرق</small><h3>{formatBread(breadTotal.received-breadTotal.expected)} كيس</h3></article></div>:<div className="stocktake-report-grid"><article className="stocktake-report-card"><small>عدد المواد</small><h3>{visibleManufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment).length}</h3></article></div>}
     {manufacturingReportDepartment==='الخبز'&&breadBreakdown}
     {['الطعميه','الفلافل'].includes(manufacturingReportDepartment)&&taamiyaReconciliation}
-    <div className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>{manufacturingReportDepartment}</h3><span>{periodLabel(manufacturingReportPeriod)}</span></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المادة</th><th>الاستهلاك النظري حسب المبيعات</th><th>الكمية الواصلة</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{manufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment).map((x,i)=><tr key={manufacturingReportDepartment+'-'+x.name+'-'+i}><td>{x.name}</td><td>{x.expected.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.received.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.difference.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td><SalesEquivalentCell row={x}/></td><td>{Math.abs(x.difference)<0.0005?'متطابق':x.difference>0?'الواصل أكثر من المعيار':'الواصل أقل من المعيار'}</td></tr>)}</tbody></table></div></div>
-    {!manufacturingReportRows.some(x=>x.department===manufacturingReportDepartment)&&<div className="empty-state"><ClipboardList/><b>لا توجد بيانات لهذا القسم في الفترة المحددة</b></div>}
+    {isAddonsDepartment(manufacturingReportDepartment)&&addonsSalesStatement}
+    <div className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>{manufacturingReportDepartment}</h3><span>{periodLabel(manufacturingReportPeriod)}</span></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المادة</th><th>الاستهلاك النظري حسب المبيعات</th><th>الكمية الواصلة</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{visibleManufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment).map((x,i)=><tr key={manufacturingReportDepartment+'-'+x.name+'-'+i}><td>{x.name}</td><td>{x.expected.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.received.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.difference.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td><SalesEquivalentCell row={x}/></td><td>{Math.abs(x.difference)<0.0005?'متطابق':x.difference>0?'الواصل أكثر من المعيار':'الواصل أقل من المعيار'}</td></tr>)}</tbody></table></div></div>
+    {!isAddonsDepartment(manufacturingReportDepartment)&&!visibleManufacturingReportRows.some(x=>x.department===manufacturingReportDepartment)&&<div className="empty-state"><ClipboardList/><b>لا توجد بيانات لهذا القسم في الفترة المحددة</b></div>}
    </>:<div className="empty-state">اختر الفترة لإعداد التقرير.</div>}
   </section>}
   {view==='manufacturing-reports'&&<section className="stocktake-list">
@@ -1316,15 +1321,16 @@ function StocktakeReports({profile}){
    <ManufacturingPeriodFilter period={manufacturingReportPeriod} onChange={p=>{ManufacturingReportPeriod(p);loadManufacturingDailyReport(p)}}><button type="button" className="soft" disabled={manufacturingReportBusy||!manufacturingPeriodBounds(manufacturingReportPeriod).valid} onClick={()=>loadManufacturingDailyReport()}><RefreshCw/> تحديث التقرير</button></ManufacturingPeriodFilter>
    {manufacturingReportBusy?<div className="empty-state">جارٍ إعداد تقرير التصنيع…</div>:manufacturingReportLoaded?<>
     <div className="stocktake-report-grid">
-     <article className="stocktake-report-card"><small>عدد الأقسام</small><h3>{new Set(manufacturingReportRows.map(x=>x.department)).size}</h3></article>
-     <article className="stocktake-report-card"><small>عدد المواد</small><h3>{manufacturingReportRows.length}</h3></article>
+     <article className="stocktake-report-card"><small>عدد الأقسام</small><h3>{new Set([...visibleManufacturingReportRows.map(x=>x.department),...(reportAddonSales.length?[ADDONS_DEPARTMENT]:[])]).size}</h3></article>
+     <article className="stocktake-report-card"><small>عدد المواد</small><h3>{visibleManufacturingReportRows.length}</h3></article>
     </div>
     {taamiyaReconciliation}
-    {[...new Set(manufacturingReportRows.map(x=>x.department))].map(department=><article className="stocktake-report-card" key={department}>
-     <div className="stocktake-report-card-head"><div><small>تقرير القسم</small><h3>{department||'قسم غير محدد'}</h3></div><span>{manufacturingReportRows.filter(x=>x.department===department).length} مواد</span></div>
-     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المادة</th><th>الاستهلاك النظري حسب المبيعات</th><th>الكمية الواصلة</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{manufacturingReportRows.filter(x=>x.department===department).map((x,i)=><tr key={department+'-'+x.name+'-'+i}><td>{x.name}</td><td>{x.expected.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.received.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.difference.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td><SalesEquivalentCell row={x}/></td><td>{Math.abs(x.difference)<0.0005?'متطابق':x.difference>0?'الواصل أكثر من المعيار':'الواصل أقل من المعيار'}</td></tr>)}</tbody></table></div>
+    {reportAddonSales.length>0&&addonsSalesStatement}
+    {[...new Set(visibleManufacturingReportRows.map(x=>x.department))].map(department=><article className="stocktake-report-card" key={department}>
+     <div className="stocktake-report-card-head"><div><small>تقرير القسم</small><h3>{department||'قسم غير محدد'}</h3></div><span>{visibleManufacturingReportRows.filter(x=>x.department===department).length} مواد</span></div>
+     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المادة</th><th>الاستهلاك النظري حسب المبيعات</th><th>الكمية الواصلة</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{visibleManufacturingReportRows.filter(x=>x.department===department).map((x,i)=><tr key={department+'-'+x.name+'-'+i}><td>{x.name}</td><td>{x.expected.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.received.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.difference.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td><SalesEquivalentCell row={x}/></td><td>{Math.abs(x.difference)<0.0005?'متطابق':x.difference>0?'الواصل أكثر من المعيار':'الواصل أقل من المعيار'}</td></tr>)}</tbody></table></div>
     </article>)}
-    {!manufacturingReportRows.length&&<div className="empty-state"><ClipboardList/><b>لا توجد بيانات في الفترة المحددة</b><span>سيظهر التقرير تلقائياً بعد تسجيل الكميات الواصلة والمبيعات ووجود معايير تصنيع للأصناف.</span></div>}
+    {!visibleManufacturingReportRows.length&&!reportAddonSales.length&&<div className="empty-state"><ClipboardList/><b>لا توجد بيانات في الفترة المحددة</b><span>سيظهر التقرير تلقائياً بعد تسجيل الكميات الواصلة والمبيعات ووجود معايير تصنيع للأصناف.</span></div>}
    </>:<div className="empty-state">اختر الفترة لإعداد التقرير.</div>}
   </section>}
   {view==='manufacturing'&&<section className="stocktake-list"><div className="stocktake-form-head"><div><small>نماذج التصنيع</small><h2>اختر القسم</h2></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div><div className="modules stocktake-menu">{manufacturingDepartments.map((department,i)=><button className="module" key={department} onClick={()=>loadManufacturingDepartment(department)}><span className={'module-icon '+(['red','orange','green','blue','gold'][i%5])}><Boxes/></span><span className="module-text"><b>{department}</b><small>معايير الإنتاج وعمليات التصنيع</small></span><ChevronLeft/></button>)}<button className="module" onClick={openChickenWarehouse}><span className="module-icon gold"><WarehouseMark/></span><span className="module-text"><b>قسم المخزن</b><small>مطابقة الدجاج</small></span><ChevronLeft/></button></div></section>}
@@ -1343,16 +1349,16 @@ function StocktakeReports({profile}){
   {view==='manufacturing-dept'&&<section className="stocktake-list">
    <div className="stocktake-form-head"><div><small>إدارة التصنيع / {manufacturingDepartment}</small><h2>{manufacturingDepartment}</h2><p>اختر نوع البيانات التي تريد تسجيلها لهذا القسم.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing')}>الأقسام</button></div>
    <div className="modules stocktake-menu">
-    {manufacturingDepartment!=='النكهات والإضافات'&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('incoming');EntryDate(departmentPeriod.mode==='day'&&departmentPeriod.day?departmentPeriod.day:localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');View('department-entry')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>الكمية الواصلة للقسم</b><small>تسجيل المواد والكميات التي وصلت للقسم</small></span><ChevronLeft/></button>}
+    {!isAddonsDepartment(manufacturingDepartment)&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('incoming');EntryDate(departmentPeriod.mode==='day'&&departmentPeriod.day?departmentPeriod.day:localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');View('department-entry')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>الكمية الواصلة للقسم</b><small>تسجيل المواد والكميات التي وصلت للقسم</small></span><ChevronLeft/></button>}
     <button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('sales');EntryDate(departmentPeriod.mode==='day'&&departmentPeriod.day?departmentPeriod.day:localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon orange"><ClipboardList/></span><span className="module-text"><b>كمية المبيعات</b><small>تسجيل الأصناف المباعة وكمياتها</small></span><ChevronLeft/></button>
     {remainingDepartments.includes(manufacturingDepartment)&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('remaining');EntryDate(departmentPeriod.mode==='day'&&departmentPeriod.day?departmentPeriod.day:localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');View('department-entry')}}><span className="module-icon green"><PackageCheck/></span><span className="module-text"><b>الكمية المتبقية</b><small>تسجيل المتبقي ويحتسب ضمن الإنتاج</small></span><ChevronLeft/></button>}
     {['الرز الأبيض','المشكلات والملوخية'].includes(manufacturingDepartment)&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('tourism');EntryDate(departmentPeriod.mode==='day'&&departmentPeriod.day?departmentPeriod.day:localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon orange"><ClipboardList/></span><span className="module-text"><b>الكميات السياحية</b><small>تسجيل الكميات السياحية وتحتسب ضمن الإنتاج</small></span><ChevronLeft/></button>}
    </div>
-   {manager&&manufacturingDepartment!=='النكهات والإضافات'&&<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>View('recipe-editor')}><Pencil/> إدارة معايير الأصناف والوصفات</button></div>}
+   {manager&&!isAddonsDepartment(manufacturingDepartment)&&!isColdDrinksDepartment(manufacturingDepartment)&&<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>View('recipe-editor')}><Pencil/> إدارة معايير الأصناف والوصفات</button></div>}
    <ManufacturingPeriodFilter period={departmentPeriod} onChange={changeDepartmentPeriod}><button type="button" className="soft" disabled={!manufacturingPeriodBounds(departmentPeriod).valid} style={{flex:'0 1 auto',width:'auto',minHeight:44}} onClick={()=>openManufacturingReport(manufacturingDepartment,'manufacturing-dept',departmentPeriod)}><ChartNoAxesCombined/> تقرير قسم {manufacturingDepartment}</button></ManufacturingPeriodFilter>
    {departmentPeriod.mode!=='day'&&<p className="hint">لإضافة كمية جديدة اختر يومًا محددًا أو افتح نموذج الإدخال. يمكن تعديل السجلات الموجودة بتاريخها الأصلي.</p>}
    <div className="stocktake-report-grid">
-    {manufacturingDepartment!=='النكهات والإضافات'&&<article className="stocktake-report-card">
+    {!isAddonsDepartment(manufacturingDepartment)&&<article className="stocktake-report-card">
      <div className="stocktake-report-card-head"><div><small>بيان الكمية الواصلة للقسم</small><h3>{departmentIncoming.length} صنف</h3></div><b>{departmentIncoming.reduce((n,x)=>n+Number(x.issued_quantity||0),0).toLocaleString('en-US')}</b></div>
      <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>التاريخ</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
       {departmentIncoming.map(x=>{const editing=!!editingStatements[x.id],draft=statementEditDrafts[x.id]||{};return <tr key={x.id}><td>{x.issue_date}</td>
@@ -1399,7 +1405,7 @@ function StocktakeReports({profile}){
    <ManufacturingPeriodFilter period={departmentPeriod} onChange={p=>changeDepartmentPeriod(p,false)}/>
    {entryKind==='remaining'?remainingStatement:<article className="stocktake-report-card"><h3>البيان المحفوظ للفترة</h3><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>التاريخ</th><th>الصنف</th><th>الكمية</th><th>الوحدة</th></tr></thead><tbody>{(entryKind==='incoming'?departmentIncoming:entryKind==='tourism'?departmentTourism:departmentSales).map(x=><tr key={x.id}><td>{x.issue_date||x.sale_date}</td><td>{x.material_name||x.product_name}</td><td>{Number(x.issued_quantity??x.quantity).toLocaleString('en-US')}</td><td>{x.unit||'—'}</td></tr>)}</tbody></table></div></article>}
   </section>}
-  {view==='recipe-editor'&&manager&&isFalafelDepartment(manufacturingDepartment)&&<section className="stocktake-list"><div className="stocktake-form-head"><div><small>معايير التصنيع / الفلافل</small><h2>معايير الاستهلاك المعتمدة لكل وحدة مبيعات</h2><p>خبز العيش بالرغيف (5 أرغفة = كيس)، والجبن المالح بالجرام. بقية المواد بالحبة.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing-dept')}>عودة</button></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>صنف المبيعات</th><th>الوحدة</th>{falafelIncomingMaterials.map(m=><th key={m.item_name}>{m.item_name}{m.item_name==='الجبن المالح'?' (جرام)':''}</th>)}</tr></thead><tbody>{falafelStandards.map(r=><tr key={r.id}><td>{r.product_name}</td><td>{r.output_unit}</td>{falafelIncomingMaterials.map(m=><td key={m.item_name}>{r.materials.find(x=>x.material_name===m.item_name)?.standard_quantity||0}</td>)}</tr>)}</tbody></table></div></section>}
+  {view==='recipe-editor'&&manager&&isFalafelDepartment(manufacturingDepartment)&&<section className="stocktake-list"><div className="stocktake-form-head"><div><small>معايير التصنيع / الفلافل</small><h2>معايير الاستهلاك المعتمدة لكل وحدة مبيعات</h2><p>خبز العيش بالرغيف (5 أرغفة = كيس)، والجبن المالح بالجرام. بقية المواد بالحبة.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing-dept')}>عودة</button></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>صنف المبيعات</th><th>الوحدة</th>{falafelStandardMaterials.map(m=><th key={m.item_name}>{m.item_name}{m.item_name==='الجبن المالح'?' (جرام)':''}</th>)}</tr></thead><tbody>{falafelStandards.map(r=><tr key={r.id}><td>{r.product_name}</td><td>{r.output_unit}</td>{falafelStandardMaterials.map(m=><td key={m.item_name}>{r.materials.find(x=>x.material_name===m.item_name)?.standard_quantity||0}</td>)}</tr>)}</tbody></table></div></section>}
   {view==='recipe-editor'&&manager&&!isFalafelDepartment(manufacturingDepartment)&&<section className="stocktake-list"><div className="stocktake-form-head"><div><small>معايير التصنيع / {manufacturingDepartment}</small><h2>{recipeEditingId?'تعديل معيار الإنتاج':'إضافة معيار إنتاج جديد'}</h2></div><button type="button" className="soft" onClick={()=>View('manufacturing-dept')}>عودة</button></div><form className="stocktake-form" onSubmit={saveManufacturingRecipe}><div className="stocktake-filters"><label>اسم الصنف الناتج<input required value={recipeForm.product_name} onChange={e=>RecipeForm(x=>({...x,product_name:e.target.value}))} placeholder="مثال: رز أبيض"/></label><label>الناتج المعياري<input required type="number" min="0.001" step="0.001" value={recipeForm.output_quantity} onChange={e=>RecipeForm(x=>({...x,output_quantity:e.target.value}))}/></label><label>وحدة الناتج<input required value={recipeForm.output_unit} onChange={e=>RecipeForm(x=>({...x,output_unit:e.target.value}))} placeholder="نفر، حبة، وجبة..."/></label></div><h3>معايير المواد المصروفة</h3><p>أدخل الكمية القياسية لكل مادة، وحدد مادة واحدة أو أكثر كمواد أساسية؛ عند تعددها يحسب النظام الإنتاج حسب أقل نسبة متحققة بينها.</p>{recipeMaterialDrafts.map((m,i)=><div className="stocktake-filters" key={i}><label>اسم المادة<input required value={m.material_name} onChange={e=>RecipeMaterialDrafts(old=>old.map((x,j)=>j===i?{...x,material_name:e.target.value}:x))} placeholder="مثال: أرز الديوان"/></label><label>الكمية المعيارية<input required type="number" min="0.001" step="0.001" value={m.standard_quantity} onChange={e=>RecipeMaterialDrafts(old=>old.map((x,j)=>j===i?{...x,standard_quantity:e.target.value}:x))}/></label><label>وحدة المادة<input required value={m.standard_unit} onChange={e=>RecipeMaterialDrafts(old=>old.map((x,j)=>j===i?{...x,standard_unit:e.target.value}:x))} placeholder="كيلو، جرام، لتر..."/></label><label><input type="checkbox" checked={m.is_yield_basis} onChange={e=>RecipeMaterialDrafts(old=>old.map((x,j)=>j===i?{...x,is_yield_basis:e.target.checked}:x))}/> مادة أساسية لحساب الإنتاج</label><button type="button" className="soft" onClick={()=>RecipeMaterialDrafts(old=>old.filter((_,j)=>j!==i))}>حذف المادة</button></div>)}<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>RecipeMaterialDrafts(old=>[...old,{material_name:'',standard_quantity:'',standard_unit:'',is_yield_basis:old.length===0}])}><Plus/> إضافة مادة</button><button className="primary" disabled={busy}>{busy?'جارٍ الحفظ…':'حفظ معيار الإنتاج'}</button></div></form><h3>المعايير المسجلة لهذا القسم</h3>{manufacturingRecipes.map(recipe=><article className="stocktake-report-card" key={recipe.id}><div className="stocktake-report-card-head"><div><small>{recipe.department}</small><h3>{recipe.product_name}</h3></div><b>{recipe.output_quantity} {recipe.output_unit}</b></div><button type="button" className="soft" onClick={()=>openRecipeEditor(recipe)}>تعديل المعيار</button></article>)}</section>}
 
   {view==='create'&&permissions.create&&<form className="stocktake-form" onSubmit={saveReport}>

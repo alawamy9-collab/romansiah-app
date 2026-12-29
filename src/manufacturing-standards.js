@@ -27,7 +27,8 @@ const standards=[
  ['فلافل مع الجبن المالح','سندوتش',0,0,1,0,50,1],
  ['بيض بدون فلافل','سندوتش',1,0,1,0,0,0],
 ];
-export const falafelIncomingMaterials=materials.map(([item_name,unit])=>({item_name,unit:item_name==='خبز عيش'?'كيس':unit}));
+export const falafelStandardMaterials=materials.map(([item_name,unit])=>({item_name,unit}));
+export const falafelIncomingMaterials=[{item_name:'البيض',unit:'حبة'},{item_name:'الجبن',unit:'حبة'},{item_name:'الجبن المالح',unit:'جرام'},{item_name:'صحون سفري شبس',unit:'حبة'}];
 export const falafelStandards=standards.map(([product_name,output_unit,...quantities],i)=>{
  const rows=materials.map(([material_name,standard_unit],j)=>({material_name,standard_unit,standard_quantity:quantities[j]})).filter(x=>x.standard_quantity>0);
  return {id:'falafel-standard-'+i,department:'الفلافل',product_name,output_unit,output_quantity:1,is_active:true,materials:rows,manufacturing_recipe_materials:rows};
@@ -47,6 +48,7 @@ export function canonicalFalafelMaterial(department,name,unit){
   [['جبن','الجبن','جبنة','الجبنة','جبنه','الجبنه','جبن عادي','جبنه عادي'],'الجبن'],
   [['جبن مالح','الجبن المالح','جبنة مالحة','الجبنة المالحة','جبنه مالح','جبنه مالحه'],'الجبن المالح'],
   [['خبز عربي','الخبز العربي','خبز العربي'],'الخبز العربي'],
+  [['صحون سفري شبس','صحون سفري شيبس','صحن سفري شبس','صحن سفري شيبس'],'صحون سفري شبس'],
   [['خبز عيش','الخبز عيش','عيش'],'خبز عيش']
  ];
  const match=aliases.find(([names])=>names.includes(n));
