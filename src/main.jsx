@@ -860,6 +860,7 @@ function StocktakeReports({profile}){
  const [entryTableOpen,EntryTableOpen]=useState(false);
  const [manufacturingReportDate,ManufacturingReportDate]=useState(localDate()),[manufacturingReportRows,ManufacturingReportRows]=useState([]),[manufacturingReportBusy,ManufacturingReportBusy]=useState(false),[manufacturingReportLoaded,ManufacturingReportLoaded]=useState(false);
  const [manufacturingReportDepartment,ManufacturingReportDepartment]=useState('');
+ const manufacturingReportOrigin=useRef('manufacturing-report-menu'),manufacturingReportRequest=useRef(0);
  const [chickenDate,ChickenDate]=useState(localDate()),[chickenRemaining,ChickenRemaining]=useState(''),[chickenPurchases,ChickenPurchases]=useState(''),[chickenOutgoing,ChickenOutgoing]=useState({البروست:0,الشوايه:0,المضغوط:0}),[chickenBusy,ChickenBusy]=useState(false),[chickenMessage,ChickenMessage]=useState('');
  const entryAutoSaved=useRef(new Set());
  const departmentStatementsScope=useRef({department:'',request:0});
@@ -1023,7 +1024,20 @@ function StocktakeReports({profile}){
   }catch(e){entryAutoSaved.current.delete(saveKey);Message(e.message||'تعذر حفظ الصنف تلقائياً')}
   finally{EntryBusy(false)}
  }
+ function openManufacturingReport(department='',origin='manufacturing-report-menu',date=localDate()){
+  manufacturingReportOrigin.current=origin;
+  ManufacturingReportDepartment(departmentReportName(department));
+  ManufacturingReportDate(date);ManufacturingReportLoaded(false);
+  View(department?'manufacturing-report-dept':'manufacturing-reports');
+  loadManufacturingDailyReport(date);
+ }
+ function closeManufacturingReport(){
+  ++manufacturingReportRequest.current;
+  ManufacturingReportBusy(false);Message('');
+  View(manufacturingReportOrigin.current);
+ }
  async function loadManufacturingDailyReport(date=manufacturingReportDate){
+  const request=++manufacturingReportRequest.current;
   ManufacturingReportBusy(true);Message('');
   try{
    const [recipesResult,salesResult,issuesResult]=await Promise.all([
@@ -1105,10 +1119,11 @@ function StocktakeReports({profile}){
    (issuesResult.data||[]).forEach(issue=>add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received'));
    // الغاز معيار يومي ثابت (استهلاك نظري)، والوارد الفعلي يأتي فقط من سجل الكميات الواصلة.
    dailyGasAllocations.forEach(([department,liters])=>add(department,'الغاز',liters,'لتر','expected'));
+   if(request!==manufacturingReportRequest.current)return;
    ManufacturingReportRows([...totals.values()].map(row=>({...row,difference:row.received-row.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar')));
    ManufacturingReportDate(date);ManufacturingReportLoaded(true);
-  }catch(e){Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}
-  finally{ManufacturingReportBusy(false)}
+  }catch(e){if(request===manufacturingReportRequest.current){ManufacturingReportLoaded(false);Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}}
+  finally{if(request===manufacturingReportRequest.current)ManufacturingReportBusy(false)}
  }
  async function refreshDepartmentStatements(date=localDate(),department=manufacturingDepartment){
   if(!department||departmentStatementsScope.current.department!==department)return;
@@ -1130,7 +1145,7 @@ function StocktakeReports({profile}){
    if(selected){Selected(null);return}
    if(view==='department-entry'||view==='recipe-editor'){View('manufacturing-dept');Message('');return}
    if(view==='manufacturing-dept'||view==='chicken-warehouse'){View('manufacturing');Message('');return}
-   if(view==='manufacturing-report-dept'||view==='manufacturing-reports'){View('manufacturing-report-menu');Message('');return}
+   if(view==='manufacturing-report-dept'||view==='manufacturing-reports'){closeManufacturingReport();return}
    if(view!=='home'){View('home');Message('');return}
    window.dispatchEvent(new Event('romansiah:back-root'));
   };
@@ -1221,12 +1236,12 @@ function StocktakeReports({profile}){
   {view==='manufacturing-report-menu'&&<section className="stocktake-list">
    <div className="stocktake-form-head"><div><small>إدارة التصنيع / تقارير التصنيع</small><h2>اختر التقرير المطلوب</h2><p>تقارير يومية مفصلة حسب القسم أو تقرير عام يجمع جميع الأقسام.</p></div><button type="button" className="soft" onClick={()=>View('home')}>عودة</button></div>
    <div className="modules stocktake-menu">
-    <button className="module" onClick={()=>{ManufacturingReportDepartment('');loadManufacturingDailyReport(localDate());View('manufacturing-reports')}}><span className="module-icon orange"><ChartNoAxesCombined/></span><span className="module-text"><b>التقرير العام لليوم</b><small>تقرير كامل مفصل ومقسم حسب جميع الأقسام</small></span><ChevronLeft/></button>
-    {manufacturingDepartments.map((department,i)=><button className="module" key={department} onClick={()=>{ManufacturingReportDepartment(department);loadManufacturingDailyReport(localDate());View('manufacturing-report-dept')}}><span className={'module-icon '+(['red','orange','green','blue','gold'][i%5])}><Boxes/></span><span className="module-text"><b>تقرير {department}</b><small>كل تفاصيل التصنيع والمواد الخاصة بالقسم</small></span><ChevronLeft/></button>)}
+    <button className="module" onClick={()=>openManufacturingReport()}><span className="module-icon orange"><ChartNoAxesCombined/></span><span className="module-text"><b>التقرير العام لليوم</b><small>تقرير كامل مفصل ومقسم حسب جميع الأقسام</small></span><ChevronLeft/></button>
+    {manufacturingDepartments.map((department,i)=><button className="module" key={department} onClick={()=>openManufacturingReport(department)}><span className={'module-icon '+(['red','orange','green','blue','gold'][i%5])}><Boxes/></span><span className="module-text"><b>تقرير {department}</b><small>كل تفاصيل التصنيع والمواد الخاصة بالقسم</small></span><ChevronLeft/></button>)}
    </div>
   </section>}
   {view==='manufacturing-report-dept'&&<section className="stocktake-list">
-   <div className="stocktake-form-head"><div><small>تقارير التصنيع / {manufacturingReportDepartment}</small><h2>التقرير التفصيلي للقسم</h2><p>تفاصيل المبيعات والاستهلاك النظري والكميات الواصلة والفروقات.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing-report-menu')}>التقارير</button></div>
+   <div className="stocktake-form-head"><div><small>تقارير التصنيع / {manufacturingReportDepartment}</small><h2>التقرير التفصيلي للقسم</h2><p>تفاصيل المبيعات والاستهلاك النظري والكميات الواصلة والفروقات.</p></div><button type="button" className="soft" onClick={closeManufacturingReport}>{manufacturingReportOrigin.current==='manufacturing-dept'?'رجوع إلى القسم':'رجوع إلى التقارير'}</button></div>
    <div className="stocktake-filters"><label>تاريخ التقرير<input type="date" value={manufacturingReportDate} onChange={e=>{ManufacturingReportDate(e.target.value);loadManufacturingDailyReport(e.target.value)}}/></label><button type="button" className="soft" disabled={manufacturingReportBusy} onClick={()=>loadManufacturingDailyReport()}><RefreshCw/> تحديث</button></div>
    {manufacturingReportBusy?<div className="empty-state">جارٍ إعداد التقرير…</div>:manufacturingReportLoaded?<>
     {manufacturingReportDepartment==='الخبز'?<div className="stocktake-report-grid"><article className="stocktake-report-card"><small>الاستهلاك النظري لخبز العيش</small><h3>{formatBread(breadTotal.expected)} كيس</h3></article><article className="stocktake-report-card"><small>الكمية الواصلة إلى قسم الخبز</small><h3>{formatBread(breadTotal.received)} كيس</h3></article><article className="stocktake-report-card"><small>الفرق</small><h3>{formatBread(breadTotal.received-breadTotal.expected)} كيس</h3></article></div>:<div className="stocktake-report-grid"><article className="stocktake-report-card"><small>عدد المواد</small><h3>{manufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment).length}</h3></article></div>}
@@ -1237,7 +1252,7 @@ function StocktakeReports({profile}){
    </>:<div className="empty-state">اختر التاريخ لإعداد التقرير.</div>}
   </section>}
   {view==='manufacturing-reports'&&<section className="stocktake-list">
-   <div className="stocktake-form-head"><div><small>إدارة التصنيع / تقارير التصنيع</small><h2>التقرير اليومي للأقسام</h2><p>مقارنة الاستهلاك النظري من المبيعات مع الكميات الواصلة والمسجلة لكل مادة.</p></div><button type="button" className="soft" onClick={()=>View('manufacturing-report-menu')}>التقارير</button></div>
+   <div className="stocktake-form-head"><div><small>إدارة التصنيع / تقارير التصنيع</small><h2>التقرير اليومي للأقسام</h2><p>مقارنة الاستهلاك النظري من المبيعات مع الكميات الواصلة والمسجلة لكل مادة.</p></div><button type="button" className="soft" onClick={closeManufacturingReport}>{manufacturingReportOrigin.current==='manufacturing-dept'?'رجوع إلى القسم':'رجوع إلى التقارير'}</button></div>
    <div className="stocktake-filters"><label>تاريخ التقرير<input type="date" value={manufacturingReportDate} onChange={e=>{ManufacturingReportDate(e.target.value);loadManufacturingDailyReport(e.target.value)}}/></label><button type="button" className="soft" disabled={manufacturingReportBusy} onClick={()=>loadManufacturingDailyReport()}><RefreshCw/> تحديث التقرير</button></div>
    {manufacturingReportBusy?<div className="empty-state">جارٍ إعداد تقرير التصنيع…</div>:manufacturingReportLoaded?<>
     <div className="stocktake-report-grid">
@@ -1268,6 +1283,7 @@ function StocktakeReports({profile}){
    <div className="modules stocktake-menu">
     {manufacturingDepartment!=='النكهات والإضافات'&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('incoming');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');View('department-entry')}}><span className="module-icon green"><Boxes/></span><span className="module-text"><b>الكمية الواصلة للقسم</b><small>تسجيل المواد والكميات التي وصلت للقسم</small></span><ChevronLeft/></button>}
     <button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('sales');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon orange"><ClipboardList/></span><span className="module-text"><b>كمية المبيعات</b><small>تسجيل الأصناف المباعة وكمياتها</small></span><ChevronLeft/></button>
+    <button type="button" className="module" onClick={()=>openManufacturingReport(manufacturingDepartment,'manufacturing-dept',entryDate)}><span className="module-icon blue"><ChartNoAxesCombined/></span><span className="module-text"><b>تقرير قسم {manufacturingDepartment}</b><small>عرض تقرير القسم للتاريخ المحدد</small></span><ChevronLeft/></button>
     {remainingDepartments.includes(manufacturingDepartment)&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('remaining');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);entryAutoSaved.current.clear();EntryPaste('');refreshDepartmentStatements(localDate());View('department-entry')}}><span className="module-icon green"><PackageCheck/></span><span className="module-text"><b>الكمية المتبقية</b><small>تسجيل المتبقي ويحتسب ضمن الإنتاج</small></span><ChevronLeft/></button>}
     {['الرز الأبيض','المشكلات والملوخية'].includes(manufacturingDepartment)&&<button className="module" onClick={()=>{EntryTableOpen(false);EntryKind('tourism');EntryDate(localDate());EntryRows([{item_name:'',quantity:''}]);EntryPaste('');View('department-entry')}}><span className="module-icon orange"><ClipboardList/></span><span className="module-text"><b>الكميات السياحية</b><small>تسجيل الكميات السياحية وتحتسب ضمن الإنتاج</small></span><ChevronLeft/></button>}
    </div>
