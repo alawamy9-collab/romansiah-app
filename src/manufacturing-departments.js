@@ -94,6 +94,7 @@ export function departmentProductUnit(department,name,unit){
  return department==='الشاورما'&&catalogKey(name)==='شاورما'?'صحن':unit;
 }
 const grillChickenStandard={id:'grill-chicken-standard',department:'الشوايه',product_name:'دجاج شوايه',output_quantity:1,output_unit:'حبة',is_active:true,materials:[{material_name:'دجاج',standard_quantity:1,standard_unit:'حبة',is_yield_basis:true}],manufacturing_recipe_materials:[{material_name:'دجاج',standard_quantity:1,standard_unit:'حبة',is_yield_basis:true}]};
+const appetizerSales=[['سحاوق جبن','نفر',[{material_name:'الجبن المالح',standard_quantity:50,standard_unit:'جرام'}]],['سحاوق عادي','نفر',[]],['علبه زبادي صغير','علبة',[]]].map(([product_name,output_unit,materials],i)=>({id:'appetizer-standard-'+i,department:'المقبلات',product_name,output_quantity:1,output_unit,is_active:true,materials,manufacturing_recipe_materials:materials}));
 export function correctedDepartmentRecipes(recipes=[],department=''){
  const map=new Map();
  for(const r of recipes){
@@ -114,6 +115,13 @@ export function correctedDepartmentRecipes(recipes=[],department=''){
    map.set(key,{...old,...r,id:old?.id||r.id});
   }
  }
+ if(!department||department==='المقبلات'){
+  for(const r of appetizerSales){
+   const key='المقبلات¦'+catalogKey(r.product_name);
+   const old=map.get(key);
+   map.set(key,{...old,...r,id:old?.id||r.id});
+  }
+ }
  return [...map.values()];
 }
 export function correctedIncomingMaterials(department,materials=[]){
@@ -124,6 +132,7 @@ export function correctedIncomingMaterials(department,materials=[]){
   const c=canonicalGrillMaterial(department,m.item_name,m.unit);
   map.set(c.name,{item_name:c.name,unit:c.unit});
  }
+ if(department==='المقبلات')map.set('الجبن المالح',{item_name:'الجبن المالح',unit:'جرام'});
  if(isGrillDepartment(department))map.set('دجاج',{item_name:'دجاج',unit:'حبة'});
  return [...map.values()];
 }
