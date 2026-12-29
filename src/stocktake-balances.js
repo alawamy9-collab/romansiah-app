@@ -4,12 +4,15 @@
 export const dayShift=(date,days)=>{
  const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)
 };
-export const grossQuantity=r=>Number(r.gross_issued_quantity??(Number(r.issued_quantity||0)+Number(r.remaining_quantity||0)));
+export const grossQuantity=r=>Number(r.entered_gross_quantity??r.gross_issued_quantity??(Number(r.issued_quantity||0)+Number(r.remaining_quantity||0)));
 export function issueQuantities(gross,remaining=''){
- if(gross===''||gross==null)return null;
- const g=Number(gross),r=Number(remaining||0);
- if(!Number.isFinite(g)||!Number.isFinite(r)||g<0||r<0||r>g)return null;
- return {issued_quantity:Math.round((g-r)*1e6)/1e6,remaining_quantity:r};
+ const has=v=>v!=null&&String(v).trim()!=='';
+ if(!has(gross)&&!has(remaining))return null;
+ const g=has(gross)?Number(gross):0,r=has(remaining)?Number(remaining):0;
+ if(!Number.isFinite(g)||!Number.isFinite(r)||g<0||r<0)return null;
+ // Ending stock may contain yesterday's balance. Keep it independently of
+ // new warehouse issues; never invent a new issue or store a negative one.
+ return {entered_gross_quantity:g,issued_quantity:Math.round(Math.max(0,g-r)*1e6)/1e6,remaining_quantity:r};
 }
 const clean=v=>String(v||'').trim().replace(/[\u0640\u064B-\u065F]/g,'').replace(/ة/g,'ه').replace(/\s+/g,' ');
 export const warehouseItems=[
