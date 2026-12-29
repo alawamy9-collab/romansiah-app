@@ -1,5 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
+import {buildSalesEquivalentIndex,salesEquivalents} from './sales-equivalents';
+import SalesEquivalentCell from './sales-equivalent-cell';
 import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey} from './manufacturing-standards';
 import './consumption.css';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
@@ -55,14 +57,18 @@ export default function Consumption({profile}){
  const report=useMemo(()=>{
   const recipeMap=new Map(recipes.map(r=>[r.department+'¦'+normalize(r.product_name),r]));
   const totals=new Map();
-  const add=(department,name,qty,unit,kind)=>{
+  const normalizeReportMaterial=(department,name,qty,unit)=>{
    const material=canonicalFalafelMaterial(department,name,unit);name=material.name;unit=material.unit;
    if(isFalafelDepartment(department)&&name==='خبز عيش'&&unit==='رغيف'){qty=Number(qty||0)/5;unit='كيس';}
    const key=department+'¦'+normalize(name)+'¦'+family(unit);
-   const old=totals.get(key)||{department,name,unit:isWeight(unit)?'جرام':unit,expected:0,issued:0};
-   if(kind==='expected')old.expected+=Number(qty||0)*factor(unit);
-   else old.issued+=Number(qty||0)*factor(unit);
-   totals.set(key,old);
+   return {key,department,name,unit:isWeight(unit)?'جرام':unit,amount:Number(qty||0)*factor(unit)};
+  };
+  const add=(department,name,qty,unit,kind)=>{
+   const item=normalizeReportMaterial(department,name,qty,unit);
+   const old=totals.get(item.key)||{department:item.department,name:item.name,unit:item.unit,expected:0,issued:0};
+   if(kind==='expected')old.expected+=item.amount;
+   else old.issued+=item.amount;
+   totals.set(item.key,old);
   };
   visibleSales.forEach(s=>{
    const falafel=isFalafelDepartment(s.department);
@@ -71,7 +77,8 @@ export default function Consumption({profile}){
    (r.materials||[]).forEach(m=>add(s.department,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1),m.standard_unit,'expected'));
   });
   visibleIssues.forEach(i=>add(i.department||'',i.material_name,i.issued_quantity,i.unit,'issued'));
-  return [...totals.values()].map(x=>({...x,difference:x.issued-x.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
+  const equivalentIndex=buildSalesEquivalentIndex(recipes,(r,m)=>[normalizeReportMaterial(r.department,m.material_name,m.standard_quantity,m.standard_unit)]);
+  return [...totals.entries()].map(([key,x])=>{const difference=x.issued-x.expected;return {...x,difference,equivalents:salesEquivalents(equivalentIndex,key,difference)}}).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
  },[recipes,visibleSales,visibleIssues]);
  async function load(){
   Loading(true);ErrorMsg('');Success('');
@@ -126,7 +133,7 @@ export default function Consumption({profile}){
    <div className="consumption-actions"><button className="primary" onClick={saveSales} disabled={saving||!paste.trim()||!department||!parsed.length||!!invalidPaste.length}><Upload size={16}/> حفظ قائمة المبيعات دفعة واحدة ({validPaste.length})</button><small>لا يحفظ التطبيق القائمة إذا وجد صنفاً غير مطابق؛ صحّح الاسم أو أضف وصفته أولاً.</small></div>
   </section>
   <section className="consumption-stats"><article><small>عدد المواد</small><b>{report.length}</b><em>في نطاق التقرير المحدد</em></article><article><small>الأصناف المباعة</small><b>{visibleSales.length}</b><em>في نطاق التقرير المحدد</em></article></section>
-  <section className="consumption-panel consumption-report"><div className="consumption-section-title"><div><h2><Calculator size={19}/> مقارنة الاستهلاك النظري بالمنصرف</h2><p>الفرق الموجب يعني أن المنصرف أكثر من المعيار، والسالب يعني أن المنصرف أقل.</p></div><label>عرض التقرير<select value={reportDepartment} onChange={e=>ReportDepartment(e.target.value)}><option value="all">كل الأقسام</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div><div className="table-scroll"><table><thead><tr><th>القسم</th><th>المادة</th><th>الاستهلاك النظري</th><th>المنصرف</th><th>الفرق</th><th>الحالة</th></tr></thead><tbody>{report.map((x,i)=><tr key={x.department+'-'+x.name+'-'+i}><td>{x.department||'صرف عام'}</td><td>{x.name}</td><td>{fmt(x.expected)} {x.unit}</td><td>{fmt(x.issued)} {x.unit}</td><td className={x.difference>0?'variance-high':x.difference<0?'variance-low':''}>{fmt(x.difference)} {x.unit}</td><td>{Math.abs(x.difference)<0.0005?'متطابق':x.difference>0?'صرف زائد':'المنصرف أقل'}</td></tr>)}{!report.length&&<tr><td colSpan="6">لا توجد بيانات لهذه الفترة. اختر القسم وابدأ بإدخال الصرف ثم لصق المبيعات.</td></tr>}</tbody></table></div>
+  <section className="consumption-panel consumption-report"><div className="consumption-section-title"><div><h2><Calculator size={19}/> مقارنة الاستهلاك النظري بالمنصرف</h2><p>الفرق الموجب يعني أن المنصرف أكثر من المعيار، والسالب يعني أن المنصرف أقل. كل معادل مبيعات نظري ومستقل عن بقية الأصناف.</p></div><label>عرض التقرير<select value={reportDepartment} onChange={e=>ReportDepartment(e.target.value)}><option value="all">كل الأقسام</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div><div className="table-scroll"><table><thead><tr><th>القسم</th><th>المادة</th><th>الاستهلاك النظري</th><th>المنصرف</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{report.map((x,i)=><tr key={x.department+'-'+x.name+'-'+i}><td>{x.department||'صرف عام'}</td><td>{x.name}</td><td>{fmt(x.expected)} {x.unit}</td><td>{fmt(x.issued)} {x.unit}</td><td className={x.difference>0?'variance-high':x.difference<0?'variance-low':''}>{fmt(x.difference)} {x.unit}</td><td><SalesEquivalentCell row={x}/></td><td>{Math.abs(x.difference)<0.0005?'متطابق':x.difference>0?'صرف زائد':'المنصرف أقل'}</td></tr>)}{!report.length&&<tr><td colSpan="7">لا توجد بيانات لهذه الفترة. اختر القسم وابدأ بإدخال الصرف ثم لصق المبيعات.</td></tr>}</tbody></table></div>
   </section>
  </div>;
 }
