@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dayShift,grossQuantity,issueQuantities,warehouseMaterial,warehouseHistory,carriedMaterialRows} from '../src/stocktake-balances.js';
+import {dayShift,grossQuantity,issueQuantities,warehouseMaterial,warehouseHistory,carriedMaterialRows,departmentOpeningIssues} from '../src/stocktake-balances.js';
 import {correctedIncomingMaterials,correctedDepartmentRecipes,canonicalHotDrinksMaterial,departmentProductUnit} from '../src/manufacturing-departments.js';
 const seeds=[
  {balance_date:'2026-12-23',department:'المخزون',material_name:'دجاج',quantity:100,unit:'حبة'},
@@ -58,4 +58,22 @@ test('prior department and recipe corrections still apply',()=>{
  assert.equal(recipes.find(x=>x.product_name==='سحاوق جبن').materials[0].standard_quantity,50);
  assert.equal(canonicalHotDrinksMaterial('المشروبات الساخنة','قلص سفري','حبة').name,'قلاصات عادي سفري');
  assert.equal(canonicalHotDrinksMaterial('المشروبات الساخنة','الشاهي','جرام').name,'شاي');
+});
+
+test('all department opening balances count on the next day once, but warehouse stock never counts as issued',()=>{
+ const opening=[
+  {balance_date:'2026-12-23',department:'المضغوط',material_name:'الغاز',quantity:3,unit:'لتر'},
+  {balance_date:'2026-12-23',department:'المضغوط',material_name:'رز الديوان',quantity:'3.4',unit:'كيلو'},
+  {balance_date:'2026-12-23',department:'الخبز',material_name:'الخبز العربي',quantity:73,unit:'حبة'},
+  ...seeds
+ ];
+ const rows=departmentOpeningIssues(opening,'2026-12-24','2026-12-24');
+ assert.equal(rows.length,3);
+ assert.deepEqual(rows.map(x=>x.issued_quantity),[3,3.4,73]);
+ assert.ok(rows.every(x=>x.issue_date==='2026-12-24'&&x.remaining_quantity===0&&x.opening_balance));
+ assert.equal(rows[0].issued_quantity+issueQuantities('20','16').issued_quantity,7);
+ assert.deepEqual(departmentOpeningIssues(opening,'2026-12-23','2026-12-23'),[]);
+ assert.deepEqual(departmentOpeningIssues(opening,'2026-12-25','2026-12-29'),[]);
+ assert.equal(departmentOpeningIssues(opening,null,'2026-12-29').length,3);
+ assert.equal(opening[0].quantity,3);
 });
