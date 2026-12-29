@@ -18,7 +18,7 @@ import {manufacturingVariance,varianceStatus,manufacturingVarianceRowClass} from
 import ManufacturingVarianceCards,{VarianceQuantity} from './manufacturing-variance-cards';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
 import {makeManufacturingPeriod,asManufacturingPeriod,manufacturingPeriodBounds,fetchManufacturingPeriodRows,periodDayCount,periodLabel} from './manufacturing-period';
-import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,falafelStandardMaterials,falafelStandards,canonicalFalafelMaterial,calculateTaamiyaBalance} from './manufacturing-standards';
+import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,falafelStandardMaterials,falafelStandards,canonicalFalafelMaterial,calculateTaamiyaBalance,isFalafelMaterial,taamiyaRawRequirements,canonicalTaamiyaRawName,isTaamiyaProductionProduct} from './manufacturing-standards';
 import ItemCatalog from './item-catalog';
 import {dayShift,grossQuantity,issueQuantities,warehouseItems,warehouseHistory,carriedMaterialRows,departmentOpeningIssues,departmentActualUsage} from './stocktake-balances';
 import { shareElementAsPdf } from './pdf';
@@ -1153,7 +1153,7 @@ function StocktakeReports({profile}){
    const normalizeReportMaterial=(department,name,qty,unit)=>{
     let itemName=String(name||'').trim(),itemUnit=String(unit||'').trim(),amount=Number(qty||0);
     department=departmentReportName(department);
-    const material=canonicalFalafelMaterial(department,itemName,itemUnit);const grill=canonicalGrillMaterial(department,material.name,material.unit);const hot=canonicalHotDrinksMaterial(department,grill.name,grill.unit);itemName=hot.name;itemUnit=hot.unit;
+    const material=canonicalFalafelMaterial(department,itemName,itemUnit);const grill=canonicalGrillMaterial(department,material.name,material.unit);const hot=canonicalHotDrinksMaterial(department,grill.name,grill.unit);itemName=canonicalTaamiyaRawName(department,hot.name);itemUnit=hot.unit;
     if(isGasMaterial(itemName)){department=gasDepartmentName(department);itemName='الغاز';}
     const breadName=norm(itemName);
     if(breadName==='خبز عيش'){
@@ -1184,6 +1184,8 @@ function StocktakeReports({profile}){
    }
    productionSales.forEach(sale=>{
     const falafel=isFalafelDepartment(sale.department);
+    // Internal production is not a customer sale: count raw usage from the downstream falafel sales once.
+    if(isTaamiyaProductionProduct(departmentReportName(sale.department),sale.product_name))return;
     if((falafel||isHotDrinksDepartment(sale.department)||sale.department==='المقبلات')&&sale.source_kind!=='manual')return;
     const product=norm(departmentProductName(sale.department,sale.product_name));
      const recipe=falafel?getFalafelStandard(sale):(recipeMap.get(sale.department+'¦'+product)||departmentNames(sale.department).map(name=>recipeMap.get(name+'¦'+product)).find(Boolean));if(!recipe)return;
@@ -1194,6 +1196,7 @@ function StocktakeReports({profile}){
      if(isDirectBreadSale(sale)&&norm(material.material_name)==='خبز عيش')return;
      const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);
      add(sale.department,material.material_name,qty,material.standard_unit,'expected');
+     if(falafel&&isFalafelMaterial(material.material_name))for(const raw of taamiyaRawRequirements(qty))add('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit,'expected');
      if(bread&&departmentReportName(sale.department)!=='الخبز')add('الخبز',material.material_name,qty,material.standard_unit,'expected');
     });
    });
@@ -1245,6 +1248,7 @@ function StocktakeReports({profile}){
     const bread=isBreadMaterial(material.material_name);
     if(bread&&!breadConsumptionDepartments.includes(departmentReportName(source)))return [];
     const items=[normalizeReportMaterial(source,material.material_name,material.standard_quantity,material.standard_unit)];
+    if(isFalafelDepartment(source)&&isFalafelMaterial(material.material_name))for(const raw of taamiyaRawRequirements(material.standard_quantity))items.push(normalizeReportMaterial('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit));
     if(bread&&departmentReportName(source)!=='الخبز')items.push(normalizeReportMaterial('الخبز',material.material_name,material.standard_quantity,material.standard_unit));
     return items;
    });
@@ -1375,7 +1379,7 @@ function StocktakeReports({profile}){
     </article>;
  const taamiyaConsumption=calculateTaamiyaBalance(manufacturingReportRows).consumed;
  const taamiyaBalance={produced:reportProduction,consumed:taamiyaConsumption,balance:reportProduction-taamiyaConsumption};
- const taamiyaReconciliation=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>مطابقة إنتاج واستهلاك الطعمية — بالحبة</small><h3>إنتاج قسم الطعمية واستهلاك قسم الفلافل</h3></div></div><p>الناتج النظري من الكميات الواصلة: كل 500 جرام دال و500 جرام حمص ينتجان 110 حبات. المتبقي النظري = الناتج النظري ناقص استهلاك مبيعات الفلافل.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>ناتج الطعمية النظري</th><th>استهلاك الفلافل النظري</th><th>المتبقي النظري</th></tr></thead><tbody><tr><td>{taamiyaBalance.produced.toLocaleString('en-US')} حبة</td><td>{taamiyaBalance.consumed.toLocaleString('en-US',{maximumFractionDigits:3})} حبة</td><td>{taamiyaBalance.balance.toLocaleString('en-US',{maximumFractionDigits:3})} حبة{taamiyaBalance.balance<0?' — عجز':''}</td></tr></tbody></table></div></article>;
+ const taamiyaReconciliation=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>مطابقة إنتاج واستهلاك الطعمية — بالحبة</small><h3>إنتاج قسم الطعمية واستهلاك قسم الفلافل</h3></div></div><p>الناتج النظري من كميات المواد المستخدمة في الإنتاج بعد خصم المتبقي: كل 500 جرام دال و500 جرام حمص ينتجان 110 حبات. المتبقي النظري = الناتج النظري ناقص استهلاك مبيعات الفلافل. تُحتسب حبات الطعمية المباعة منفردة والمستخدمة في السندوتشات والصحون، ويُحوّل عددها إلى الدال والحمص حسب المعيار.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>ناتج الطعمية النظري</th><th>استهلاك الفلافل النظري</th><th>المتبقي النظري</th></tr></thead><tbody><tr><td>{taamiyaBalance.produced.toLocaleString('en-US')} حبة</td><td>{taamiyaBalance.consumed.toLocaleString('en-US',{maximumFractionDigits:3})} حبة</td><td>{taamiyaBalance.balance.toLocaleString('en-US',{maximumFractionDigits:3})} حبة{taamiyaBalance.balance<0?' — عجز':''}</td></tr></tbody></table></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المادة الأولية</th><th>الاستهلاك حسب مبيعات الفلافل (جرام)</th><th>الكمية الفعلية المستخدمة في الإنتاج (جرام)</th></tr></thead><tbody>{taamiyaRawRequirements(taamiyaBalance.consumed).map(raw=>{const row=manufacturingReportRows.find(x=>x.department==='الطعميه'&&x.name===raw.material_name&&x.unit==='جرام');return <tr key={raw.material_name}><td>{raw.material_name}</td><td>{raw.standard_quantity.toLocaleString('en-US',{maximumFractionDigits:3})}</td><td>{row?.review?'يحتاج مراجعة':row?row.received.toLocaleString('en-US',{maximumFractionDigits:3}):'—'}</td></tr>})}</tbody></table></div><p>الفرق بين المواد المستخدمة في الإنتاج والمواد المعادلة للمبيعات قد يمثل حبات طعمية متبقية غير مباعة، وليس بالضرورة هدراً.</p></article>;
  const visibleManufacturingReportRows=manufacturingReportRows.filter(x=>!(isFalafelDepartment(x.department)&&isFalafelTransferredMaterial(x.name))&&!(x.department!=='الخبز'&&isArabicBread(x.name)));
  const departmentReportRows=visibleManufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment);
  const addonsSalesStatement=<AddonSalesStatement key={periodLabel(manufacturingReportPeriod)} rows={reportAddonSales} period={manufacturingReportPeriod} profile={profile} busy={entryBusy||manufacturingReportBusy} setBusy={EntryBusy} onChanged={async notice=>{await loadManufacturingDailyReport(manufacturingReportPeriod);if(isAddonsDepartment(manufacturingDepartment))await refreshDepartmentStatements();Message(notice)}}/>;
