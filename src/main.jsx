@@ -848,7 +848,7 @@ function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
  const departments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الطعميه','الفلافل','المطبق','الشوايه','الشاورما','المشروبات الساخنه','الكاونتر','المقبلات','العصائر',COLD_DRINKS_DEPARTMENT,'البروست','المحروقات',ADDONS_DEPARTMENT];
  const manufacturingDepartments=[...departments,'الخبز'];
- const breadConsumptionDepartments=['الفلافل','البروست','الخبز'];
+ const breadConsumptionDepartments=['الفلافل','البروست','الشاورما','الخبز'];
  const remainingDepartments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الشواية','الشوايه','البروست'];
  const dailyGasAllocations=[['المضغوط',4],['الرز الأبيض',5],['المشكلات والملوخية',5],['الطعميه',15],['المطبق',10],['الشوايه',10],['الشاورما',8],['المشروبات الساخنه',HOT_DRINK_DAILY_GAS],['الكاونتر',4],['المحروقات',6]];
  const gasDepartmentName=department=>({'إنتاج الطعمية':'الطعميه','الطعمية':'الطعميه','الشواية':'الشوايه','المشروبات الساخنة':'المشروبات الساخنه'}[String(department||'').trim()]||String(department||'').trim());
@@ -1282,12 +1282,12 @@ function StocktakeReports({profile}){
  const taamiyaConsumption=calculateTaamiyaBalance(manufacturingReportRows).consumed;
  const taamiyaBalance={produced:reportProduction,consumed:taamiyaConsumption,balance:reportProduction-taamiyaConsumption};
  const taamiyaReconciliation=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>مطابقة إنتاج واستهلاك الطعمية — بالحبة</small><h3>إنتاج قسم الطعمية واستهلاك قسم الفلافل</h3></div></div><p>الناتج النظري من الكميات الواصلة: كل 500 جرام دال و500 جرام حمص ينتجان 110 حبات. المتبقي النظري = الناتج النظري ناقص استهلاك مبيعات الفلافل.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>ناتج الطعمية النظري</th><th>استهلاك الفلافل النظري</th><th>المتبقي النظري</th></tr></thead><tbody><tr><td>{taamiyaBalance.produced.toLocaleString('en-US')} حبة</td><td>{taamiyaBalance.consumed.toLocaleString('en-US',{maximumFractionDigits:3})} حبة</td><td>{taamiyaBalance.balance.toLocaleString('en-US',{maximumFractionDigits:3})} حبة{taamiyaBalance.balance<0?' — عجز':''}</td></tr></tbody></table></div></article>;
- const visibleManufacturingReportRows=manufacturingReportRows.filter(x=>!(isFalafelDepartment(x.department)&&isFalafelTransferredMaterial(x.name))&&!(x.department!=='الخبز'&&isArabicBread(x.name)));
+ const visibleManufacturingReportRows=manufacturingReportRows.filter(x=>!(isFalafelDepartment(x.department)&&isFalafelTransferredMaterial(x.name))&&!(x.department!=='الخبز'&&isArabicBread(x.name))&&!(x.department==='البروست'&&x.name==='خبز عيش'));
  const departmentReportRows=visibleManufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment);
  const addonsSalesStatement=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>مبيعات قسم الإضافات والنكهات</h3><span>{periodLabel(manufacturingReportPeriod)}</span></div><p>تُحتسب المواد المستخدمة ضمن الأقسام المسؤولة عنها.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية المباعة</th><th>الوحدة</th></tr></thead><tbody>{reportAddonSales.map(x=><tr key={x.name+'¦'+x.unit}><td>{x.name}</td><td>{x.quantity.toLocaleString('en-US',{maximumFractionDigits:3})}</td><td>{x.unit}</td></tr>)}</tbody></table></div>{!reportAddonSales.length&&<p>لا توجد مبيعات للإضافات والنكهات خلال الفترة.</p>}</article>;
  const breadBagRows=manufacturingReportRows.filter(x=>x.name==='خبز عيش'&&x.unit==='كيس');
  const breadTotal=breadBagRows.find(x=>x.department==='الخبز')||{expected:0,received:0};
- const breadSectionNames=breadConsumptionDepartments.filter(d=>d!=='الخبز');
+ const breadSectionNames=breadConsumptionDepartments.filter(d=>d!=='الخبز'&&d!=='الشاورما');
  const breadSections=breadSectionNames.map(department=>{const row=breadBagRows.find(x=>x.department===department);return {department,expected:row?.expected||0,received:row?.received||0,equivalents:row?.equivalents||[]}});
  const breadSectionExpected=breadSections.reduce((total,x)=>total+x.expected,0);
  const breadDirectExpected=Math.max(0,breadTotal.expected-breadSectionExpected);
