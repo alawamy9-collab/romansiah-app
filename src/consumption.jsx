@@ -5,7 +5,7 @@ import {buildSalesEquivalentIndex,salesEquivalents} from './sales-equivalents';
 import SalesEquivalentCell from './sales-equivalent-cell';
 import {manufacturingVariance,varianceStatus,manufacturingVarianceRowClass} from './manufacturing-variance';
 import ManufacturingVarianceCards,{VarianceQuantity} from './manufacturing-variance-cards';
-import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey} from './manufacturing-standards';
+import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey,isFalafelMaterial,taamiyaRawRequirements,canonicalTaamiyaRawName,isTaamiyaProductionProduct} from './manufacturing-standards';
 import './consumption.css';
 import {issueQuantities,grossQuantity,departmentActualUsage} from './stocktake-balances';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
@@ -70,7 +70,7 @@ export default function Consumption({profile}){
   const totals=new Map();
   const normalizeReportMaterial=(department,name,qty,unit)=>{
    department=departmentReportName(department);
-   const material=canonicalFalafelMaterial(department,name,unit);const grill=canonicalGrillMaterial(department,material.name,material.unit);const hot=canonicalHotDrinksMaterial(department,grill.name,grill.unit);name=hot.name;unit=hot.unit;
+   const material=canonicalFalafelMaterial(department,name,unit);const grill=canonicalGrillMaterial(department,material.name,material.unit);const hot=canonicalHotDrinksMaterial(department,grill.name,grill.unit);name=canonicalTaamiyaRawName(department,hot.name);unit=hot.unit;
    if(isArabicBread(name))name='الخبز العربي';
    if(name==='خبز عيش'&&['رغيف','أرغفة','ارغفة','حبة','حبه','قطعة'].includes(unit)){qty=Number(qty||0)/5;unit='كيس';}
    if(['غاز','الغاز'].includes(name))name='الغاز';
@@ -102,6 +102,7 @@ export default function Consumption({profile}){
   }
   sales.forEach(s=>{
    const dept=departmentReportName(s.department),falafel=isFalafelDepartment(dept);
+   if(isTaamiyaProductionProduct(dept,s.product_name))return;
    if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept)||dept==='المقبلات')&&s.source_kind!=='manual')return;
    if(isAddonsDepartment(dept)){
     const product=normalize(s.product_name);
@@ -115,7 +116,12 @@ export default function Consumption({profile}){
    }
    if((dept==='المقبلات'||dept==='الكاونتر')&&normalize(s.product_name).includes('زبادي صغير'))useAddon(s,'الكاونتر','زبادي صغير','حبة');
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
-   (r.materials||[]).forEach(m=>{if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;materialDestinations(dept,m.material_name,m.standard_unit).forEach(d=>add(d,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1),m.standard_unit,'expected'))});
+   (r.materials||[]).forEach(m=>{
+    if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;
+    const qty=Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1);
+    if(falafel&&isFalafelMaterial(m.material_name)){for(const raw of taamiyaRawRequirements(qty))add('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit,'expected');return}
+    materialDestinations(dept,m.material_name,m.standard_unit).forEach(d=>add(d,m.material_name,qty,m.standard_unit,'expected'));
+   });
   });
   const bounds=manufacturingPeriodBounds(period);
   const actualIssues=bounds.valid?departmentActualUsage(issues,openingBalances,bounds.from,bounds.to,normalizeReportMaterial):[];
@@ -127,7 +133,11 @@ export default function Consumption({profile}){
   for(const row of totals.values())if(row.department==='البروست'&&row.name==='خبز عيش')row.issued=row.expected;
   const hotDays=periodDayCount(period,[...sales.map(x=>x.sale_date),...actualIssues.map(x=>x.issue_date)]);
   if(hotDays>0)add('المشروبات الساخنه','الغاز',HOT_DRINK_DAILY_GAS*hotDays,'لتر','expected');
-  const equivalentIndex=buildSalesEquivalentIndex([...recipes,...extraRecipes.values()],(r,m)=>materialDestinations(r.equivalentDepartment||r.department,m.material_name,m.standard_unit).map(d=>normalizeReportMaterial(d,m.material_name,m.standard_quantity,m.standard_unit)));
+  const equivalentIndex=buildSalesEquivalentIndex([...recipes,...extraRecipes.values()],(r,m)=>{
+   const dept=r.equivalentDepartment||r.department;
+   if(isFalafelDepartment(dept)&&isFalafelMaterial(m.material_name))return taamiyaRawRequirements(m.standard_quantity).map(raw=>normalizeReportMaterial('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit));
+   return materialDestinations(dept,m.material_name,m.standard_unit).map(d=>normalizeReportMaterial(d,m.material_name,m.standard_quantity,m.standard_unit));
+  });
   return [...totals.entries()].map(([key,x])=>{const difference=manufacturingVariance(x.expected,x.issued);return {...x,difference,equivalents:salesEquivalents(equivalentIndex,key,difference)}}).filter(x=>reportDepartment==='all'||x.department===reportDepartment).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
  },[recipes,sales,issues,openingBalances,reportDepartment,period]);
  async function load(){
