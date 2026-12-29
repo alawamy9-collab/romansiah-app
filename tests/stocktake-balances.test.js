@@ -143,3 +143,5 @@ test('new-entry date stays inside the selected day, month or date range',()=>{
  assert.equal(manufacturingEntryDate({...p,mode:'all'},today),today);
  assert.equal(manufacturingEntryDate({...p,mode:'range',from:'2027-01-01',to:'2027-01-04'},today),'2027-01-01');
 });
+
+test('warehouse counts new issues even when department closing exceeds new issue',()=>{const [day]=warehouseHistory([], [{issue_date:'2026-12-25',department:'الشاورما',material_name:'صدور دجاج',unit:'جرام',issued_quantity:0,entered_gross_quantity:5250,remaining_quantity:5900}],seeds,'2026-12-25','2026-12-25');assert.equal(day.items[1].issued,5250);assert.equal(day.items[1].closing,14750);});
