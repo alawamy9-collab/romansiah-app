@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#741329"><meta name="robots" content="noindex">
+<title>الرومانسية — إعادة تشغيل التطبيق</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f7f8;font-family:Tahoma,Arial,sans-serif;color:#251a1e}main{width:min(420px,calc(100% - 52px));padding:28px;background:#fff;border:1px solid #eee;border-radius:20px;text-align:center;box-sizing:border-box}img{width:86px;height:86px;border-radius:20px}h1{font-size:22px;color:#741329}p{line-height:1.8;font-size:15px}a{display:block;padding:14px;border-radius:12px;background:#741329;color:white;text-decoration:none;font-weight:bold}small{display:block;color:#777;margin-top:13px;line-height:1.7}</style>
+</head>
+<body><main><img src="./icon.svg?v=8" alt="الرومانسية"><h1>إعادة تشغيل التطبيق</h1><p>اضغط الزر لتحديث ملفات التطبيق في متصفحك، ثم الانتقال إلى شاشة تسجيل الدخول.</p><a id="retry" href="./?v=recovery-20261229">تحديث الملفات وفتح التطبيق</a><small>هذه العملية لا تحذف بيانات المطعم أو معلومات تسجيل الدخول.</small><p id="status" role="status"></p><noscript><p>إذا بقي التطبيق معلقًا، فعّل JavaScript من إعدادات المتصفح.</p></noscript></main>
+<script>
+(function(){
+  var button=document.getElementById('retry'),status=document.getElementById('status');
+  button.addEventListener('click',function(event){
+    event.preventDefault();
+    if(button.getAttribute('aria-disabled')==='true')return;
+    button.setAttribute('aria-disabled','true');
+    status.textContent='جارٍ تحديث الملفات المحلية…';
+    var dest='./?v='+Date.now(),finished=false;
+    function go(){if(finished)return;finished=true;location.replace(dest);}
+    try{
+      if(!window.Promise){go();return;}
+      var tasks=[];
+      if(navigator.serviceWorker){var scope=new URL('./',location.href).href;tasks.push(navigator.serviceWorker.getRegistrations().then(function(registrations){return Promise.all(registrations.filter(function(r){return r.scope===scope;}).map(function(r){return r.unregister();}));}).catch(function(){}));}
+      if(window.caches){tasks.push(caches.keys().then(function(keys){return Promise.all(keys.filter(function(key){return /^romansiah(?:-|$)/i.test(key);}).map(function(key){return caches.delete(key);}));}).catch(function(){}));}
+      Promise.all(tasks).then(go,go);setTimeout(go,3000);
+    }catch(e){go();}
+  });
+})();
+</script></body></html>
