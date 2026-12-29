@@ -840,6 +840,7 @@ function StocktakeReports({profile}){
  const manager=isManagerRole(profile.role);
  const departments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الطعميه','الفلافل','المطبق','الشوايه','الشاورما','المشروبات الساخنه','الكاونتر','المقبلات','العصائر','المشروبات البراده','البروست','المحروقات'];
  const manufacturingDepartments=[...departments,'الخبز'];
+ const breadConsumptionDepartments=['الفلافل','البروست','الخبز'];
  const remainingDepartments=['المضغوط','الرز الأبيض','المشكلات والملوخية','الشواية','الشوايه','البروست'];
  const dailyGasAllocations=[['المضغوط',4],['الرز الأبيض',5],['المشكلات والملوخية',5],['الطعميه',15],['المطبق',10],['الشوايه',10],['الشاورما',8],['المشروبات الساخنه',2],['الكاونتر',4],['المحروقات',6]];
  const gasDepartmentName=department=>({'إنتاج الطعمية':'الطعميه','الطعمية':'الطعميه','الشواية':'الشوايه','المشروبات الساخنة':'المشروبات الساخنه'}[String(department||'').trim()]||String(department||'').trim());
@@ -1062,7 +1063,7 @@ function StocktakeReports({profile}){
     (recipe.manufacturing_recipe_materials||[]).forEach(material=>{
      if(isDailyGasDepartment(sale.department)&&isGasMaterial(material.material_name))return;
      const bread=isBreadMaterial(material.material_name);
-     if(bread&&!isBreadSale(sale))return;
+     if(bread&&(!isBreadSale(sale)||!breadConsumptionDepartments.includes(departmentReportName(sale.department))))return;
      if(isDirectBreadSale(sale)&&norm(material.material_name)==='خبز عيش')return;
      const qty=Number(sale.quantity)*Number(material.standard_quantity)/Number(recipe.output_quantity||1);
      add(sale.department,material.material_name,qty,material.standard_unit,'expected');
@@ -1187,13 +1188,13 @@ function StocktakeReports({profile}){
       </tr>})}</tbody></table></div></article>;
  const breadBagRows=manufacturingReportRows.filter(x=>x.name==='خبز عيش'&&x.unit==='كيس');
  const breadTotal=breadBagRows.find(x=>x.department==='الخبز')||{expected:0,received:0};
- const breadSectionNames=[...new Set([...manufacturingDepartments.filter(d=>d!=='الخبز'),...breadBagRows.filter(x=>x.department!=='الخبز').map(x=>x.department)])];
+ const breadSectionNames=breadConsumptionDepartments.filter(d=>d!=='الخبز');
  const breadSections=breadSectionNames.map(department=>{const row=breadBagRows.find(x=>x.department===department);return {department,expected:row?.expected||0,received:row?.received||0}});
  const breadSectionExpected=breadSections.reduce((total,x)=>total+x.expected,0);
  const breadDirectExpected=Math.max(0,breadTotal.expected-breadSectionExpected);
  const formatBread=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:3});
  const breadBreakdown=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>خبز العيش — الوحدة: كيس (5 أرغفة)</small><h3>استهلاك خبز العيش حسب القسم</h3></div></div>
- <p>الاستهلاك النظري حسب المبيعات الفعلية ومعيار الوصفة فقط. الكمية الواصلة ليست استهلاكاً فعلياً مقاساً.</p>
+ <p>الاستهلاك النظري للخبز يقتصر على مبيعات الفلافل والبروست وقسم الخبز حسب معيار الوصفة. الكمية الواصلة ليست استهلاكاً فعلياً مقاساً.</p>
  <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>القسم</th><th>الاستهلاك النظري (كيس)</th><th>الكمية الواصلة (كيس)</th><th>الفرق (كيس)</th></tr></thead><tbody>
  {breadSections.map(x=><tr key={x.department}><td>{x.department}</td><td>{formatBread(x.expected)}</td><td>{formatBread(x.received)}</td><td>{formatBread(x.received-x.expected)}</td></tr>)}
  <tr><td>مجموع الأقسام</td><td>{formatBread(breadSectionExpected)}</td><td>{formatBread(breadSections.reduce((total,x)=>total+x.received,0))}</td><td>{formatBread(breadSections.reduce((total,x)=>total+x.received-x.expected,0))}</td></tr>
