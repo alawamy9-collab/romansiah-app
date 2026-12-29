@@ -11,6 +11,7 @@ import{configured,supabase}from'./supabase';
 import{Check,Home,UserRound,ChartNoAxesCombined,Bike,UtensilsCrossed,Lightbulb,PackageOpen,ShieldCheck,ReceiptText,LogOut,LockKeyhole,Eye,EyeOff,ArrowUpLeft,Plus,Search,ChevronLeft,Boxes,ClipboardList,CheckCircle2,RefreshCw,Bell,FileText,X,Mic,Trash2,Wallet,Pencil,Smartphone,ArrowLeftRight,CircleDollarSign,Printer,PackageCheck,X as CloseIcon}from'lucide-react';
 import Operations from './operations';
 import Consumption from './consumption';
+import {isEggOnlyFalafelSandwich,isEggMaterial,isFalafelMaterial,eggOnlyMaterialOverride,canonicalFalafelEgg} from './manufacturing-standards';
 import ItemCatalog from './item-catalog';
 import { shareElementAsPdf } from './pdf';
 import html2canvas from 'html2canvas';
@@ -1045,6 +1046,7 @@ function StocktakeReports({profile}){
    const add=(department,name,qty,unit,kind)=>{
     let itemName=String(name||'').trim(),itemUnit=String(unit||'').trim(),amount=Number(qty||0);
     department=departmentReportName(department);
+    const egg=canonicalFalafelEgg(department,itemName,itemUnit);itemName=egg.name;itemUnit=egg.unit;
     if(isGasMaterial(itemName)){department=gasDepartmentName(department);itemName='الغاز';}
     const breadName=norm(itemName);
     if(breadName==='خبز عيش'){
@@ -1059,8 +1061,12 @@ function StocktakeReports({profile}){
     totals.set(key,row);
    };
    productionSales.forEach(sale=>{
+    const eggOnly=isEggOnlyFalafelSandwich(sale);
+    const eggQuantity=eggOnlyMaterialOverride(sale);
+    if(eggQuantity>0)add(sale.department,'البيض',eggQuantity,'حبة','expected');
     const recipe=recipeMap.get(sale.department+'¦'+norm(sale.product_name))||departmentNames(sale.department).map(name=>recipeMap.get(name+'¦'+norm(sale.product_name))).find(Boolean);if(!recipe)return;
     (recipe.manufacturing_recipe_materials||[]).forEach(material=>{
+     if(eggOnly&&(isEggMaterial(material.material_name)||isFalafelMaterial(material.material_name)))return;
      if(isDailyGasDepartment(sale.department)&&isGasMaterial(material.material_name))return;
      const bread=isBreadMaterial(material.material_name);
      if(bread&&(!isBreadSale(sale)||!breadConsumptionDepartments.includes(departmentReportName(sale.department))))return;

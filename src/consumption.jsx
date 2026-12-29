@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
+import {isEggOnlyFalafelSandwich,isEggMaterial,isFalafelMaterial,eggOnlyMaterialOverride,canonicalFalafelEgg} from './manufacturing-standards';
 import './consumption.css';
 import {RefreshCw,ClipboardList,Boxes,Calculator,AlertTriangle,CheckCircle2,Upload,Save,ClipboardPaste} from 'lucide-react';
 
@@ -53,6 +54,7 @@ export default function Consumption({profile}){
   const recipeMap=new Map(recipes.map(r=>[r.department+'¦'+normalize(r.product_name),r]));
   const totals=new Map();
   const add=(department,name,qty,unit,kind)=>{
+   const egg=canonicalFalafelEgg(department,name,unit);name=egg.name;unit=egg.unit;
    const key=department+'¦'+normalize(name)+'¦'+family(unit);
    const old=totals.get(key)||{department,name,unit:isWeight(unit)?'جرام':unit,expected:0,issued:0};
    if(kind==='expected')old.expected+=Number(qty||0)*factor(unit);
@@ -60,8 +62,10 @@ export default function Consumption({profile}){
    totals.set(key,old);
   };
   visibleSales.forEach(s=>{
+   const eggOnly=isEggOnlyFalafelSandwich(s),eggQuantity=eggOnlyMaterialOverride(s);
+   if(eggQuantity>0)add(s.department,'البيض',eggQuantity,'حبة','expected');
    const r=recipeMap.get(s.department+'¦'+normalize(s.product_name));if(!r)return;
-   (r.materials||[]).forEach(m=>add(s.department,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1),m.standard_unit,'expected'));
+   (r.materials||[]).forEach(m=>{if(eggOnly&&(isEggMaterial(m.material_name)||isFalafelMaterial(m.material_name)))return;add(s.department,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1),m.standard_unit,'expected')});
   });
   visibleIssues.forEach(i=>add(i.department||'',i.material_name,i.issued_quantity,i.unit,'issued'));
   return [...totals.values()].map(x=>({...x,difference:x.issued-x.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
