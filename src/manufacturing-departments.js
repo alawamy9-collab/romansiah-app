@@ -120,7 +120,7 @@ export function correctedIncomingMaterials(department,materials=[]){
  if(isHotDrinksDepartment(department))return hotDrinksItems.map(([item_name,unit])=>({item_name,unit}));
  const map=new Map();
  for(const m of materials){
-  if(department!=='الخبز'&&isArabicBread(m.item_name))continue;
+  if(departmentReportName(department)==='الشاورما'&&isArabicBread(m.item_name))continue;
   const c=canonicalGrillMaterial(department,m.item_name,m.unit);
   map.set(c.name,{item_name:c.name,unit:c.unit});
  }
