@@ -70,31 +70,6 @@ function FileCenter({profile,logout}){
  const [section,Section]=useState('home'),[users,Users]=useState([]),[permissions,Permissions]=useState([]),[itemPermissions,ItemPermissions]=useState([]),[notificationPermissions,NotificationPermissions]=useState([]),[customers,Customers]=useState([]),[customerEdit,CustomerEdit]=useState(null),[customerSearch,CustomerSearch]=useState(''),[editing,Editing]=useState(null),[passwordChange,PasswordChange]=useState(''),[receipt,Receipt]=useState({restaurant_name:'الرومانسية',restaurant_phone:'',restaurant_address:'',paper_width:'80mm'}),[newUser,NewUser]=useState({full_name:'',username:'',password:'',role:'employee'}),[newUserPermissions,NewUserPermissions]=useState(['delivery','nutrition','warehouse','violations','problems','documents','reports','stocktake_reports']),[addingUser,AddingUser]=useState(false),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
  const manager=isManagerRole(profile.role);
  const sections=[['delivery','التوصيل'],['nutrition','التغذية'],['warehouse','البضاعة'],['violations','المخالفات'],['problems','المشكلات والحلول'],['documents','الأستاذ العام'],['reports','التقارير'],['stocktake_reports','إدارة المطبخ'],['settings','الإعدادات']];
- async function loadChickenReconciliation(date=chickenDate){
-  ChickenBusy(true);ChickenMessage('');
-  try{
-   const [saved,issues]=await Promise.all([
-    supabase.from('stocktake_chicken_reconciliation').select('remaining_from_yesterday,purchases_today').eq('branch_id',profile.branch_id).eq('report_date',date).maybeSingle(),
-    supabase.from('consumption_material_issues').select('department,material_name,issued_quantity').eq('branch_id',profile.branch_id).eq('issue_date',date).in('department',['البروست','البروست','الشوايه','الشواية','المضغوط']).ilike('material_name','%دجاج%')
-   ]);
-   if(saved.error)throw saved.error;if(issues.error)throw issues.error;
-   ChickenRemaining(saved.data?String(saved.data.remaining_from_yesterday):'');
-   ChickenPurchases(saved.data?String(saved.data.purchases_today):'');
-   const totals={البروست:0,الشوايه:0,المضغوط:0};
-   (issues.data||[]).forEach(x=>{const d=String(x.department||'').trim();const key=d==='الشواية'?'الشوايه':d;if(Object.prototype.hasOwnProperty.call(totals,key))totals[key]+=Number(x.issued_quantity||0)});
-   ChickenOutgoing(totals);
-  }catch(e){ChickenMessage(e.message||'تعذر تحميل مطابقة الدجاج')}finally{ChickenBusy(false)}
- }
- async function saveChickenReconciliation(){
-  const remaining=Number(chickenRemaining||0),purchases=Number(chickenPurchases||0);
-  if(!Number.isFinite(remaining)||remaining<0||!Number.isFinite(purchases)||purchases<0){ChickenMessage('أدخل كميات صحيحة لا تقل عن صفر');return}
-  ChickenBusy(true);ChickenMessage('');
-  try{
-   const {error}=await supabase.from('stocktake_chicken_reconciliation').upsert({branch_id:profile.branch_id,report_date:chickenDate,remaining_from_yesterday:remaining,purchases_today:purchases,created_by:profile.id},{onConflict:'branch_id,report_date'});
-   if(error)throw error;
-   ChickenMessage('تم حفظ وارد الدجاج وتحديث المطابقة');await loadChickenReconciliation(chickenDate);
-  }catch(e){ChickenMessage(e.message||'تعذر حفظ المطابقة')}finally{ChickenBusy(false)}
- }
  async function refresh(){
   const [u,p,r,c,ip,np]=await Promise.all([
    supabase.from('profiles').select('id,full_name,phone,role,is_active,department_id,cash_box_id').eq('branch_id',profile.branch_id).order('full_name'),
@@ -876,6 +851,31 @@ function StocktakeReports({profile}){
  const [chickenDate,ChickenDate]=useState(localDate()),[chickenRemaining,ChickenRemaining]=useState(''),[chickenPurchases,ChickenPurchases]=useState(''),[chickenOutgoing,ChickenOutgoing]=useState({البروست:0,الشوايه:0,المضغوط:0}),[chickenBusy,ChickenBusy]=useState(false),[chickenMessage,ChickenMessage]=useState('');
  const entryAutoSaved=useRef(new Set());
  const [incomingNew,IncomingNew]=useState({item_name:'',quantity:''}),[salesNew,SalesNew]=useState({item_name:'',quantity:''}),[editingStatements,EditingStatements]=useState({}),[statementEditDrafts,StatementEditDrafts]=useState({});
+ async function loadChickenReconciliation(date=chickenDate){
+  ChickenBusy(true);ChickenMessage('');
+  try{
+   const [saved,issues]=await Promise.all([
+    supabase.from('stocktake_chicken_reconciliation').select('remaining_from_yesterday,purchases_today').eq('branch_id',profile.branch_id).eq('report_date',date).maybeSingle(),
+    supabase.from('consumption_material_issues').select('department,material_name,issued_quantity').eq('branch_id',profile.branch_id).eq('issue_date',date).in('department',['البروست','الشوايه','الشواية','المضغوط']).ilike('material_name','%دجاج%')
+   ]);
+   if(saved.error)throw saved.error;if(issues.error)throw issues.error;
+   ChickenRemaining(saved.data?String(saved.data.remaining_from_yesterday):'');
+   ChickenPurchases(saved.data?String(saved.data.purchases_today):'');
+   const totals={البروست:0,الشوايه:0,المضغوط:0};
+   (issues.data||[]).forEach(x=>{const d=String(x.department||'').trim();const key=d==='الشواية'?'الشوايه':d;if(Object.prototype.hasOwnProperty.call(totals,key))totals[key]+=Number(x.issued_quantity||0)});
+   ChickenOutgoing(totals);
+  }catch(e){ChickenMessage(e.message||'تعذر تحميل مطابقة الدجاج')}finally{ChickenBusy(false)}
+ }
+ async function saveChickenReconciliation(){
+  const remaining=Number(chickenRemaining||0),purchases=Number(chickenPurchases||0);
+  if(!Number.isFinite(remaining)||remaining<0||!Number.isFinite(purchases)||purchases<0){ChickenMessage('أدخل كميات صحيحة لا تقل عن صفر');return}
+  ChickenBusy(true);ChickenMessage('');
+  try{
+   const {error}=await supabase.from('stocktake_chicken_reconciliation').upsert({branch_id:profile.branch_id,report_date:chickenDate,remaining_from_yesterday:remaining,purchases_today:purchases,created_by:profile.id},{onConflict:'branch_id,report_date'});
+   if(error)throw error;
+   ChickenMessage('تم حفظ وارد الدجاج وتحديث المطابقة');await loadChickenReconciliation(chickenDate);
+  }catch(e){ChickenMessage(e.message||'تعذر حفظ المطابقة')}finally{ChickenBusy(false)}
+ }
  async function refresh(){
   Busy(true);Message('');
   try{
