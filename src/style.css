@@ -2260,3 +2260,29 @@ tr:nth-child(even) td{background:#fbfdfb}
  .stocktake-page .stocktake-filters{grid-template-columns:minmax(0,1fr);width:100%}
  .stocktake-page .stocktake-table{min-width:620px}
 }
+
+/* Desktop manufacturing statements use the available width, rather than narrow dashboard cards. */
+@media(min-width:701px){
+ .stocktake-page .stocktake-report-grid:has(> .stocktake-report-card > .stocktake-table-wrap){
+  width:100%;min-width:0;grid-template-columns:minmax(0,1fr);align-items:start;gap:16px
+ }
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card:has(> .stocktake-table-wrap){
+  width:100%;min-width:0;max-width:100%;box-sizing:border-box
+ }
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table{
+  width:100%;min-width:620px;table-layout:fixed
+ }
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table th,
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table td{
+  width:auto;overflow-wrap:anywhere;padding:12px
+ }
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table:has(thead tr th:nth-child(4):last-child) :is(th,td):nth-child(1){width:44%}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table:has(thead tr th:nth-child(4):last-child) :is(th,td):nth-child(2){width:22%}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table:has(thead tr th:nth-child(4):last-child) :is(th,td):nth-child(3){width:14%}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table:has(thead tr th:nth-child(4):last-child) :is(th,td):nth-child(4){width:20%}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table:has(thead tr th:nth-child(3):last-child) :is(th,td):nth-child(1){width:55%}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table:has(thead tr th:nth-child(3):last-child) :is(th,td):nth-child(2){width:25%}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table:has(thead tr th:nth-child(3):last-child) :is(th,td):nth-child(3){width:20%}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table :is(input,select){max-width:100%;box-sizing:border-box}
+ .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-row-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+}
