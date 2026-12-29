@@ -92,3 +92,46 @@ export function departmentOpeningIssues(seeds,from,to){
    gross_issued_quantity:Number(x.quantity),remaining_quantity:0,opening_balance:true}))
   .filter(x=>(!from||x.issue_date>=from)&&x.issue_date<=to);
 }
+
+// Reconcile department stock, not warehouse issues. Opening quantities are
+// carried forward until the next recorded closing; never count the same stock
+// twice when a period contains several days. Dates without an actual count
+// cannot establish consumption.
+export function departmentActualUsage(issues,seeds,from,to,normalize){
+ const byMaterial=new Map(), result=[];
+ function event(department,name,unit,date){
+  const item=normalize(department,name,0,unit);
+  if(!byMaterial.has(item.key))byMaterial.set(item.key,{item,days:new Map()});
+  const group=byMaterial.get(item.key);
+  if(!group.days.has(date))group.days.set(date,{gross:0,remaining:0,seed:null,counted:false});
+  return group.days.get(date);
+ }
+ for(const seed of seeds){
+  if(seed.department==='المخزون'||!seed.balance_date||seed.balance_date>=to)continue;
+  const d=dayShift(seed.balance_date,1),n=normalize(seed.department,seed.material_name,seed.quantity,seed.unit);
+  const e=event(seed.department,seed.material_name,seed.unit,d);e.seed=(e.seed??0)+n.amount;
+ }
+ for(const row of issues){
+  if(!row.issue_date||row.issue_date>to||row.department==='المخزون')continue;
+  const e=event(row.department,row.material_name,row.unit,row.issue_date);
+  e.gross+=normalize(row.department,row.material_name,grossQuantity(row),row.unit).amount;
+  e.remaining+=normalize(row.department,row.material_name,Number(row.remaining_quantity||0),row.unit).amount;
+  e.counted=true;
+ }
+ for(const {item,days} of byMaterial.values()){
+  let carried=0;
+  const timeline=[...days].sort(([a],[b])=>a.localeCompare(b));
+  for(const [index,[date,e]] of timeline.entries()){
+   if(e.seed!==null)carried=e.seed;
+   const opening=carried, available=opening+e.gross;
+   const discrepancy=e.counted?Math.max(0,e.remaining-available):0;
+   const used=e.counted?Math.max(0,available-e.remaining):0;
+   // A later count in the same reporting period reconciles the seed, so the
+   // month total is not marked unclosed solely because of an empty first day.
+   const futureCount= !e.counted&&timeline.slice(index+1).find(([,next])=>next.counted||next.seed!==null)?.[1]?.counted;
+   if(!futureCount&&(!from||date>=from)&&date<=to)result.push({department:item.department,material_name:item.name,unit:item.unit,issue_date:date,issued_quantity:used,opening_quantity:opening,new_quantity:e.gross,remaining_quantity:e.counted?e.remaining:null,unexplained_quantity:discrepancy,unclosed:!e.counted});
+   if(e.counted)carried=e.remaining;
+  }
+ }
+ return result;
+}
