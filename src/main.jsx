@@ -1288,7 +1288,7 @@ function StocktakeReports({profile}){
  const breadBagRows=manufacturingReportRows.filter(x=>x.name==='خبز عيش'&&x.unit==='كيس');
  const breadTotal=breadBagRows.find(x=>x.department==='الخبز')||{expected:0,received:0};
  const breadSectionNames=breadConsumptionDepartments.filter(d=>d!=='الخبز'&&d!=='الشاورما');
- const breadSections=breadSectionNames.map(department=>{const row=breadBagRows.find(x=>x.department===department);return {department,expected:row?.expected||0,received:row?.received||0,equivalents:row?.equivalents||[]}});
+ const breadSections=breadSectionNames.map(department=>{const row=breadBagRows.find(x=>x.department===department);return {department,expected:row?.expected||0,received:department==='البروست'?(row?.expected||0):(row?.received||0),equivalents:department==='البروست'?[]:(row?.equivalents||[])}});
  const breadSectionExpected=breadSections.reduce((total,x)=>total+x.expected,0);
  const breadDirectExpected=Math.max(0,breadTotal.expected-breadSectionExpected);
  const formatBread=n=>Number(n||0).toLocaleString('en-US',{maximumFractionDigits:3});
@@ -1301,6 +1301,8 @@ function StocktakeReports({profile}){
  <tr><td><b>إجمالي الاستهلاك النظري للخبز</b></td><td><b>{formatBread(breadTotal.expected)}</b></td><td>—</td><td>—</td><td>—</td></tr>
  </tbody></table></div></article>;
 
+ const arabicBreadRows=manufacturingReportRows.filter(x=>isArabicBread(x.name)&&x.department==='الخبز');
+ const arabicBreadBreakdown=<article className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>بيان حركة الخبز العربي</h3></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الوحدة</th><th>الكمية الواصلة لقسم الخبز</th><th>استهلاك الشاورما</th><th>إجمالي الاستهلاك النظري</th><th>المتبقي النظري</th></tr></thead><tbody>{arabicBreadRows.map(x=><tr key={x.unit}><td>{x.unit}</td><td>{formatBread(x.received)}</td><td>{formatBread(manufacturingReportRows.filter(y=>y.department==='الشاورما'&&isArabicBread(y.name)&&y.unit===x.unit).reduce((n,y)=>n+y.expected,0))}</td><td>{formatBread(x.expected)}</td><td>{formatBread(x.received-x.expected)}</td></tr>)}</tbody></table></div>{!arabicBreadRows.length&&<p>لا توجد حركة للخبز العربي خلال الفترة.</p>}</article>;
  return <div className="stocktake-page">
   <div className="page-title"><div><small>إدارة المخزون والمتابعة</small><h1>إدارة التصنيع</h1><p>إدارة نماذج التصنيع وتسجيل الكميات الواصلة والمبيعات لكل قسم.</p></div>{permissions.view&&<button className="soft" onClick={refresh}><RefreshCw/> تحديث</button>}</div>
   {view==='home'&&<div className="modules stocktake-menu">
@@ -1324,6 +1326,7 @@ function StocktakeReports({profile}){
     {manufacturingReportDepartment==='الخبز'?<div className="stocktake-report-grid"><article className="stocktake-report-card"><small>الاستهلاك النظري لخبز العيش</small><h3>{formatBread(breadTotal.expected)} كيس</h3></article><article className="stocktake-report-card"><small>الكمية الواصلة إلى قسم الخبز</small><h3>{formatBread(breadTotal.received)} كيس</h3></article><article className="stocktake-report-card"><small>الفرق</small><h3><VarianceQuantity value={manufacturingVariance(breadTotal.expected,breadTotal.received)} unit="كيس"/></h3></article></div>:null}
     <div className="stocktake-report-grid"><ManufacturingVarianceCards rows={departmentReportRows}/></div>
     {manufacturingReportDepartment==='الخبز'&&breadBreakdown}
+    {manufacturingReportDepartment==='الخبز'&&arabicBreadBreakdown}
     {['الطعميه','الفلافل'].includes(manufacturingReportDepartment)&&taamiyaReconciliation}
     {isAddonsDepartment(manufacturingReportDepartment)&&addonsSalesStatement}
     <div className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>{manufacturingReportDepartment}</h3><span>{periodLabel(manufacturingReportPeriod)}</span></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المادة</th><th>الاستهلاك النظري حسب المبيعات</th><th>الكمية الواصلة</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{visibleManufacturingReportRows.filter(x=>x.department===manufacturingReportDepartment).map((x,i)=><tr key={manufacturingReportDepartment+'-'+x.name+'-'+i} className={manufacturingVarianceRowClass(x.difference)}><td>{x.name}</td><td>{x.expected.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td>{x.received.toLocaleString('en-US',{maximumFractionDigits:3})} {x.unit}</td><td><VarianceQuantity value={x.difference} unit={x.unit}/></td><td><SalesEquivalentCell row={x}/></td><td>{varianceStatus(x.difference)}</td></tr>)}</tbody></table></div></div>
