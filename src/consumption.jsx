@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
-import {isEggOnlyFalafelSandwich,isEggMaterial,isFalafelMaterial,eggOnlyMaterialOverride,canonicalFalafelEgg} from './manufacturing-standards';
+import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey} from './manufacturing-standards';
 import './consumption.css';
 import {RefreshCw,ClipboardList,Boxes,Calculator,AlertTriangle,CheckCircle2,Upload,Save,ClipboardPaste} from 'lucide-react';
 
@@ -25,7 +25,7 @@ function parsePastedRows(raw,department,recipes){
    const found=m||alt;if(found){name=found[1].trim();amount=found[2].trim()}
   }
   const q=Number(digits(amount).replace(',','.'));
-  const recipe=recipeMap.get(normalize(name));
+  const recipe=recipeMap.get(normalize(name))||(isFalafelDepartment(department)?recipes.find(r=>isFalafelDepartment(r.department)&&falafelProductKey(r.product_name)===falafelProductKey(name)):undefined);
   return {line:index+1,name,quantity:q,recipe,valid:!!recipe&&Number.isFinite(q)&&q>0};
  }).filter(Boolean);
 }
@@ -39,13 +39,14 @@ export default function Consumption({profile}){
  const departments=useMemo(()=>[...new Set(recipes.map(r=>r.department))].sort((a,b)=>a.localeCompare(b,'ar')),[recipes]);
  const departmentRecipes=useMemo(()=>recipes.filter(r=>r.department===department),[recipes,department]);
  const materialRows=useMemo(()=>{
+  if(isFalafelDepartment(department))return falafelIncomingMaterials.map(m=>({material_name:m.item_name,unit:m.unit}));
   const map=new Map();
   departmentRecipes.forEach(r=>(r.materials||[]).forEach(m=>{
    const key=normalize(m.material_name)+'¦'+family(m.standard_unit);
    if(!map.has(key))map.set(key,{material_name:m.material_name,unit:isWeight(m.standard_unit)?'جرام':m.standard_unit});
   }));
   return [...map.values()].sort((a,b)=>a.material_name.localeCompare(b.material_name,'ar'));
- },[departmentRecipes]);
+ },[departmentRecipes,department]);
  const parsed=useMemo(()=>parsePastedRows(paste,department,recipes),[paste,department,recipes]);
  const validPaste=parsed.filter(x=>x.valid),invalidPaste=parsed.filter(x=>!x.valid);
  const visibleSales=useMemo(()=>reportDepartment==='all'?sales:sales.filter(x=>x.department===reportDepartment),[sales,reportDepartment]);
@@ -54,7 +55,8 @@ export default function Consumption({profile}){
   const recipeMap=new Map(recipes.map(r=>[r.department+'¦'+normalize(r.product_name),r]));
   const totals=new Map();
   const add=(department,name,qty,unit,kind)=>{
-   const egg=canonicalFalafelEgg(department,name,unit);name=egg.name;unit=egg.unit;
+   const material=canonicalFalafelMaterial(department,name,unit);name=material.name;unit=material.unit;
+   if(isFalafelDepartment(department)&&name==='خبز عيش'&&unit==='رغيف'){qty=Number(qty||0)/5;unit='كيس';}
    const key=department+'¦'+normalize(name)+'¦'+family(unit);
    const old=totals.get(key)||{department,name,unit:isWeight(unit)?'جرام':unit,expected:0,issued:0};
    if(kind==='expected')old.expected+=Number(qty||0)*factor(unit);
@@ -62,10 +64,10 @@ export default function Consumption({profile}){
    totals.set(key,old);
   };
   visibleSales.forEach(s=>{
-   const eggOnly=isEggOnlyFalafelSandwich(s),eggQuantity=eggOnlyMaterialOverride(s);
-   if(eggQuantity>0)add(s.department,'البيض',eggQuantity,'حبة','expected');
-   const r=recipeMap.get(s.department+'¦'+normalize(s.product_name));if(!r)return;
-   (r.materials||[]).forEach(m=>{if(eggOnly&&(isEggMaterial(m.material_name)||isFalafelMaterial(m.material_name)))return;add(s.department,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1),m.standard_unit,'expected')});
+   const falafel=isFalafelDepartment(s.department);
+   if(falafel&&s.source_kind!=='manual')return;
+   const r=falafel?getFalafelStandard(s):recipeMap.get(s.department+'¦'+normalize(s.product_name));if(!r)return;
+   (r.materials||[]).forEach(m=>add(s.department,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1),m.standard_unit,'expected'));
   });
   visibleIssues.forEach(i=>add(i.department||'',i.material_name,i.issued_quantity,i.unit,'issued'));
   return [...totals.values()].map(x=>({...x,difference:x.issued-x.expected})).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
@@ -79,7 +81,7 @@ export default function Consumption({profile}){
     supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,unit,notes').eq('branch_id',profile.branch_id).gte('issue_date',from).lte('issue_date',to)
    ]);
    const e=rr.error||ss.error||ii.error;if(e)throw e;
-   const mapped=(rr.data||[]).map(r=>({...r,materials:r.manufacturing_recipe_materials||[]}));Recipes(mapped);
+   const dbRecipes=(rr.data||[]).map(r=>({...r,materials:r.manufacturing_recipe_materials||[]}));const mapped=[...dbRecipes.filter(r=>!isFalafelDepartment(r.department)),...falafelRecipeCatalog(dbRecipes)];Recipes(mapped);
    Sales(ss.data||[]);Issues(ii.data||[]);
    if(!department&&mapped.length)Department(mapped[0].department);
    if(!mapped.length)ErrorMsg('لا توجد وصفات نشطة مسجلة حتى الآن.');
