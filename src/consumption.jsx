@@ -2,6 +2,8 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
 import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey} from './manufacturing-standards';
 import './consumption.css';
+import ManufacturingPeriodFilter from './manufacturing-period-filter';
+import {makeManufacturingPeriod,fetchManufacturingPeriodRows,periodLabel} from './manufacturing-period';
 import {RefreshCw,ClipboardList,Boxes,Calculator,AlertTriangle,CheckCircle2,Upload,Save,ClipboardPaste} from 'lucide-react';
 
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -30,12 +32,11 @@ function parsePastedRows(raw,department,recipes){
  }).filter(Boolean);
 }
 export default function Consumption({profile}){
- const [mode,Mode]=useState('day'),[date,DateValue]=useState(today()),[month,Month]=useState(today().slice(0,7));
+ const [period,Period]=useState(()=>makeManufacturingPeriod()),[date,DateValue]=useState(today());
  const [recipes,Recipes]=useState([]),[sales,Sales]=useState([]),[issues,Issues]=useState([]),[loading,Loading]=useState(false),[saving,Saving]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
  const [department,Department]=useState(''),[reportDepartment,ReportDepartment]=useState('all');
  const [paste,Paste]=useState(''),[issueValues,IssueValues]=useState({});
- const from=mode==='month'?month+'-01':date;
- const to=mode==='month'?month+'-'+String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,'0'):date;
+
  const departments=useMemo(()=>[...new Set(recipes.map(r=>r.department))].sort((a,b)=>a.localeCompare(b,'ar')),[recipes]);
  const departmentRecipes=useMemo(()=>recipes.filter(r=>r.department===department),[recipes,department]);
  const materialRows=useMemo(()=>{
@@ -77,18 +78,18 @@ export default function Consumption({profile}){
   try{
    const [rr,ss,ii]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true).order('department').order('product_name'),
-    supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id).gte('sale_date',from).lte('sale_date',to),
-    supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,unit,notes').eq('branch_id',profile.branch_id).gte('issue_date',from).lte('issue_date',to)
+    fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id),'sale_date',period),
+    fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,unit,notes').eq('branch_id',profile.branch_id),'issue_date',period)
    ]);
    const e=rr.error||ss.error||ii.error;if(e)throw e;
    const dbRecipes=(rr.data||[]).map(r=>({...r,materials:r.manufacturing_recipe_materials||[]}));const mapped=[...dbRecipes.filter(r=>!isFalafelDepartment(r.department)),...falafelRecipeCatalog(dbRecipes)];Recipes(mapped);
    Sales(ss.data||[]);Issues(ii.data||[]);
    if(!department&&mapped.length)Department(mapped[0].department);
    if(!mapped.length)ErrorMsg('لا توجد وصفات نشطة مسجلة حتى الآن.');
-  }catch(e){ErrorMsg(e.message||'تعذر تحميل بيانات الاستهلاك')}
+  }catch(e){Sales([]);Issues([]);ErrorMsg(e.message||'تعذر تحميل بيانات الاستهلاك')}
   finally{Loading(false)}
  }
- useEffect(()=>{load()},[profile.branch_id,from,to]);
+ useEffect(()=>{load()},[profile.branch_id,period]);
  async function saveIssues(){
   const rows=materialRows.filter(m=>issueValues[m.material_name]!==undefined&&issueValues[m.material_name]!==''&&Number(issueValues[m.material_name])>=0).map(m=>({branch_id:profile.branch_id,issue_date:date,department,material_name:m.material_name,issued_quantity:Number(issueValues[m.material_name]),unit:m.unit,created_by:profile.id}));
   if(!department){ErrorMsg('اختر القسم أولاً.');return}
@@ -114,9 +115,9 @@ export default function Consumption({profile}){
  }
  return <div className="consumption-page">
   <div className="consumption-head"><div><small>إدخال جماعي حسب الأقسام</small><h1>تقارير استهلاك المواد</h1><p>أدخل صرف القسم مرة واحدة، ثم الصق قائمة مبيعاته؛ والتطبيق يحسب الاستهلاك تلقائياً.</p></div><button className="soft" onClick={load} disabled={loading}><RefreshCw size={16}/> تحديث</button></div>
-  <section className="consumption-filters"><label>نوع التقرير<select value={mode} onChange={e=>Mode(e.target.value)}><option value="day">يومي</option><option value="month">شهري</option></select></label>{mode==='day'?<label>التاريخ<input type="date" value={date} onChange={e=>DateValue(e.target.value)}/></label>:<label>الشهر<input type="month" value={month} onChange={e=>Month(e.target.value)}/></label>}<span>الفترة: {from} — {to}</span></section>
+  <ManufacturingPeriodFilter period={period} disabled={loading||saving} onChange={p=>{Period(p);if(p.mode==='day'&&p.day)DateValue(p.day)}}><span>الفترة: {periodLabel(period)}</span></ManufacturingPeriodFilter>
   {error&&<div className="consumption-alert"><AlertTriangle size={16}/>{error}</div>}{success&&<div className="consumption-success"><CheckCircle2 size={16}/>{success}</div>}
-  <section className="consumption-panel consumption-entry"><div className="consumption-section-title"><div><h2>إدخال بيانات القسم</h2><p>اختر القسم مرة واحدة، ثم أكمل المرحلتين التاليتين.</p></div><div className="consumption-entry-selectors"><label>تاريخ تسجيل البيانات<input type="date" value={date} onChange={e=>DateValue(e.target.value)}/></label><label>القسم<select value={department} onChange={e=>{Department(e.target.value);IssueValues({});Paste('')}}><option value="">اختر القسم</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div></div>
+  <section className="consumption-panel consumption-entry"><div className="consumption-section-title"><div><h2>إدخال بيانات القسم</h2><p>اختر القسم مرة واحدة، ثم أكمل المرحلتين التاليتين.</p></div><div className="consumption-entry-selectors"><label>تاريخ تسجيل البيانات<input type="date" value={date} onChange={e=>{DateValue(e.target.value);if(period.mode==='day'&&e.target.value)Period({...period,day:e.target.value})}}/></label><label>القسم<select value={department} onChange={e=>{Department(e.target.value);IssueValues({});Paste('')}}><option value="">اختر القسم</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div></div>
    <div className="consumption-step"><span>1</span><div><h3><Boxes size={18}/> المواد المصروفة للقسم</h3><p>اكتب الكمية أمام كل مادة مستخدمة في هذا القسم. اترك المادة بدون كمية إذا لم تُصرف.</p></div></div>
    {department? <><div className="consumption-material-grid">{materialRows.map(m=><label key={m.material_name}><span>{m.material_name}<small>{m.unit}</small></span><input type="number" min="0" step="0.001" placeholder="الكمية المصروفة" value={issueValues[m.material_name]??''} onChange={e=>IssueValues(v=>({...v,[m.material_name]:e.target.value}))}/></label>)}</div><div className="consumption-actions"><button className="primary" onClick={saveIssues} disabled={saving||!materialRows.length}><Save size={16}/> حفظ مواد القسم دفعة واحدة</button><small>إذا أعدت الحفظ لنفس القسم والتاريخ تُحدّث الكميات السابقة بدلاً من تكرارها.</small></div></>:<div className="consumption-hint">اختر القسم لعرض قائمة مواده.</div>}
    <div className="consumption-step"><span>2</span><div><h3><ClipboardPaste size={18}/> لصق الأصناف المباعة وكمياتها</h3><p>انسخ عمود اسم الصنف وعمود كمية البيع من برنامجك والصقهما هنا. الأفضل أن يكون بينهما tab كما في Excel.</p></div></div>
