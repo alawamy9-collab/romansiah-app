@@ -14,24 +14,50 @@
     #startup{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
     #startup .mark{width:112px;height:112px;border-radius:26px;object-fit:cover;box-shadow:0 12px 32px #64152230}
     #startup p{color:#777;line-height:1.8;font-size:14px}
+    #startup .retry{border:0;border-radius:12px;padding:12px 24px;background:#741329;color:#fff;cursor:pointer;font:inherit;font-weight:bold;margin:10px 0}
     #startup .error{max-width:520px;background:#fff0f0;color:#8c1e28;border:1px solid #f2c7ca;padding:12px 16px;border-radius:10px;direction:ltr;overflow-wrap:anywhere;font-size:12px}
   </style>
   <script>
     (function(){
+      function reloadFresh(){
+        var retryURL=location.pathname+'?v='+Date.now()+location.hash;
+        var finished=false;
+        function go(){if(finished)return;finished=true;location.replace(retryURL);}
+        // Clear only this application's legacy web cache, never saved accounts or records.
+        try{
+          if(!window.Promise){go();return;}
+          var tasks=[];
+          if(navigator.serviceWorker){
+            var scope=new URL('./',location.href).href;
+            tasks.push(navigator.serviceWorker.getRegistrations().then(function(registrations){return Promise.all(registrations.filter(function(r){return r.scope===scope;}).map(function(r){return r.unregister();}));}).catch(function(){}));
+          }
+          if(window.caches){tasks.push(caches.keys().then(function(keys){return Promise.all(keys.filter(function(key){return /^romansiah(?:-|$)/i.test(key);}).map(function(key){return caches.delete(key);}));}).catch(function(){}));}
+          Promise.all(tasks).then(go,go);
+          setTimeout(go,3000);
+        }catch(e){go();}
+      }
       function showFailure(message,details){
         var root=document.getElementById('root');
-        if(!root)return;
-        root.innerHTML='<div id="startup"><img class="mark" src="./icon.svg?v=8" alt="الرومانسية"><h2>تعذر تشغيل التطبيق</h2><p>وصلنا إلى الصفحة، لكن حدث خطأ أثناء تحميل النظام.<br>أرسل لنا صورة هذه الرسالة حتى نحدد السطر المسبب.</p><div class="error"></div></div>';
+        if(!root||!document.getElementById('startup'))return;
+        root.innerHTML='<div id="startup"><img class="mark" src="./icon.svg?v=8" alt="الرومانسية"><h2>تعذر تشغيل التطبيق</h2><p>لم يكتمل تحميل ملفات النظام. جرّب إعادة التحميل؛ لن تُحذف بياناتك أو سجلاتك.</p><button type="button" class="retry">إعادة المحاولة</button><div class="error" dir="auto"></div></div>';
         root.querySelector('.error').textContent=(String(message||'خطأ غير معروف')+(details?'\n'+String(details):'')).slice(0,1800);
+        root.querySelector('.retry').addEventListener('click',reloadFresh);
       }
-      window.addEventListener('error',function(e){var detail=e.error&&e.error.stack?e.error.stack:(e.filename?e.filename+':'+e.lineno+':'+e.colno:'');showFailure(e.message||e.error||'تعذر تحميل أحد ملفات التطبيق',detail);});
+      window.addEventListener('error',function(e){
+        if(e.target&&e.target.tagName==='SCRIPT'){showFailure('تعذر تحميل ملف JavaScript الخاص بالتطبيق',e.target.src);return;}
+        if(e.target!==window)return;
+        var detail=e.error&&e.error.stack?e.error.stack:(e.filename?e.filename+':'+e.lineno+':'+e.colno:'');
+        showFailure(e.message||e.error||'تعذر تحميل أحد ملفات التطبيق',detail);
+      },true);
       window.addEventListener('unhandledrejection',function(e){var reason=e.reason;showFailure(reason&&reason.message||reason||'حدث خطأ غير معالج أثناء التشغيل',reason&&reason.stack?reason.stack:'');});
+      setTimeout(function(){var startup=document.getElementById('startup');if(startup&&!startup.querySelector('.retry'))showFailure('انتهت مهلة تحميل التطبيق. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.','');},15000);
       window.__romansiahStartupError=showFailure;
     })();
   </script>
 </head>
 <body>
   <div id="root"><div id="startup"><img class="mark" src="./icon.svg?v=8" alt="الرومانسية"><h2>الرومانسية</h2><p>جاري تشغيل النظام…</p></div></div>
+  <noscript><p style="text-align:center;color:#741329">يرجى تفعيل JavaScript في متصفح Google Chrome لتشغيل النظام.</p></noscript>
   <script type="module" src="./src/main.jsx"></script>
 </body>
 </html>
