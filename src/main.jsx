@@ -20,7 +20,7 @@ import ManufacturingPeriodFilter from './manufacturing-period-filter';
 import {makeManufacturingPeriod,asManufacturingPeriod,manufacturingPeriodBounds,fetchManufacturingPeriodRows,periodDayCount,periodLabel} from './manufacturing-period';
 import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,falafelStandardMaterials,falafelStandards,canonicalFalafelMaterial,calculateTaamiyaBalance} from './manufacturing-standards';
 import ItemCatalog from './item-catalog';
-import {dayShift,grossQuantity,issueQuantities,warehouseItems,warehouseHistory,carriedMaterialRows} from './stocktake-balances';
+import {dayShift,grossQuantity,issueQuantities,warehouseItems,warehouseHistory,carriedMaterialRows,departmentOpeningIssues} from './stocktake-balances';
 import { shareElementAsPdf } from './pdf';
 import html2canvas from 'html2canvas';
 import { getPairedPrinters, printEscPos } from './printer';
@@ -1126,12 +1126,17 @@ function StocktakeReports({profile}){
   const request=++manufacturingReportRequest.current;
   ManufacturingReportBusy(true);Message('');
   try{
-   const [recipesResult,salesResult,issuesResult]=await Promise.all([
+   const bounds=manufacturingPeriodBounds(period);
+   if(!bounds.valid)throw new Error('حدد فترة تاريخ صحيحة');
+   const openingPeriod=bounds.from?{mode:'range',from:dayShift(bounds.from,-1),to:dayShift(bounds.to,-1)}:{mode:'range',from:'1900-01-01',to:dayShift(bounds.to,-1)};
+   const [recipesResult,salesResult,issuesResult,openingResult]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id),'sale_date',period),
-    fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,unit').eq('branch_id',profile.branch_id),'issue_date',period)
+    fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,unit').eq('branch_id',profile.branch_id),'issue_date',period),
+    fetchManufacturingPeriodRows(()=>supabase.from('stocktake_opening_balances').select('balance_date,department,material_name,quantity,unit').eq('branch_id',profile.branch_id),'balance_date',openingPeriod,'material_name')
    ]);
-   const err=recipesResult.error||salesResult.error||issuesResult.error;if(err)throw err;
+   const err=recipesResult.error||salesResult.error||issuesResult.error||openingResult.error;if(err)throw err;
+   const effectiveIssues=[...(issuesResult.data||[]),...departmentOpeningIssues(openingResult.data||[],bounds.from,bounds.to)];
    const productionSales=salesResult.data||[];
    const soldSales=productionSales.filter(s=>s.source_kind!=='remaining');
    const isBreadSale=s=>s.source_kind==='manual';
@@ -1158,6 +1163,8 @@ function StocktakeReports({profile}){
      else if(['كيس','أكياس','اكياس'].includes(norm(itemUnit)))itemUnit='كيس';
     }
     if(isArabicBread(itemName))itemName='الخبز العربي';
+    if(['حبة','حبه'].includes(itemUnit))itemUnit='حبة';
+    if(['علبة','علبه'].includes(itemUnit))itemUnit='علبة';
     const key=department+'¦'+norm(itemName)+'¦'+family(itemUnit);
     return {key,department,name:itemName,unit:isWeight(itemUnit)?'جرام':itemUnit,amount:amount*factor(itemUnit)};
    };
@@ -1218,13 +1225,13 @@ function StocktakeReports({profile}){
      if(product.includes('صوص')||product.includes('ثوم'))addSoldMaterial(sale,'الكاونتر','علب سحاوق',qty,'علبة');
     }
    });
-   (issuesResult.data||[]).forEach(issue=>{if(departmentReportName(issue.department)==='البروست'&&norm(issue.material_name)==='خبز عيش')return;add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received')});
+   effectiveIssues.forEach(issue=>{if(departmentReportName(issue.department)==='البروست'&&norm(issue.material_name)==='خبز عيش')return;add(issue.department||'',issue.material_name,issue.issued_quantity,issue.unit,'received')});
    for(const row of totals.values())if(row.department==='البروست'&&row.name==='خبز عيش')row.received=row.expected;
-   // الغاز معيار يومي ثابت (استهلاك نظري)، والوارد الفعلي يأتي فقط من سجل الكميات الواصلة.
-   const days=periodDayCount(period,[...productionSales.map(x=>x.sale_date),...(issuesResult.data||[]).map(x=>x.issue_date)]);
+   // Daily gas standard is unchanged; received totals include the opening balance once.
+   const days=periodDayCount(period,[...productionSales.map(x=>x.sale_date),...effectiveIssues.map(x=>x.issue_date)]);
    dailyGasAllocations.forEach(([department,liters])=>add(department,'الغاز',liters*days,'لتر','expected'));
    const taamiyaDays=new Map();
-   (issuesResult.data||[]).forEach(i=>{if(departmentReportName(i.department)!=='الطعميه'||!isWeight(i.unit))return;const rows=taamiyaDays.get(i.issue_date)||[];rows.push({department:'الطعميه',name:i.material_name,unit:'جرام',received:Number(i.issued_quantity||0)*factor(i.unit)});taamiyaDays.set(i.issue_date,rows)});
+   effectiveIssues.forEach(i=>{if(departmentReportName(i.department)!=='الطعميه'||!isWeight(i.unit))return;const rows=taamiyaDays.get(i.issue_date)||[];rows.push({department:'الطعميه',name:i.material_name,unit:'جرام',received:Number(i.issued_quantity||0)*factor(i.unit)});taamiyaDays.set(i.issue_date,rows)});
    const produced=[...taamiyaDays.values()].reduce((n,rows)=>n+calculateTaamiyaBalance(rows).produced,0);
    if(request!==manufacturingReportRequest.current)return;
    const equivalentIndex=buildSalesEquivalentIndex([...standardRecipes,...specialEquivalentRecipes.values()],(recipe,material)=>{
@@ -1341,11 +1348,15 @@ function StocktakeReports({profile}){
        <td>{editing?(manufacturingRecipes.find(m=>m.product_name===draft.item_name)?.output_unit||'—'):(x.unit||'—')}</td>
        <td><div className="stocktake-row-actions">{editing?<><button type="button" className="icon-button" title="حفظ التعديل" disabled={entryBusy} onClick={()=>saveDepartmentStatement('tourism',x)}>حفظ</button><button type="button" className="icon-button" title="إلغاء" onClick={()=>EditingStatements(old=>({...old,[x.id]:false}))}>إلغاء</button></>:<><button type="button" className="icon-button" title="تعديل" disabled={entryBusy} onClick={()=>beginStatementEdit('tourism',x)}><Pencil/></button><button type="button" className="icon-button" title="حذف" disabled={entryBusy} onClick={()=>deleteDepartmentStatement('tourism',x)}><Trash2/></button></>}</div></td>
       </tr>})}</tbody></table></div></article>;
- const carryStatement=(rows,warehouse=false)=><article className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>{warehouse?'أرصدة الأقسام والمواد المرتجعة إلى المخزن':'رصيد أول المدة والكميات المتبقية المرحّلة'}</h3></div><p>تظهر الأرصدة في اليوم التالي دون تسجيلها كمشتريات أو صرف جديد. الكميات المرتجعة محسوبة بالفعل في صافي المصروف.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>تاريخ المتبقي</th><th>متاح من يوم</th>{warehouse&&<th>القسم</th>}<th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>النوع</th></tr></thead><tbody>{rows.map((x,i)=><tr key={x.department+'|'+x.material_name+'|'+x.balance_date+'|'+i}><td>{x.balance_date}</td><td>{x.available_date}</td>{warehouse&&<td>{departmentReportName(x.department)}</td>}<td>{x.material_name}</td><td>{Number(x.quantity).toLocaleString('en-US',{maximumFractionDigits:3})}</td><td>{x.unit}</td><td>{x.kind==='opening'?'رصيد افتتاحي':'متبقي اليوم السابق'}</td></tr>)}</tbody></table></div>{!rows.length&&<p>لا توجد أرصدة مرحلة للفترة المحددة.</p>}</article>;
+ const carryStatement=(rows,warehouse=false)=><article className="stocktake-report-card"><div className="stocktake-report-card-head"><h3>{warehouse?'أرصدة الأقسام والمواد المرتجعة إلى المخزن':'رصيد أول المدة والكميات المتبقية المرحّلة'}</h3></div><p>يُحتسب رصيد القسم الافتتاحي ضمن الكمية المصروفة في اليوم التالي مرة واحدة، دون تسجيل حركة صرف جديدة من المخزن. الكميات المرتجعة محسوبة بالفعل في صافي المصروف.</p><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>تاريخ المتبقي</th><th>متاح من يوم</th>{warehouse&&<th>القسم</th>}<th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>النوع</th></tr></thead><tbody>{rows.map((x,i)=><tr key={x.department+'|'+x.material_name+'|'+x.balance_date+'|'+i}><td>{x.balance_date}</td><td>{x.available_date}</td>{warehouse&&<td>{departmentReportName(x.department)}</td>}<td>{x.material_name}</td><td>{Number(x.quantity).toLocaleString('en-US',{maximumFractionDigits:3})}</td><td>{x.unit}</td><td>{x.kind==='opening'?'رصيد افتتاحي':'متبقي اليوم السابق'}</td></tr>)}</tbody></table></div>{!rows.length&&<p>لا توجد أرصدة مرحلة للفترة المحددة.</p>}</article>;
  const warehouseFmt=n=>n===null||n===undefined?'—':Number(n).toLocaleString('en-US',{maximumFractionDigits:3});
+ const departmentBounds=manufacturingPeriodBounds(departmentPeriod);
+ const openingIssues=departmentBounds.valid?departmentOpeningIssues(departmentCarry.filter(x=>x.kind==='opening'),departmentBounds.from,departmentBounds.to):[];
  const incomingStatement=!isAddonsDepartment(manufacturingDepartment)&&<article className="stocktake-report-card">
-     <div className="stocktake-report-card-head"><div><small>بيان الكمية الواصلة للقسم</small><h3>{departmentIncoming.length} صنف</h3></div></div>
+     <div className="stocktake-report-card-head"><div><small>بيان الكمية الواصلة للقسم</small><h3>{departmentIncoming.length+openingIssues.length} صنف</h3></div></div>
+     {openingIssues.length>0&&<p>الرصيد الافتتاحي مُدرج تلقائياً ضمن الكمية المصروفة؛ لا تُدخله مرة أخرى.</p>}
      <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>التاريخ</th><th>الصنف</th><th>الكمية المصروفة اليوم</th><th>الكمية المتبقية اليوم</th><th>صافي كمية اليوم</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
+      {openingIssues.map((x,i)=><tr key={'opening-'+x.issue_date+'-'+x.material_name+'-'+i}><td>{x.issue_date}</td><td>{x.material_name} <small>رصيد افتتاحي</small></td><td>{warehouseFmt(x.gross_issued_quantity)}</td><td>0</td><td>{warehouseFmt(x.issued_quantity)}</td><td>{x.unit||'—'}</td><td>مرحّل تلقائياً</td></tr>)}
       {departmentIncoming.map(x=>{const editing=!!editingStatements[x.id],draft=statementEditDrafts[x.id]||{};return <tr key={x.id}><td>{x.issue_date}</td>
        <td>{editing?<select value={draft.item_name||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],item_name:e.target.value}}))}><option value="">اختر الصنف</option>{!departmentMaterials.some(m=>m.item_name===draft.item_name)&&draft.item_name&&<option value={draft.item_name}>{draft.item_name}</option>}{departmentMaterials.map(m=><option key={m.item_name} value={m.item_name}>{m.item_name}</option>)}</select>:x.material_name}</td>
        <td>{editing?<input type="number" min="0" step="0.001" value={draft.quantity??''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],quantity:e.target.value}}))}/>:warehouseFmt(grossQuantity(x))}</td>
