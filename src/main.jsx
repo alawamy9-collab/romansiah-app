@@ -1267,7 +1267,7 @@ function StocktakeReports({profile}){
    {manager&&manufacturingDepartment!=='النكهات والإضافات'&&<div className="stocktake-actions"><button type="button" className="soft" onClick={()=>View('recipe-editor')}><Pencil/> إدارة معايير الأصناف والوصفات</button></div>}
    <div className="stocktake-filters"><label>تاريخ عرض الكشوف<input type="date" value={entryDate} onChange={e=>{EntryDate(e.target.value);refreshDepartmentStatements(e.target.value)}}/></label></div>
    <div className="stocktake-report-grid">
-    {entryKind==='incoming'&&<article className="stocktake-report-card">
+    {manufacturingDepartment!=='النكهات والإضافات'&&<article className="stocktake-report-card">
      <div className="stocktake-report-card-head"><div><small>بيان الكمية الواصلة للقسم</small><h3>{departmentIncoming.length} صنف</h3></div><b>{departmentIncoming.reduce((n,x)=>n+Number(x.issued_quantity||0),0).toLocaleString('en-US')}</b></div>
      <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
       {departmentIncoming.map(x=>{const editing=!!editingStatements[x.id],draft=statementEditDrafts[x.id]||{};return <tr key={x.id}>
@@ -1279,8 +1279,8 @@ function StocktakeReports({profile}){
       <tr><td><select value={incomingNew.item_name} onChange={e=>IncomingNew(old=>({...old,item_name:e.target.value}))}><option value="">اختر الصنف لإضافته</option>{departmentMaterials.map(m=><option key={m.item_name} value={m.item_name}>{m.item_name}</option>)}</select></td><td><input type="number" min="0.001" step="0.001" placeholder="الكمية" value={incomingNew.quantity} onChange={e=>IncomingNew(old=>({...old,quantity:e.target.value}))}/></td><td>{departmentMaterials.find(m=>m.item_name===incomingNew.item_name)?.unit||'—'}</td><td><button type="button" className="icon-button" title="إضافة الصنف" disabled={entryBusy||!incomingNew.item_name||!incomingNew.quantity} onClick={()=>saveDepartmentStatement('incoming')}><Plus/></button></td></tr>
      </tbody></table></div>
     </article>}
-    {entryKind==='sales'&&<article className="stocktake-report-card">
-     <div className="stocktake-report-card-head"><div><small>بيان الكمية المباعة</small><h3>{departmentSales.length} صنف</h3></div><b>{departmentSales.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString('en-US')}</b></div>
+    <article className="stocktake-report-card">
+     <div className="stocktake-report-card-head"><div><small>بيان كميات المبيعات</small><h3>{departmentSales.length} صنف</h3></div><b>{departmentSales.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString('en-US')}</b></div>
      <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الوحدة</th><th>الإجراءات</th></tr></thead><tbody>
       {departmentSales.map(x=>{const editing=!!editingStatements[x.id],draft=statementEditDrafts[x.id]||{};return <tr key={x.id}>
        <td>{editing?<select value={draft.item_name||''} onChange={e=>StatementEditDrafts(old=>({...old,[x.id]:{...old[x.id],item_name:e.target.value}}))}><option value="">اختر الصنف</option>{manufacturingRecipes.map(m=><option key={m.id} value={m.product_name}>{m.product_name}</option>)}</select>:x.product_name}</td>
@@ -1290,7 +1290,7 @@ function StocktakeReports({profile}){
       </tr>})}
       <tr><td><select value={salesNew.item_name} onChange={e=>SalesNew(old=>({...old,item_name:e.target.value}))}><option value="">اختر الصنف لإضافته</option>{manufacturingRecipes.map(m=><option key={m.id} value={m.product_name}>{m.product_name}</option>)}</select></td><td><input type="number" min="0.001" step="0.001" placeholder="الكمية" value={salesNew.quantity} onChange={e=>SalesNew(old=>({...old,quantity:e.target.value}))}/></td><td>{manufacturingRecipes.find(m=>m.product_name===salesNew.item_name)?.output_unit||'—'}</td><td><button type="button" className="icon-button" title="إضافة الصنف" disabled={entryBusy||!salesNew.item_name||!salesNew.quantity} onClick={()=>saveDepartmentStatement('sales')}><Plus/></button></td></tr>
      </tbody></table></div>
-    </article>}
+    </article>
     {remainingDepartments.includes(manufacturingDepartment)&&remainingStatement}
     {['الرز الأبيض','المشكلات والملوخية'].includes(manufacturingDepartment)&&<article className="stocktake-report-card"><div className="stocktake-report-card-head"><div><small>بيان الكميات السياحية</small><h3>{departmentTourism.length} صنف</h3></div><b>{departmentTourism.reduce((n,x)=>n+Number(x.quantity||0),0).toLocaleString('en-US')}</b></div><div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>الصنف</th><th>الكمية السياحية</th><th>الوحدة</th></tr></thead><tbody>{departmentTourism.map(x=><tr key={x.id}><td>{x.product_name}</td><td>{Number(x.quantity).toLocaleString('en-US')}</td><td>{x.unit||'—'}</td></tr>)}</tbody></table></div></article>}
    </div>
