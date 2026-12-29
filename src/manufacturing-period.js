@@ -15,6 +15,15 @@ export function manufacturingPeriodBounds(value,today=manufacturingToday()){
  if(p.mode==='range')return {from:p.from,to:p.to,valid:!!p.from&&!!p.to&&p.from<=p.to};
  return {from:p.day,to:p.day,valid:!!p.day};
 }
+// A date chosen for new entries must lie inside the active viewing period.
+// Use today when possible, otherwise the nearest date within that period.
+export function manufacturingEntryDate(value,today=manufacturingToday()){
+ const b=manufacturingPeriodBounds(value,today);
+ if(!b.valid)return today;
+ if(b.from&&today<b.from)return b.from;
+ if(today>b.to)return b.to;
+ return today;
+}
 export function periodDayCount(value,dates=[],today=manufacturingToday()){
  const b=manufacturingPeriodBounds(value,today);if(!b.valid)return 0;
  const from=b.from||dates.filter(Boolean).sort()[0];
