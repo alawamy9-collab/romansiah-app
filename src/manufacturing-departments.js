@@ -76,7 +76,9 @@ export const HOT_DRINK_DAILY_GAS=2;
 export function canonicalHotDrinksMaterial(department,name,unit){
  if(!isHotDrinksDepartment(department))return {name,unit};
  const key=catalogKey(name).replace(/ة/g,'ه').replace(/^(?:ال)(?=سكر|شاي|حليب|زنجبيل|بن|غاز)/,'');
- const row=hotDrinksItems.find(([n])=>catalogKey(n).replace(/ة/g,'ه').replace(/^(?:ال)(?=سكر|شاي|حليب|زنجبيل|بن|غاز)/,'')===key);
+ const aliases={'الشاهي':'شاي','شاهي':'شاي','قلص سفري':'قلاصات عادي سفري','قلص كرتوني':'قلاصات سفري كرتوني','قلاصات كرتوني':'قلاصات سفري كرتوني','بن صافي':'بن مطحون','البن':'بن مطحون','بن':'بن مطحون','الزنجبيل':'زنجبيل مطحون','زنجبيل':'زنجبيل مطحون'};
+ const canonicalKey=aliases[key]||key;
+ const row=hotDrinksItems.find(([n])=>catalogKey(n).replace(/ة/g,'ه').replace(/^(?:ال)(?=سكر|شاي|حليب|زنجبيل|بن|غاز)/,'')===canonicalKey);
  if(!row)return {name,unit};
  const [canonical,expectedUnit]=row;
  const u=catalogKey(unit).replace(/ة/g,'ه');
@@ -86,6 +88,11 @@ export function canonicalHotDrinksMaterial(department,name,unit){
 export function departmentProductName(department,name){
  const key=catalogKey(name);
  if(isHotDrinksDepartment(department))return hotNames.find(x=>hotKey(x)===hotKey(name))||name;
+ if(department==='المقبلات'){
+  const n=key.replace(/ة/g,'ه').replace(/ نفر$/,'');
+  if(n==='سحاوق جبن'||n==='سحاوق عادي')return n;
+  if(['علبه زبادي صغير','زبادي صغير','زبادي'].includes(n))return 'علبه زبادي صغير';
+ }
  if(isGrillDepartment(department)&&['دجاج شوايه','دجاج شواية','دجاج الشوايه','دجاج الشواية','شوايه دجاج','شواية دجاج','دجاج'].includes(key))return 'دجاج شوايه';
  return name;
 }
@@ -133,6 +140,7 @@ export function correctedIncomingMaterials(department,materials=[]){
   const c=canonicalGrillMaterial(department,m.item_name,m.unit);
   map.set(c.name,{item_name:c.name,unit:c.unit});
  }
+ if(departmentReportName(department)==='الطعميه')map.set('صحون سفري شبس',{item_name:'صحون سفري شبس',unit:'حبة'});
  if(department==='المقبلات')map.set('الجبن المالح',{item_name:'الجبن المالح',unit:'جرام'});
  if(isGrillDepartment(department))map.set('دجاج',{item_name:'دجاج',unit:'حبة'});
  return [...map.values()];

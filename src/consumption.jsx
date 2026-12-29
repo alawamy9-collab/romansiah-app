@@ -7,6 +7,7 @@ import {manufacturingVariance,varianceStatus,manufacturingVarianceRowClass} from
 import ManufacturingVarianceCards,{VarianceQuantity} from './manufacturing-variance-cards';
 import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey} from './manufacturing-standards';
 import './consumption.css';
+import {issueQuantities} from './stocktake-balances';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
 import {makeManufacturingPeriod,fetchManufacturingPeriodRows,periodDayCount,periodLabel} from './manufacturing-period';
 import {RefreshCw,ClipboardList,Boxes,Calculator,AlertTriangle,CheckCircle2,Upload,Save,ClipboardPaste} from 'lucide-react';
@@ -40,7 +41,7 @@ export default function Consumption({profile}){
  const [period,Period]=useState(()=>makeManufacturingPeriod()),[date,DateValue]=useState(today());
  const [recipes,Recipes]=useState([]),[sales,Sales]=useState([]),[issues,Issues]=useState([]),[loading,Loading]=useState(false),[saving,Saving]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
  const [department,Department]=useState(''),[reportDepartment,ReportDepartment]=useState('all');
- const [paste,Paste]=useState(''),[issueValues,IssueValues]=useState({});
+ const [paste,Paste]=useState(''),[issueValues,IssueValues]=useState({}),[issueReturns,IssueReturns]=useState({});
 
  const departments=useMemo(()=>[...new Set(recipes.map(r=>r.department))].sort((a,b)=>a.localeCompare(b,'ar')),[recipes]);
  const departmentRecipes=useMemo(()=>recipes.filter(r=>r.department===department),[recipes,department]);
@@ -54,6 +55,9 @@ export default function Consumption({profile}){
   }));
   return correctedIncomingMaterials(department,[...map.values()].map(m=>({item_name:m.material_name,unit:m.unit}))).map(m=>({material_name:m.item_name,unit:m.unit})).sort((a,b)=>a.material_name.localeCompare(b.material_name,'ar'));
  },[departmentRecipes,department]);
+ const oldIssue=m=>issues.find(x=>x.issue_date===date&&departmentReportName(x.department)===department&&canonicalGrillMaterial(department,x.material_name,x.unit).name===m.material_name);
+ const oldRemaining=m=>{const old=oldIssue(m);return old?Number(old.remaining_quantity||0)*factor(old.unit)/factor(m.unit):0};
+ const remainingFor=m=>issueReturns[m.material_name]??oldRemaining(m);
  const parsed=useMemo(()=>parsePastedRows(paste,department,recipes),[paste,department,recipes]);
  const validPaste=parsed.filter(x=>x.valid),invalidPaste=parsed.filter(x=>!x.valid);
  const visibleSales=useMemo(()=>reportDepartment==='all'?sales:sales.filter(x=>departmentReportName(x.department)===reportDepartment),[sales,reportDepartment]);
@@ -80,19 +84,19 @@ export default function Consumption({profile}){
   function useAddon(s,department,name,unit){
    add(department,name,Number(s.quantity)||0,unit,'expected');
    const key=[s.product_name,s.unit,department,name].join('¦');
-   extraRecipes.set(key,{department:ADDONS_DEPARTMENT,equivalentDepartment:department,product_name:s.product_name,output_unit:s.unit,output_quantity:1,materials:[{material_name:name,standard_quantity:1,standard_unit:unit}]});
+   extraRecipes.set(key,{department:s.department,equivalentDepartment:department,product_name:s.product_name,output_unit:s.unit,output_quantity:1,materials:[{material_name:name,standard_quantity:1,standard_unit:unit}]});
   }
   function materialDestinations(department,name,unit){
    const d=departmentReportName(department),n=canonicalFalafelMaterial(d,name,unit).name;
    if(d==='الفلافل'&&n==='الطعمية')return [];
-   if(isArabicBread(n))return ['الفلافل','البروست','الخبز'].includes(d)?['الخبز']:[];
+   if(isArabicBread(n))return ['الفلافل','البروست','الشاورما','الخبز'].includes(d)?['الخبز']:[];
    if(d==='الفلافل'&&n==='خبز عيش')return ['الخبز'];
    if(d==='البروست'&&n==='خبز عيش')return [d,'الخبز'];
    return [d];
   }
   sales.forEach(s=>{
    const dept=departmentReportName(s.department),falafel=isFalafelDepartment(dept);
-   if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept))&&s.source_kind!=='manual')return;
+   if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept)||dept==='المقبلات')&&s.source_kind!=='manual')return;
    if(isAddonsDepartment(dept)){
     const product=normalize(s.product_name);
     if(product.includes('بيض'))useAddon(s,'الفلافل','البيض','حبة');
@@ -103,10 +107,12 @@ export default function Consumption({profile}){
     if(isChipsTakeawaySale(s.product_name))useAddon(s,'الفلافل','صحون سفري شبس','حبة');
     return;
    }
+   if((dept==='المقبلات'||dept==='الكاونتر')&&normalize(s.product_name).includes('زبادي صغير'))useAddon(s,'الكاونتر','زبادي صغير','حبة');
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
    (r.materials||[]).forEach(m=>{if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;materialDestinations(dept,m.material_name,m.standard_unit).forEach(d=>add(d,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1),m.standard_unit,'expected'))});
   });
-  issues.forEach(i=>{if(departmentReportName(i.department)!=='الخبز'&&isArabicBread(i.material_name))return;if(isFalafelDepartment(i.department)&&isFalafelTransferredMaterial(canonicalFalafelMaterial(i.department,i.material_name,i.unit).name))return;add(i.department||'',i.material_name,i.issued_quantity,i.unit,'issued')});
+  issues.forEach(i=>{if(departmentReportName(i.department)==='البروست'&&normalize(i.material_name)==='خبز عيش')return;if(departmentReportName(i.department)!=='الخبز'&&isArabicBread(i.material_name))return;if(isFalafelDepartment(i.department)&&isFalafelTransferredMaterial(canonicalFalafelMaterial(i.department,i.material_name,i.unit).name))return;add(i.department||'',i.material_name,i.issued_quantity,i.unit,'issued')});
+  for(const row of totals.values())if(row.department==='البروست'&&row.name==='خبز عيش')row.issued=row.expected;
   const hotDays=periodDayCount(period,[...sales.map(x=>x.sale_date),...issues.map(x=>x.issue_date)]);
   if(hotDays>0)add('المشروبات الساخنه','الغاز',HOT_DRINK_DAILY_GAS*hotDays,'لتر','expected');
   const equivalentIndex=buildSalesEquivalentIndex([...recipes,...extraRecipes.values()],(r,m)=>materialDestinations(r.equivalentDepartment||r.department,m.material_name,m.standard_unit).map(d=>normalizeReportMaterial(d,m.material_name,m.standard_quantity,m.standard_unit)));
@@ -118,7 +124,7 @@ export default function Consumption({profile}){
    const [rr,ss,ii]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true).order('department').order('product_name'),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id),'sale_date',period),
-    fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,unit,notes').eq('branch_id',profile.branch_id),'issue_date',period)
+    fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,remaining_quantity,unit,notes').eq('branch_id',profile.branch_id),'issue_date',period)
    ]);
    const e=rr.error||ss.error||ii.error;if(e)throw e;
    const dbRecipes=(rr.data||[]).map(r=>({...r,department:departmentReportName(r.department),materials:r.manufacturing_recipe_materials||[]}));
@@ -132,14 +138,16 @@ export default function Consumption({profile}){
  }
  useEffect(()=>{load()},[profile.branch_id,period]);
  async function saveIssues(){
-  const rows=materialRows.filter(m=>issueValues[m.material_name]!==undefined&&issueValues[m.material_name]!==''&&Number(issueValues[m.material_name])>=0).map(m=>{const old=issues.find(x=>x.issue_date===date&&departmentReportName(x.department)===department&&canonicalGrillMaterial(department,x.material_name,x.unit).name===m.material_name);return {branch_id:profile.branch_id,issue_date:date,department:old?.department||departmentStorageName(department),material_name:old?.material_name||m.material_name,issued_quantity:Number(issueValues[m.material_name]),unit:m.unit,created_by:profile.id}});
+  const selected=materialRows.filter(m=>issueValues[m.material_name]!=null&&issueValues[m.material_name]!=='');
+  if(selected.some(m=>!issueQuantities(issueValues[m.material_name],remainingFor(m)))){ErrorMsg('تأكد من أن الكمية المتبقية لا تزيد على المصروفة.');return}
+  const rows=selected.map(m=>{const old=oldIssue(m);return {branch_id:profile.branch_id,issue_date:date,department:old?.department||departmentStorageName(department),material_name:old?.material_name||m.material_name,...issueQuantities(issueValues[m.material_name],remainingFor(m)),unit:m.unit,created_by:profile.id}});
   if(!department){ErrorMsg('اختر القسم أولاً.');return}
   if(!rows.length){ErrorMsg('أدخل كمية منصرفة لمادة واحدة على الأقل.');return}
   Saving(true);ErrorMsg('');Success('');
   try{
    const {error}=await supabase.from('consumption_material_issues').upsert(rows,{onConflict:'branch_id,issue_date,department,material_name'});
    if(error)throw error;
-   IssueValues({});Success('تم حفظ جميع مواد القسم دفعة واحدة.');await load();
+   IssueValues({});IssueReturns({});Success('تم حفظ جميع مواد القسم دفعة واحدة.');await load();
   }catch(e){ErrorMsg(e.message||'تعذر حفظ المواد المنصرفة')}finally{Saving(false)}
  }
  async function saveSales(){
@@ -158,9 +166,9 @@ export default function Consumption({profile}){
   <div className="consumption-head"><div><small>إدخال جماعي حسب الأقسام</small><h1>تقارير استهلاك المواد</h1><p>أدخل صرف القسم مرة واحدة، ثم الصق قائمة مبيعاته؛ والتطبيق يحسب الاستهلاك تلقائياً.</p></div><button className="soft" onClick={load} disabled={loading}><RefreshCw size={16}/> تحديث</button></div>
   <ManufacturingPeriodFilter period={period} disabled={loading||saving} onChange={p=>{Period(p);if(p.mode==='day'&&p.day)DateValue(p.day)}}><span>الفترة: {periodLabel(period)}</span></ManufacturingPeriodFilter>
   {error&&<div className="consumption-alert"><AlertTriangle size={16}/>{error}</div>}{success&&<div className="consumption-success"><CheckCircle2 size={16}/>{success}</div>}
-  <section className="consumption-panel consumption-entry"><div className="consumption-section-title"><div><h2>إدخال بيانات القسم</h2><p>اختر القسم مرة واحدة، ثم أكمل المرحلتين التاليتين.</p></div><div className="consumption-entry-selectors"><label>تاريخ تسجيل البيانات<input type="date" value={date} onChange={e=>{DateValue(e.target.value);if(period.mode==='day'&&e.target.value)Period({...period,day:e.target.value})}}/></label><label>القسم<select value={department} onChange={e=>{Department(e.target.value);IssueValues({});Paste('')}}><option value="">اختر القسم</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div></div>
+  <section className="consumption-panel consumption-entry"><div className="consumption-section-title"><div><h2>إدخال بيانات القسم</h2><p>اختر القسم مرة واحدة، ثم أكمل المرحلتين التاليتين.</p></div><div className="consumption-entry-selectors"><label>تاريخ تسجيل البيانات<input type="date" value={date} onChange={e=>{DateValue(e.target.value);if(period.mode==='day'&&e.target.value)Period({...period,day:e.target.value})}}/></label><label>القسم<select value={department} onChange={e=>{Department(e.target.value);IssueValues({});IssueReturns({});Paste('')}}><option value="">اختر القسم</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div></div>
    <div className="consumption-step"><span>1</span><div><h3><Boxes size={18}/> المواد المصروفة للقسم</h3><p>اكتب الكمية أمام كل مادة مستخدمة في هذا القسم. اترك المادة بدون كمية إذا لم تُصرف.</p></div></div>
-   {department? <><div className="consumption-material-grid">{materialRows.map(m=><label key={m.material_name}><span>{m.material_name}<small>{m.unit}</small></span><input type="number" min="0" step="0.001" placeholder="الكمية المصروفة" value={issueValues[m.material_name]??''} onChange={e=>IssueValues(v=>({...v,[m.material_name]:e.target.value}))}/></label>)}</div><div className="consumption-actions"><button className="primary" onClick={saveIssues} disabled={saving||!materialRows.length}><Save size={16}/> حفظ مواد القسم دفعة واحدة</button><small>إذا أعدت الحفظ لنفس القسم والتاريخ تُحدّث الكميات السابقة بدلاً من تكرارها.</small></div></>:<div className="consumption-hint">اختر القسم لعرض قائمة مواده.</div>}
+   {department? <><div className="consumption-material-grid">{materialRows.map(m=><label key={m.material_name}><span>{m.material_name}<small>{m.unit}</small></span><input type="number" min="0" step="0.001" placeholder="المصروف اليوم" aria-label="المصروف اليوم" value={issueValues[m.material_name]??''} onChange={e=>IssueValues(v=>({...v,[m.material_name]:e.target.value}))}/><input type="number" min="0" step="0.001" placeholder={String(oldRemaining(m))} aria-label="المتبقي اليوم" value={issueReturns[m.material_name]??''} onChange={e=>IssueReturns(v=>({...v,[m.material_name]:e.target.value}))}/><small>الصافي: {issueQuantities(issueValues[m.material_name],remainingFor(m))?.issued_quantity??'—'}</small></label>)}</div><div className="consumption-actions"><button className="primary" onClick={saveIssues} disabled={saving||!materialRows.length}><Save size={16}/> حفظ مواد القسم دفعة واحدة</button><small>إذا أعدت الحفظ لنفس القسم والتاريخ تُحدّث الكميات السابقة بدلاً من تكرارها.</small></div></>:<div className="consumption-hint">اختر القسم لعرض قائمة مواده.</div>}
    <div className="consumption-step"><span>2</span><div><h3><ClipboardPaste size={18}/> لصق الأصناف المباعة وكمياتها</h3><p>انسخ عمود اسم الصنف وعمود كمية البيع من برنامجك والصقهما هنا. الأفضل أن يكون بينهما tab كما في Excel.</p></div></div>
    <textarea className="consumption-paste" rows="8" value={paste} onChange={e=>Paste(e.target.value)} placeholder={'مثال:\nشاورما عربي أبو 400    12\nشاورما صـــــــاروخ أبو 700    7\nشاورما    15\nشاورما عربي ابو 500    4'} disabled={!department}/>
    {paste.trim()&&<div className="consumption-paste-preview"><div className="consumption-preview-head"><b>معاينة القائمة قبل الحفظ</b><span>{validPaste.length} مطابق · {invalidPaste.length} يحتاج مراجعة</span></div><div className="table-scroll"><table><thead><tr><th>الصنف الملصوق</th><th>الكمية</th><th>النتيجة</th></tr></thead><tbody>{parsed.map((x,i)=><tr key={i}><td>{x.name||'لم يُقرأ اسم الصنف'}</td><td>{Number.isFinite(x.quantity)?fmt(x.quantity):'—'}</td><td className={x.valid?'paste-valid':'paste-invalid'}>{x.valid?'مطابق للوصفة':'اسم أو كمية غير صحيحة'}</td></tr>)}</tbody></table></div></div>}

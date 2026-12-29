@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dayShift,grossQuantity,issueQuantities,warehouseMaterial,warehouseHistory,carriedMaterialRows} from '../src/stocktake-balances.js';
+import {correctedIncomingMaterials,correctedDepartmentRecipes,canonicalHotDrinksMaterial,departmentProductUnit} from '../src/manufacturing-departments.js';
+const seeds=[
+ {balance_date:'2026-12-23',department:'المخزون',material_name:'دجاج',quantity:100,unit:'حبة'},
+ {balance_date:'2026-12-23',department:'المخزون',material_name:'صدور دجاج',quantity:20000,unit:'جرام'},
+ {balance_date:'2026-12-23',department:'المخزون',material_name:'الجبن المالح',quantity:3000,unit:'جرام'}
+];
+test('gross minus remaining is net; invalid quantities are rejected',()=>{
+ assert.deepEqual(issueQuantities('10','3'),{issued_quantity:7,remaining_quantity:3});
+ assert.deepEqual(issueQuantities('0','0'),{issued_quantity:0,remaining_quantity:0});
+ assert.equal(issueQuantities('3','4'),null);
+ assert.equal(issueQuantities('3','-1'),null);
+ assert.equal(issueQuantities('','0'),null);
+ assert.equal(grossQuantity({issued_quantity:7}),7);
+ assert.equal(grossQuantity({issued_quantity:7,remaining_quantity:3}),10);
+});
+test('whole chicken never includes breasts or weight-based movements',()=>{
+ assert.deepEqual(warehouseMaterial('حبة دجاج','حبة',2),{key:'chicken',quantity:2});
+ assert.deepEqual(warehouseMaterial('صدور الدجاج','كيلو',1.3),{key:'breasts',quantity:1300});
+ assert.deepEqual(warehouseMaterial('جبن مالح','جرام',50),{key:'cheese',quantity:50});
+ assert.equal(warehouseMaterial('دجاج','كيلو',4),null);
+ assert.equal(warehouseMaterial('الجبن','حبة',4),null);
+});
+test('seed at end of 23, next day opening and skip across unrecorded days',()=>{
+ const issues=[
+  {issue_date:'2026-12-24',department:'البروست',material_name:'دجاج',unit:'حبة',issued_quantity:9,remaining_quantity:1},
+  {issue_date:'2026-12-24',department:'الشاورما',material_name:'صدور دجاج',unit:'كيلو',issued_quantity:1},
+  {issue_date:'2026-12-26',department:'المقبلات',material_name:'الجبن المالح',unit:'جرام',issued_quantity:50}
+ ];
+ const day=warehouseHistory([],issues,seeds,'2026-12-24','2026-12-24')[0];
+ assert.deepEqual(day.items.map(x=>[x.opening,x.closing]),[[100,91],[20000,19000],[3000,3000]]);
+ const gap=warehouseHistory([],issues,seeds,'2026-12-29','2026-12-29')[0];
+ assert.deepEqual(gap.items.map(x=>x.opening),[91,19000,2950]);
+});
+test('legacy manual checkpoint affects only chicken and preserves cheese/breasts carry',()=>{
+ const saved=[{report_date:'2026-12-29',remaining_from_yesterday:175.5,purchases_today:40,chicken_opening_manual:true,breasts_opening:null,cheese_opening:null}];
+ const [day]=warehouseHistory(saved,[],seeds,'2026-12-29','2026-12-29');
+ assert.deepEqual(day.items.map(x=>x.closing),[215.5,20000,3000]);
+ const [auto]=warehouseHistory([{...saved[0],chicken_opening_manual:false}],[],seeds,'2026-12-30','2026-12-30');
+ assert.equal(auto.items[0].opening,140);
+});
+test('returns are available on following day, without a duplicated issue',()=>{
+ const issue={issue_date:'2026-12-29',department:'الشاورما',material_name:'صدور دجاج',remaining_quantity:80,issued_quantity:120,unit:'جرام'};
+ assert.equal(carriedMaterialRows([], [issue],'2026-12-29','2026-12-29').length,0);
+ const rows=carriedMaterialRows([], [issue],'2026-12-30','2026-12-30');
+ assert.equal(rows.length,1);assert.equal(rows[0].quantity,80);assert.equal(rows[0].available_date,'2026-12-30');
+ assert.equal(dayShift('2026-12-31',1),'2027-01-01');
+});
+test('prior department and recipe corrections still apply',()=>{
+ assert.deepEqual(correctedIncomingMaterials('البروست',[{item_name:'خبز عيش',unit:'كيس'}]),[]);
+ assert.deepEqual(correctedIncomingMaterials('الشاورما',[{item_name:'الخبز العربي',unit:'حبة'}]),[]);
+ assert.equal(departmentProductUnit('الشاورما','شاورما','نفر'),'صحن');
+ assert.ok(correctedIncomingMaterials('الشوايه',[]).some(x=>x.item_name==='دجاج'));
+ assert.ok(correctedIncomingMaterials('الطعميه',[]).some(x=>x.item_name==='صحون سفري شبس'));
+ const recipes=correctedDepartmentRecipes([],'المقبلات');
+ assert.equal(recipes.find(x=>x.product_name==='سحاوق جبن').materials[0].standard_quantity,50);
+ assert.equal(canonicalHotDrinksMaterial('المشروبات الساخنة','قلص سفري','حبة').name,'قلاصات عادي سفري');
+ assert.equal(canonicalHotDrinksMaterial('المشروبات الساخنة','الشاهي','جرام').name,'شاي');
+});
