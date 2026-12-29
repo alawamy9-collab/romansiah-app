@@ -1123,15 +1123,16 @@ function StocktakeReports({profile}){
  }
  useEffect(()=>{
   const onBack=()=>{
-   if(view==='department-entry'){View('manufacturing-dept');Message('');return}
-   if(view==='recipe-editor'){View('manufacturing-dept');Message('');return}
-   if(view==='manufacturing-dept'){View('manufacturing');Message('');return}
-   if(view==='manufacturing'){View('home');Message('');return}
-   if(view!=='home'){View('home');Message('')}
+   if(selected){Selected(null);return}
+   if(view==='department-entry'||view==='recipe-editor'){View('manufacturing-dept');Message('');return}
+   if(view==='manufacturing-dept'||view==='chicken-warehouse'){View('manufacturing');Message('');return}
+   if(view==='manufacturing-report-dept'||view==='manufacturing-reports'){View('manufacturing-report-menu');Message('');return}
+   if(view!=='home'){View('home');Message('');return}
+   window.dispatchEvent(new Event('romansiah:back-root'));
   };
   window.addEventListener('romansiah:back-inner',onBack);
   return()=>window.removeEventListener('romansiah:back-inner',onBack);
- },[view]);
+ },[view,selected]);
  async function openRecipeEditor(recipe=null){
   if(recipe?.id==='counter-yogurt-sales-item'||String(recipe?.id||'').startsWith('flavor-addon-')){Message('هذا الصنف ثابت في قائمة المبيعات ولا يحتاج إلى معيار وصفة.');return}
   RecipeEditingId(recipe?.id||null);RecipeForm(recipe?{product_name:recipe.product_name,output_quantity:String(recipe.output_quantity),output_unit:recipe.output_unit}:{product_name:'',output_quantity:'5.5',output_unit:'نفر'});
@@ -1341,25 +1342,53 @@ useEffect(()=>{NotificationsOpen(false)},[page,active]);
 useEffect(()=>{const timer=setInterval(()=>InspirationIndex(index=>(index+1)%6),6500);return()=>clearInterval(timer)},[]);
  useEffect(()=>{if(session?.user?.id){localStorage.setItem('romansiah_page',page);if(active)localStorage.setItem('romansiah_active',active);else localStorage.removeItem('romansiah_active');}},[page,active,session?.user?.id]);
 useEffect(()=>{const persistRoute=()=>{if(!session?.user?.id)return;try{localStorage.setItem('romansiah_page',page);if(active)localStorage.setItem('romansiah_active',active);else localStorage.removeItem('romansiah_active')}catch{}};window.addEventListener('pagehide',persistRoute);document.addEventListener('visibilitychange',persistRoute);return()=>{window.removeEventListener('pagehide',persistRoute);document.removeEventListener('visibilitychange',persistRoute)}},[page,active,session?.user?.id]);
-const routeRef=useRef({page,active,modal});
-useEffect(()=>{routeRef.current={page,active,modal}},[page,active,modal]);
-useEffect(()=>{
- let listener;
- const onBack=()=>{
+const routeRef=useRef({page,active,modal,notificationsOpen,ready:false});
+ useEffect(()=>{routeRef.current={page,active,modal,notificationsOpen,ready:!!(session?.user?.id&&profile?.id&&!loading&&profile.is_active)}},[page,active,modal,notificationsOpen,session?.user?.id,profile?.id,profile?.is_active,loading]);
+ const routeURL=route=>window.location.pathname+window.location.search+'#'+route.page+(route.active?'-'+route.active:'');
+ useEffect(()=>{
+  let listener,disposed=false;
+  const native=!!window.Capacitor?.isNativePlatform?.();
+  const canGoBack=route=>route.ready&&(route.modal||route.notificationsOpen||route.page!=='home'||!!route.active);
+  const onBack=()=>{
+   const route=routeRef.current;
+   if(!canGoBack(route))return false;
+   if(route.modal){M(false);return true}
+   if(route.notificationsOpen){NotificationsOpen(false);return true}
+   if(['documents','operations','cashboxes','stocktake_reports'].includes(route.page)){window.dispatchEvent(new Event('romansiah:back-inner'));return true}
+   if(route.page!=='home'){T('home');A(null);return true}
+   if(route.active){A(null);return true}
+   return false;
+  };
+  const onRootBack=()=>{T('home');A(null)};
+  // A single in-app history entry keeps browser Back aligned with the app dispatcher.
+  const onPopState=()=>{
+   const route=routeRef.current;
+   if(!canGoBack(route))return;
+   if(!window.history.state?.romansiahBackEntry){
+    window.history.pushState({romansiah:true,romansiahBackEntry:true,page:route.page,active:route.active},'',routeURL(route));
+   }
+   onBack();
+  };
+  const onKeyDown=e=>{
+   if(e.repeat||e.defaultPrevented)return;
+   if(e.key==='BrowserBack'||(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key==='ArrowLeft')){
+    if(canGoBack(routeRef.current)){e.preventDefault();onBack()}
+   }
+  };
+  window.addEventListener('romansiah:back-root',onRootBack);
+  if(native){CapacitorApp.addListener('backButton',onBack).then(handle=>{if(disposed)handle.remove();else listener=handle}).catch(error=>console.warn('Android back listener unavailable:',error))}
+  else{window.addEventListener('popstate',onPopState);window.addEventListener('keydown',onKeyDown)}
+  return()=>{disposed=true;listener?.remove();window.removeEventListener('romansiah:back-root',onRootBack);window.removeEventListener('popstate',onPopState);window.removeEventListener('keydown',onKeyDown)};
+ },[]);
+ useEffect(()=>{
   const route=routeRef.current;
-  if(route.modal){M(false);return}
-  if(route.page==='documents'||route.page==='operations'||route.page==='cashboxes'||route.page==='stocktake_reports'){window.dispatchEvent(new Event('romansiah:back-inner'));return}
-  if(route.page!=='home'){T('home');A(null);return}
-  if(route.active){A(null);return}
- };
- const onRootBack=()=>{T('home');A(null)};
- window.addEventListener('romansiah:back-root',onRootBack);
- if(window.Capacitor?.isNativePlatform?.()){CapacitorApp.addListener('backButton',onBack).then(handle=>{listener=handle}).catch(error=>console.warn('Android back listener unavailable:',error))}
- return()=>{listener?.remove();window.removeEventListener('romansiah:back-root',onRootBack)};
-},[]);
-const suppressHistory=useRef(false);
-useEffect(()=>{if(suppressHistory.current){suppressHistory.current=false;return}window.history.pushState({romansiah:true,page,active},'',window.location.pathname+window.location.search+'#'+page+(active?'-'+active:''))},[page,active]);
-useEffect(()=>{const onBack=e=>{if(modal){M(false);suppressHistory.current=true;return}suppressHistory.current=true;if(e.state?.romansiah){T(e.state.page||'home');A(e.state.active||null)}else{T('home');A(null)}};window.addEventListener('popstate',onBack);return()=>window.removeEventListener('popstate',onBack)},[modal]);
+  if(!route.ready)return;
+  const url=routeURL(route),state={romansiah:true,page,active};
+  if(window.Capacitor?.isNativePlatform?.()){window.history.replaceState(state,'',url);return}
+  if(window.history.state?.romansiahBackEntry){window.history.replaceState({...state,romansiahBackEntry:true},'',url);return}
+  window.history.replaceState({...state,romansiahBackBase:true},'',url);
+  if(page!=='home'||active||modal||notificationsOpen)window.history.pushState({...state,romansiahBackEntry:true},'',url);
+ },[page,active,modal,notificationsOpen,session?.user?.id,profile?.id,profile?.is_active,loading]);
 useEffect(()=>{if(!session?.user?.id||!profile?.id)return;const key='romansiah_greeting_at_'+profile.id;const check=()=>{if(document.visibilityState==='hidden')return;const last=Number(localStorage.getItem(key)||0),now=Date.now();if(!last||now-last>=3600000){const h=new Date().getHours();Z((h>=5&&h<12?'صباح الخير يا رومانسي':h>=12&&h<18?'أهلاً يا رومانسي':'مساء الخير يا رومانسي')+' 💖😍💕');localStorage.setItem(key,String(now));setTimeout(()=>Z(''),4500)}};check();const timer=setInterval(check,60000);document.addEventListener('visibilitychange',check);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check)}},[session?.user?.id,profile?.id]);
 useEffect(()=>{if(!supabase){L(false);return}supabase.auth.getSession().then(({data})=>{S(data.session);if(data.session)loadProfile(data.session.user.id);else L(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{S(s);if(s)loadProfile(s.user.id);else{P(null);L(false)}});return()=>subscription.unsubscribe()},[]);
 async function loadProfile(id){L(true);const{data,error}=await supabase.from('profiles').select('id,full_name,role,is_active,branch_id,department_id,cash_box_id').eq('id',id).maybeSingle();P(data||null);if(error)X(error.message);const{data:perms}=await supabase.from('user_section_permissions').select('section_key,can_access').eq('user_id',id);SetSectionPermissions(perms||[]);L(false)}
