@@ -7,14 +7,18 @@ const seeds=[
  {balance_date:'2026-12-23',department:'المخزون',material_name:'صدور دجاج',quantity:20000,unit:'جرام'},
  {balance_date:'2026-12-23',department:'المخزون',material_name:'الجبن المالح',quantity:3000,unit:'جرام'}
 ];
-test('gross minus remaining is net; invalid quantities are rejected',()=>{
- assert.deepEqual(issueQuantities('10','3'),{issued_quantity:7,remaining_quantity:3});
- assert.deepEqual(issueQuantities('0','0'),{issued_quantity:0,remaining_quantity:0});
- assert.equal(issueQuantities('3','4'),null);
+test('gross minus remaining is nonnegative net; closing balances are saved independently',()=>{
+ assert.deepEqual(issueQuantities('10','3'),{entered_gross_quantity:10,issued_quantity:7,remaining_quantity:3});
+ assert.deepEqual(issueQuantities('0','0'),{entered_gross_quantity:0,issued_quantity:0,remaining_quantity:0});
+ assert.deepEqual(issueQuantities('3','4'),{entered_gross_quantity:3,issued_quantity:0,remaining_quantity:4});
  assert.equal(issueQuantities('3','-1'),null);
- assert.equal(issueQuantities('','0'),null);
+ assert.deepEqual(issueQuantities('','0'),{entered_gross_quantity:0,issued_quantity:0,remaining_quantity:0});
+ assert.deepEqual(issueQuantities('','8'),{entered_gross_quantity:0,issued_quantity:0,remaining_quantity:8});
+ assert.deepEqual(issueQuantities('0','8'),{entered_gross_quantity:0,issued_quantity:0,remaining_quantity:8});
+ assert.equal(issueQuantities('',''),null);
+ assert.equal(grossQuantity({entered_gross_quantity:0,gross_issued_quantity:8,remaining_quantity:8,issued_quantity:0}),0);
  assert.equal(grossQuantity({issued_quantity:7}),7);
- assert.equal(grossQuantity({issued_quantity:7,remaining_quantity:3}),10);
+ assert.equal(grossQuantity({entered_gross_quantity:10,issued_quantity:7,remaining_quantity:3}),10);
 });
 test('whole chicken never includes breasts or weight-based movements',()=>{
  assert.deepEqual(warehouseMaterial('حبة دجاج','حبة',2),{key:'chicken',quantity:2});
@@ -76,4 +80,13 @@ test('all department opening balances count on the next day once, but warehouse 
  assert.deepEqual(departmentOpeningIssues(opening,'2026-12-25','2026-12-29'),[]);
  assert.equal(departmentOpeningIssues(opening,null,'2026-12-29').length,3);
  assert.equal(opening[0].quantity,3);
+});
+
+test('remaining-only row carries to tomorrow without creating a warehouse issue',()=>{
+ const quantities=issueQuantities('', '8');
+ const row={...quantities,issue_date:'2026-12-29',department:'الشاورما',material_name:'الغاز',unit:'لتر'};
+ assert.equal(grossQuantity(row),0);
+ assert.equal(row.issued_quantity,0);
+ assert.equal(carriedMaterialRows([], [row],'2026-12-30','2026-12-30')[0].quantity,8);
+ assert.equal(carriedMaterialRows([], [row],'2026-12-29','2026-12-29').length,0);
 });
