@@ -1,6 +1,6 @@
 import React from 'react';
 import './manufacturing-variance.css';
-import {TrendingDown,TrendingUp} from 'lucide-react';
+import {TrendingDown,TrendingUp,CheckCircle2} from 'lucide-react';
 import {summarizeManufacturingVariance,formatManufacturingVariance} from './manufacturing-variance';
 
 export function VarianceQuantity({value,unit}){
@@ -8,11 +8,12 @@ export function VarianceQuantity({value,unit}){
  return <strong style={{color,whiteSpace:'nowrap'}}><bdi dir="ltr">{formatManufacturingVariance(value)}</bdi> {unit}</strong>;
 }
 export default function ManufacturingVarianceCards({rows,variant='stocktake'}){
- const {deficit,surplus}=summarizeManufacturingVariance(rows);
- const groups=[{label:'أصناف العجز',data:deficit,color:'#b42318',Icon:TrendingDown},{label:'أصناف الزيادة',data:surplus,color:'#167349',Icon:TrendingUp}];
- return <>{groups.map(({label,data,color,Icon})=><article key={label} className={variant==='stocktake'?'stocktake-report-card':undefined}>
-  <small style={{display:'flex',alignItems:'center',gap:6,color}}><Icon size={18}/>{label}</small>
-  {variant==='stocktake'?<h3 style={{color,margin:'8px 0'}}>{data.count} صنف</h3>:<b style={{color}}>{data.count} صنف</b>}
-  {data.quantities.length?<div style={{display:'flex',flexWrap:'wrap',gap:8}}>{data.quantities.map(x=><span key={x.unit} style={{color,background:color+'12',padding:'5px 8px',borderRadius:6,fontSize:13,fontWeight:700,whiteSpace:'nowrap'}}><bdi dir="ltr">{formatManufacturingVariance(x.quantity)}</bdi> {x.unit}</span>)}</div>:<small>لا توجد كميات</small>}
+ const {deficit,surplus,matched}=summarizeManufacturingVariance(rows);
+ const showDepartment=new Set((rows||[]).map(x=>x.department)).size>1;
+ const groups=[{label:'الأصناف المطابقة',data:matched,color:'#374151',Icon:CheckCircle2,isMatched:true},{label:'أصناف العجز',data:deficit,color:'#b42318',Icon:TrendingDown},{label:'أصناف الزيادة',data:surplus,color:'#167349',Icon:TrendingUp}];
+ return <>{groups.map(({label,data,color,Icon,isMatched})=><article key={label} className={(variant==='stocktake'?'stocktake-report-card ':'')+'variance-summary-card'} style={{'--variance-color':color}}>
+  <small className="variance-summary-heading"><Icon size={18}/>{label}</small>
+  {variant==='stocktake'?<h3 className="variance-summary-count">{data.count} صنف</h3>:<b className="variance-summary-count">{data.count} صنف</b>}
+  {data.items.length?<ul className="variance-summary-list" aria-label={label}>{data.items.map((x,i)=><li key={x.department+'¦'+x.name+'¦'+x.unit+'¦'+i}><div className="variance-item-name"><span>{x.name}</span>{showDepartment&&x.department&&<small>{x.department}</small>}</div><span className="variance-item-amount"><bdi dir="ltr">{isMatched?Number(x.quantity||0).toLocaleString('en-US',{maximumFractionDigits:3}):formatManufacturingVariance(x.quantity)}</bdi> {x.unit}</span></li>)}</ul>:<small>لا توجد أصناف</small>}
  </article>)}</>;
 }

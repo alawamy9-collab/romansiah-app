@@ -14,18 +14,21 @@ export function formatManufacturingVariance(value){
  return abs?(n<0?'−':'+')+abs.toLocaleString('en-US',{maximumFractionDigits:3}):'0';
 }
 export function summarizeManufacturingVariance(rows){
- const deficit={count:0,quantities:new Map()},surplus={count:0,quantities:new Map()};
+ const makeGroup=()=>({count:0,quantities:new Map(),items:[]});
+ const deficit=makeGroup(),surplus=makeGroup(),matched=makeGroup();
  for(const row of rows||[]){
   const n=Number(row.difference);
-  if(!Number.isFinite(n)||Math.abs(n)<THRESHOLD)continue;
-  const group=n<0?deficit:surplus;
+  if(!Number.isFinite(n))continue;
+  const group=Math.abs(n)<THRESHOLD?matched:n<0?deficit:surplus;
   const unit=String(row.unit||'').trim()||'وحدة غير محددة';
   // Never combine raw quantities with different units.
   group.count++;
-  group.quantities.set(unit,(group.quantities.get(unit)||0)+n);
+  const quantity=group===matched?Number(row.expected??row.received??row.issued??0):n;
+  group.items.push({name:String(row.name||row.material_name||'—'),department:String(row.department||''),unit,quantity});
+  group.quantities.set(unit,(group.quantities.get(unit)||0)+quantity);
  }
- const finish=group=>({count:group.count,quantities:[...group.quantities].map(([unit,quantity])=>({unit,quantity})).sort((a,b)=>a.unit.localeCompare(b.unit,'ar'))});
- return {deficit:finish(deficit),surplus:finish(surplus)};
+ const finish=group=>({count:group.count,items:group.items,quantities:[...group.quantities].map(([unit,quantity])=>({unit,quantity})).sort((a,b)=>a.unit.localeCompare(b.unit,'ar'))});
+ return {deficit:finish(deficit),surplus:finish(surplus),matched:finish(matched)};
 }
 
 export function manufacturingVarianceRowClass(value){

@@ -2,3 +2,12 @@
 table tbody tr.manufacturing-variance-row.variance-deficit > td{background-color:#fce1df;color:#3d211e}
 table tbody tr.manufacturing-variance-row.variance-surplus > td{background-color:#e1f3e6;color:#193c24}
 table tbody tr.manufacturing-variance-row.variance-matched > td{background-color:#fff;color:#202620}
+
+.variance-summary-card{min-width:0;align-self:start}
+.variance-summary-heading{display:flex;align-items:center;gap:6px;color:var(--variance-color)!important;font-weight:700}
+.variance-summary-card .variance-summary-count{color:var(--variance-color);margin:8px 0}
+.variance-summary-list{list-style:none;padding:0;margin:0;max-height:20rem;overflow-y:auto;overscroll-behavior:contain}
+.variance-summary-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #e7e7e7;font-size:13px}
+.variance-item-name{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.variance-item-name small{font-size:11px;color:#6b7280}
+.variance-item-amount{color:var(--variance-color);text-align:left;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}

@@ -60,7 +60,29 @@ export const hotDrinksItems=[['سكر','جرام'],['شاي','جرام'],['حل�
 export const HOT_DRINK_SALES_UNIT='قلص';
 const hotNames=['شاي أحمر','شاي حليب','بن صافي','بن بالحليب','زنجبيل'];
 const hotKey=name=>catalogKey(name).replace(/[أإآ]/g,'ا');
-export const hotDrinksSales=hotNames.map((product_name,i)=>({id:'hot-drink-standard-'+i,department:hotDrinksAliases[0],product_name,output_quantity:1,output_unit:HOT_DRINK_SALES_UNIT,is_active:true,materials:[],manufacturing_recipe_materials:[]}));
+// Approved quantities per one sold قلص. Unspecified materials have no consumption standard.
+const hotStandardQuantities=[
+ [30,3,0,0,0,1,0,0],
+ [30,3,.2,0,0,1,0,0],
+ [30,0,0,0,9,0,1,0],
+ [30,0,.2,0,10,0,1,0],
+ [30,0,0,10,0,1,1,0]
+];
+export const hotDrinksSales=hotNames.map((product_name,i)=>{
+ const materials=hotDrinksItems.slice(0,8).map(([material_name,standard_unit],j)=>({material_name,standard_unit,standard_quantity:hotStandardQuantities[i][j]})).filter(x=>x.standard_quantity>0);
+ return {id:'hot-drink-standard-'+i,department:hotDrinksAliases[0],product_name,output_quantity:1,output_unit:HOT_DRINK_SALES_UNIT,is_active:true,materials,manufacturing_recipe_materials:materials};
+});
+export const HOT_DRINK_DAILY_GAS=2;
+export function canonicalHotDrinksMaterial(department,name,unit){
+ if(!isHotDrinksDepartment(department))return {name,unit};
+ const key=catalogKey(name).replace(/ة/g,'ه').replace(/^(?:ال)(?=سكر|شاي|حليب|زنجبيل|بن|غاز)/,'');
+ const row=hotDrinksItems.find(([n])=>catalogKey(n).replace(/ة/g,'ه').replace(/^(?:ال)(?=سكر|شاي|حليب|زنجبيل|بن|غاز)/,'')===key);
+ if(!row)return {name,unit};
+ const [canonical,expectedUnit]=row;
+ const u=catalogKey(unit).replace(/ة/g,'ه');
+ const compatible=expectedUnit==='حبة'?['حبه','عدد','حبات','قطعه',''].includes(u):expectedUnit==='علبة'?['علبه','علب',''].includes(u):expectedUnit==='لتر'?['لتر','لترات',''].includes(u):['جرام','غرام','جم','g',''].includes(u);
+ return {name:canonical,unit:compatible?expectedUnit:unit};
+}
 export function departmentProductName(department,name){
  const key=catalogKey(name);
  if(isHotDrinksDepartment(department))return hotNames.find(x=>hotKey(x)===hotKey(name))||name;
@@ -88,7 +110,8 @@ export function correctedDepartmentRecipes(recipes=[],department=''){
  if(!department||isHotDrinksDepartment(department)){
   for(const r of hotDrinksSales){
    const key=hotDrinksAliases[0]+'¦'+catalogKey(r.product_name);
-   if(!map.has(key))map.set(key,r);
+   const old=map.get(key);
+   map.set(key,{...old,...r,id:old?.id||r.id});
   }
  }
  return [...map.values()];
