@@ -1,0 +1,67 @@
+// Convert POS portions into the already approved recipe unit, without editing recipes.
+const clean=s=>String(s??'').normalize('NFKC').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/⁄/g,'/').replace(/\s+/g,' ').trim();
+const aliquots=[
+ ['(?:ثلاث[هة]? ارباع|ثلاث ارباع|3\\s*/\\s*4|0[.,٫]75)',.75],
+ ['(?:نصف|نص|1\\s*/\\s*2|0[.,٫]5)',.5],
+ ['(?:ربع|1\\s*/\\s*4|0[.,٫]25)',.25],
+ ['(?:كامل[ه]?|واحد[ه]?)',1],
+ ['(?:نفرين|حبتين|دجاجتين)',2],
+ ['(?:نفر ونص|نفر ونصف|حبه ونص|حبه ونصف)',1.5],
+];
+const fractionPattern=aliquots.map(([p])=>p).join('|');
+const measurePattern='(?:نفر|حبه|دجاجه|دجاج|وجبه|وحده بيع)';
+function portionToken(text){
+ for(const [p,v] of aliquots)if(new RegExp('^'+p+'$').test(text))return v;
+ return null;
+}
+function measureFamily(text){
+ if(/^(نفر|نفرين)$/.test(text))return 'serving';
+ if(/^(حبه|حبتين|دجاج|دجاجه|دجاجتين)$/.test(text))return 'chicken';
+ return '';
+}
+function parseMeasure(value){
+ const u=clean(value);
+ if(!u)return {fraction:null,family:'',known:true};
+ if(u==='نفر ونص'||u==='نفر ونصف')return {fraction:1.5,family:'serving',known:true};
+ if(u==='حبه ونص'||u==='حبه ونصف')return {fraction:1.5,family:'chicken',known:true};
+ const m=u.match(new RegExp('^('+fractionPattern+')(?:\\s*('+measurePattern+'))?$'));
+ if(m)return {fraction:portionToken(m[1]),family:measureFamily(m[2]||m[1]),known:true};
+ const reversed=u.match(new RegExp('^('+measurePattern+')\\s+('+fractionPattern+')$'));
+ if(reversed)return {fraction:portionToken(reversed[2]),family:measureFamily(reversed[1]),known:true};
+ if(new RegExp('^'+measurePattern+'$').test(u))return {fraction:null,family:measureFamily(u),known:true};
+ return {fraction:null,family:'',known:false};
+}
+function portionName(value){
+ const n=clean(value);
+ // Leave meaningful "دجاج" in product names: it is not just a unit label here.
+ const first=n.match(new RegExp('^('+fractionPattern+')(?:\\s+(نفر|حبه|وجبه))?\\s+(.+)$'));
+ if(first)return {name:first[3],fraction:portionToken(first[1]),family:measureFamily(first[2]||first[1])};
+ const last=n.match(new RegExp('^(.+?)\\s+('+fractionPattern+')(?:\\s+(نفر|حبه|وجبه))?$'));
+ if(last)return {name:last[1],fraction:portionToken(last[2]),family:measureFamily(last[3]||last[2])};
+ const label=n.match(/^(?:نفر|حبه)\s+(.+)$|^(.+?)\s+(?:نفر|حبه)$/);
+ if(label)return {name:label[1]||label[2],fraction:null,family:measureFamily(n.startsWith('نفر ')||n.endsWith(' نفر')?'نفر':'حبه')};
+ return {name:n,fraction:null,family:''};
+}
+export function salesPortion(row,item){
+ const dept=clean(item.department),product=clean(item.product_name),baseUnit=clean(item.unit);
+ const broast=dept==='البروست'&&product==='ربع بروست مع التوابع';
+ const grill=dept==='الشوايه'&&(product==='دجاج شوايه'||product==='دجاج الشوايه');
+ const chicken=dept==='المضغوط'&&product==='دجاج مضغوط'&&baseUnit==='حبه';
+ const serving=['الرز الابيض','المضغوط','المشكلات والملوخيه'].includes(dept)&&baseUnit==='نفر';
+ if(!broast&&!grill&&!chicken&&!serving)return {name:row.name,product:item.product_name,factor:1,error:''};
+ const original=portionName(row.name),base=portionName(item.product_name),unit=parseMeasure(row.unit);
+ const family=serving?'serving':'chicken';
+ let name=original.name,canonical=base.name;
+ if(broast&&['بروست','البروست','بروست مع التوابع','البروست مع التوابع'].includes(name))name=canonical;
+ if(grill&&['دجاج','الدجاج','شوايه','الشوايه','دجاج شوايه','دجاج الشوايه','شوايه دجاج'].includes(name))name=canonical;
+ if(dept==='المشكلات والملوخيه'&&canonical==='مشكل'&&name==='مشكل عادي')name=canonical;
+ const baseline=broast?0.25:(base.fraction??1);
+ let error='';
+ if(!unit.known&&clean(row.unit)!==baseUnit)error='وحدة البيع غير معروفة لهذا المعيار؛ راجع الوحدة';
+ if((unit.family&&unit.family!==family)||(original.family&&original.family!==family))error='وحدة البيع لا تتوافق مع وحدة معيار الصنف';
+ if(unit.fraction!==null&&original.fraction!==null&&unit.fraction!==original.fraction)error='الجزء المكتوب في اسم الصنف يختلف عن وحدة البيع';
+ // A generic unit such as "وجبة" describes the count, not the fraction of a chicken.
+ const soldFraction=unit.fraction??original.fraction??baseline;
+ if(broast&&unit.fraction===null&&original.fraction===null&&unit.family==='chicken')error='حدد جزء البروست المباع (ربع أو نصف أو كامل)';
+ return {name,product:canonical,factor:soldFraction/baseline,error};
+}

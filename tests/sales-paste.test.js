@@ -73,3 +73,34 @@ test('exact name wins, ambiguous minor typos require a choice, department filter
  const chosen=matchSalesPaste(parseSalesPaste('فاصولي\t5'),c,'',{1:'المحروقات\0فاصوليا'})[0];assert.equal(chosen.selected.product_name,'فاصوليا');
  assert.ok(matchSalesPaste(parseSalesPaste('شورما عربي أبو 500\t3'),c,'المحروقات')[0].error);
 });
+
+const portionCatalog=buildPasteCatalog(['البروست','الشوايه','الرز الأبيض','المضغوط','المشكلات والملوخية'],[
+ recipe('البروست','ربع بروست مع التوابع','وجبة'),
+ recipe('الشواية','دجاج شوايه','وحدة بيع'),
+ {...recipe('الرز الأبيض','رز أبيض','نفر'),output_quantity:5.5},
+ {...recipe('المضغوط','رز مضغوط','نفر'),output_quantity:5.5},
+ recipe('المضغوط','دجاج مضغوط','حبة'),
+ {...recipe('المشكلات والملوخية','مشكل','نفر'),output_quantity:3.5},
+ {...recipe('المشكلات والملوخية','ملوخية','نفر'),output_quantity:2},
+]);
+function portionRows(lines){return matchSalesPaste(parseSalesPaste('مجموعة الصنف\tالصنف\tالوحدة\tالكمية الفعلية\n'+lines.join('\n')),portionCatalog);}
+test('broast quarter plate is the standard, half and whole are multiples of it',()=>{
+ const rows=portionRows(['البروست\tربع بروست مع التوابع\tوجبة\t10','البروست\tبروست\tربع\t4','البروست\tنص بروست مع التوابع\tوجبة\t3','البروست\tبروست مع التوابع\tكامل\t2']);
+ assert.ok(rows.every(r=>!r.error),JSON.stringify(rows));
+ assert.deepEqual(rows.map(r=>r.standardQuantity),[10,4,6,8]);
+ const payload=salesPastePayload(rows,[],profile,date);assert.equal(payload.length,1);assert.equal(payload[0].quantity,28);assert.equal(payload[0].unit,'وجبة');
+});
+test('grill quarter is a quarter of the whole and rice half serving is half a serving',()=>{
+ const rows=portionRows(['الشوايه\tدجاج شوايه\tربع\t20','الشوايه\tنصف دجاج شوايه\tوحدة بيع\t3','الرز الأبيض\tرز أبيض\tنص نفر\t11','المضغوط\tنص نفر رز مضغوط\tنفر\t8','المشكلات والملوخية\tملوخية\tنصف نفر\t5']);
+ assert.ok(rows.every(r=>!r.error),JSON.stringify(rows));
+ assert.deepEqual(rows.map(r=>r.standardQuantity),[5,1.5,5.5,4,2.5]);
+ const payload=salesPastePayload(rows,[],profile,date);assert.equal(payload[0].quantity,6.5);
+});
+test('fractional names and units do not silently disagree or change a recipe variant',()=>{
+ const rows=portionRows(['البروست\tربع بروست مع التوابع\tنص\t2','البروست\tربع بروست بدون التوابع\tربع\t2','المضغوط\tدجاج مضغوط\tنص نفر\t2','الرز الأبيض\tرز أبيض\tكرتون\t2','المشكلات والملوخية\tمشكل فرن\tنص نفر\t2']);
+ assert.ok(rows.every(r=>r.error),JSON.stringify(rows));
+});
+test('no conversion of unrelated sections or explicit half-serving recipes',()=>{
+ const rows=matchSalesPaste(parseSalesPaste('الصنف\tالوحدة\tالكمية الفعلية\nنص نفر ثوم\tنص نفر\t4'),catalog,'الإضافات والنكهات');
+ assert.equal(rows[0].standardQuantity,4);assert.equal(rows[0].portionFactor,1);
+});

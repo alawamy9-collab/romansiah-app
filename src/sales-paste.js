@@ -1,3 +1,4 @@
+import {salesPortion} from './sales-portion.js';
 import {departmentReportName,departmentNames,departmentStorageName,departmentProductName,correctedDepartmentRecipes,isAddonsDepartment,isColdDrinksDepartment,flavorAddonSales,coldDrinksSales} from './manufacturing-departments.js';
 import {isFalafelDepartment,falafelRecipeCatalog,falafelProductKey} from './manufacturing-standards.js';
 
@@ -112,10 +113,15 @@ export function matchSalesPaste(rows,catalog,scope='',choices={}){
  return rows.map(row=>{
   const dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>salesPasteKey(d)===salesPasteKey(row.department)))?.department;
   const eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
+  const portions=new Map(eligible.map(c=>[candidateKey(c),salesPortion(row,c)]));
   let candidates=eligible.filter(c=>nameKey(c.department,c.product_name)===nameKey(c.department,row.name));
   let matchType='exact';
   if(!candidates.length&&row.name&&!row.error){
-   const ranked=eligible.map(c=>({c,similarity:nameSimilarity(c.department,row.name,c.product_name)})).filter(x=>x.similarity);
+   candidates=eligible.filter(c=>{const p=portions.get(candidateKey(c));return nameKey(c.department,p.name)===nameKey(c.department,p.product)});
+   if(candidates.length)matchType='portion';
+  }
+  if(!candidates.length&&row.name&&!row.error){
+   const ranked=eligible.map(c=>{const p=portions.get(candidateKey(c));return {c,similarity:nameSimilarity(c.department,p.name,p.product)}}).filter(x=>x.similarity);
    const formats=ranked.filter(x=>x.similarity.tier==='format');
    const chosen=formats.length?formats:ranked;
    candidates=chosen.sort((a,b)=>a.similarity.distance-b.similarity.distance).map(x=>x.c);
@@ -123,7 +129,9 @@ export function matchSalesPaste(rows,catalog,scope='',choices={}){
   }
   // When several catalog items match, make the user choose instead of guessing.
   const selected=candidates.length===1?candidates[0]:candidates.find(c=>candidateKey(c)===choices[row.id]);
-  return {...row,candidates,selected,matchType:selected?matchType:null,error:row.error||(selected?'':candidates.length?'حدد الصنف والقسم الصحيح':'الصنف غير موجود في قائمة المبيعات المحددة')};
+  const conversion=selected?portions.get(candidateKey(selected)):null;
+  const standardQuantity=conversion&&row.quantity!==null?row.quantity*conversion.factor:null;
+  return {...row,candidates,selected,matchType:selected?matchType:null,standardQuantity,portionFactor:conversion?.factor??1,error:row.error||conversion?.error||(selected?'':candidates.length?'حدد الصنف والقسم الصحيح':'الصنف غير موجود في قائمة المبيعات المحددة')};
  });
 }
 export function salesPastePayload(matched,existing,profile,date){
@@ -132,10 +140,12 @@ export function salesPastePayload(matched,existing,profile,date){
   if(row.error||!row.selected)throw Error('راجع جميع الأسطر قبل الحفظ');
   const item=row.selected,key=item.department+'\0'+item.product_name;
   const current=grouped.get(key);
-  if(current){current.quantity+=row.quantity;continue;}
+  const quantity=row.standardQuantity??row.quantity;
+  if(!Number.isFinite(quantity)||quantity<0)throw Error('الكمية المحولة غير صحيحة');
+  if(current){current.quantity+=quantity;continue;}
   const old=existing.filter(x=>x.source_kind==='manual'&&x.sale_date===date&&departmentNames(item.department).includes(x.department)&&nameKey(item.department,x.product_name)===nameKey(item.department,item.product_name));
   if(old.length>1)throw Error('يوجد أكثر من سجل سابق للصنف '+item.product_name+' في '+item.department+'؛ راجع البيان أولاً');
-  grouped.set(key,{branch_id:profile.branch_id,created_by:profile.id,sale_date:date,department:old[0]?.department||departmentStorageName(item.department),product_name:old[0]?.product_name||item.product_name,unit:item.unit,quantity:row.quantity,source_kind:'manual'});
+  grouped.set(key,{branch_id:profile.branch_id,created_by:profile.id,sale_date:date,department:old[0]?.department||departmentStorageName(item.department),product_name:old[0]?.product_name||item.product_name,unit:item.unit,quantity,source_kind:'manual'});
  }
  const payload=[...grouped.values()].filter(p=>{
   if(p.quantity!==0)return true;
