@@ -101,3 +101,23 @@ test('white and pressure rice portion aliases use the base serving instead of mi
  const [different]=match(['الأرز الأبيض\tرز أبيض مع دجاج\tنفر\t12']);
  assert.equal(different.newItem,true);
 });
+test('the exact supplied plain pressure chicken report maps all three units, prices and total correctly',()=>{
+ const rows=matchSalesPaste(parseSalesPaste('الاجمالي\tسعر التجزئة\tالكمية الفعلية\tكمية المردود\tكمية البيع\tالوحدة\tالصنف\tمجموعة الصنف\n2000\t2000\t1\t0\t1\tحبه\tدجاج مضغوط ساده\tالمضغوط\n14000\t500\t28\t0\t28\tربع\tدجاج مضغوط ساده\tالمضغوط\n11000\t1000\t11\t0\t11\tنص\tدجاج مضغوط ساده\tالمضغوط'),catalog,'',{}, {allowNew:true});
+ assert.ok(rows.every(r=>!r.error&&r.selected?.has_standard&&r.selected.product_name==='دجاج مضغوط'),JSON.stringify(rows));
+ assert.deepEqual(rows.map(r=>r.standardQuantity),[1,7,5.5]);
+ const payload=buildPosImport(rows,[],'','2026-12-31');
+ assert.equal(payload.reduce((n,r)=>n+r.mapped_quantity,0),13.5);
+ assert.equal(payload.reduce((n,r)=>n+r.line_total,0),27000);
+});
+test('plain grill and rice aliases match; different combinations are not silently collapsed',()=>{
+ for(const [line,expected] of [
+ ['الشوايه\tدجاج شوايه ساده\tربع\t10',2.5],
+ ['المضغوط\tدجاج مضغوط بدون رز\tنص\t10',5],
+ ['المضغوط\tرز مضغوط ساده\tنص نفر\t10',5],
+ ['الرز الأبيض\tرز أبيض سادة\tنفر\t10',10],
+ ]){
+  const [r]=match([line]);assert.equal(r.selected?.has_standard,true,JSON.stringify(r));assert.equal(r.standardQuantity,expected);assert.equal(r.error,'');
+ }
+ const [different]=match(['المضغوط\tدجاج مضغوط سادة مع رز\tحبة\t10']);
+ assert.equal(different.newItem,true);
+});

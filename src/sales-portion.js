@@ -124,7 +124,7 @@ export function salesPortion(row,item){
  const rice=serving&&['رز مضغوط','رز ابيض'].includes(servingProductKey(product));
  // POS rice descriptions can include parenthesized serving sizes and takeaway labels.
  // These do not alter the approved rice recipe; meaningful ingredients still do.
- const riceName=rice?clean(row.name).replace(/[()（）\[\]–—-]/g,' ').replace(/(?:^| )(?:سفري|محلي)(?= |$)/g,' ').replace(/\s+/g,' ').trim():row.name;
+ const riceName=rice?clean(row.name).replace(/[()（）\[\]–—-]/g,' ').replace(/(?:^| )(?:سفري|محلي|ساده|بدون دجاج)(?= |$)/g,' ').replace(/\s+/g,' ').trim():row.name;
  let original=portionName(riceName);
  // Some POS reports label the product only as 'ربع حبة' or 'نصف حبة'.
  const bare=parseMeasure(riceName);
