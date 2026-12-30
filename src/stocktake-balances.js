@@ -40,7 +40,8 @@ export function warehouseHistory(saved,issues,openingBalances,from,to){
  const issueMap=new Map(),seedMap=new Map();
  for(const row of saved){if(row.report_date<=to)dates.add(row.report_date)}
  for(const row of issues){
-  const m=warehouseMaterial(row.material_name,row.unit,row.entered_gross_quantity??row.issued_quantity);
+  if(row.department==='المخزون'||row.opening_balance)continue;
+  const m=warehouseMaterial(row.material_name,row.unit,grossQuantity(row));
   if(!m||row.issue_date>to)continue;
   dates.add(row.issue_date);
   const key=row.issue_date+'|'+m.key;
