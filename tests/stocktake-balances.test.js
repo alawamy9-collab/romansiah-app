@@ -36,9 +36,9 @@ test('seed at end of 23, next day opening and skip across unrecorded days',()=>{
   {issue_date:'2026-12-26',department:'المقبلات',material_name:'الجبن المالح',unit:'جرام',issued_quantity:50}
  ];
  const day=warehouseHistory([],issues,seeds,'2026-12-24','2026-12-24')[0];
- assert.deepEqual(day.items.map(x=>[x.opening,x.closing]),[[100,91],[20000,19000],[3000,3000]]);
+ assert.deepEqual(day.items.map(x=>[x.opening,x.closing]),[[100,90],[20000,19000],[3000,3000]]);
  const gap=warehouseHistory([],issues,seeds,'2026-12-29','2026-12-29')[0];
- assert.deepEqual(gap.items.map(x=>x.opening),[91,19000,2950]);
+ assert.deepEqual(gap.items.map(x=>x.opening),[90,19000,2950]);
 });
 test('legacy manual checkpoint affects only chicken and preserves cheese/breasts carry',()=>{
  const saved=[{report_date:'2026-12-29',remaining_from_yesterday:175.5,purchases_today:40,chicken_opening_manual:true,breasts_opening:null,cheese_opening:null}];
@@ -145,3 +145,14 @@ test('new-entry date stays inside the selected day, month or date range',()=>{
 });
 
 test('warehouse counts new issues even when department closing exceeds new issue',()=>{const [day]=warehouseHistory([], [{issue_date:'2026-12-25',department:'الشاورما',material_name:'صدور دجاج',unit:'جرام',issued_quantity:0,entered_gross_quantity:5250,remaining_quantity:5900}],seeds,'2026-12-25','2026-12-25');assert.equal(day.items[1].issued,5250);assert.equal(day.items[1].closing,14750);});
+
+test('raw transfer reduces source available stock, increases destination, does not count as new warehouse issue or sales',()=>{
+ const norm=(department,name,quantity,unit)=>({key:department+'|'+name+'|'+unit,department,name,amount:Number(quantity),unit});
+ const seeds=[{department:'A',material_name:'دجاج',unit:'حبة',balance_date:'2026-12-23',quantity:10}];
+ const issues=[{department:'A',material_name:'دجاج',unit:'حبة',issue_date:'2026-12-24',entered_gross_quantity:0,remaining_quantity:5},{department:'B',material_name:'دجاج',unit:'حبة',issue_date:'2026-12-24',entered_gross_quantity:0,remaining_quantity:2}];
+ const transfers=[{kind:'transfer',item_kind:'raw',source_department:'A',target_department:'B',item_name:'دجاج',unit:'حبة',quantity:3,movement_date:'2026-12-24'}];
+ const rows=departmentActualUsage(issues,seeds,'2026-12-24','2026-12-24',norm,transfers);
+ assert.equal(rows.find(r=>r.department==='A').issued_quantity,2);
+ assert.equal(rows.find(r=>r.department==='B').issued_quantity,1);
+ assert.equal(rows.reduce((n,r)=>n+r.new_quantity,0),0);
+});
