@@ -84,3 +84,20 @@ test('grill POS group aliases, parenthesized portions and unknown group with exp
  const [other]=match(['الشوايه\tشاورما دجاج\tحبة\t10']);
  assert.equal(other.newItem,true);
 });
+test('white and pressure rice portion aliases use the base serving instead of missing standards',()=>{
+ for(const [group,name,unit,expected,department] of [
+ ['الرز المضغوط','رز مضغوط (نص نفر)','نفر',6,'المضغوط'],
+ ['الأرز الأبيض','رز أبيض (نصف نفر)','نفر',6,'الرز الأبيض'],
+ ['رز','نص نفر رز أبيض','نفر',6,'الرز الأبيض'],
+ ['المضغوط','رز مضغوط','نص نفر',6,'المضغوط'],
+ ['الأرز الأبيض','نصف نفر','نفر',6,'الرز الأبيض'],
+ ['الرز الأبيض','رز أبيض سفري','نفر',12,'الرز الأبيض'],
+ ['الرز الأبيض','رز أبيض (نص نفر) سفري','صحن',6,'الرز الأبيض'],
+ ['الأرز المضغوط','أرز مضغوط','نفر',12,'المضغوط'],
+ ]){
+  const [r]=match([group+'\t'+name+'\t'+unit+'\t12']);
+  assert.equal(r.error,'',JSON.stringify(r));assert.equal(r.selected?.department,department,JSON.stringify(r));assert.equal(r.selected?.has_standard,true);assert.equal(r.standardQuantity,expected);
+ }
+ const [different]=match(['الأرز الأبيض\tرز أبيض مع دجاج\tنفر\t12']);
+ assert.equal(different.newItem,true);
+});

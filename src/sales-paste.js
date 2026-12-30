@@ -140,13 +140,14 @@ function groupKey(value){
 export function matchSalesPaste(rows,catalog,scope='',choices={},options={}){
  return rows.map(row=>{
   let dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>groupKey(d)===groupKey(row.department)))?.department;
-  // If the copied group is unknown, a clearly named chicken product can identify its own section.
+  // If the copied group is unknown, a clearly named chicken or rice product can identify its own section.
   // Never infer from generic 'دجاج' alone or override a recognized, different department.
   const n=salesPasteKey(row.name);
   if(!dept&&row.department){
    const explicitlyGrill=/(?:^|\s|\()(?:(?:ال)?شوايه)(?:$|\s|\))/.test(n);
    const explicitlyPressure=/(?:^|\s|\()(?:(?:ال)?مضغوط)(?:$|\s|\))/.test(n);
-   const hint=explicitlyGrill&&!explicitlyPressure?'الشوايه':explicitlyPressure&&!explicitlyGrill?'المضغوط':'';
+   const explicitlyWhiteRice=/(?:^|\s|\()(?:ال)?(?:رز|ارز)\s+(?:ال)?ابيض(?:$|\s|\))/.test(n);
+   const hint=explicitlyGrill&&!explicitlyPressure?'الشوايه':explicitlyPressure&&!explicitlyGrill?'المضغوط':explicitlyWhiteRice&&!explicitlyPressure&&!explicitlyGrill?'الرز الأبيض':'';
    if(hint){
     const matches=catalog.filter(c=>departmentReportName(c.department)===hint&&c.has_standard&&(!scope||c.department===scope)&&(()=>{
      const p=salesPortion(row,c);

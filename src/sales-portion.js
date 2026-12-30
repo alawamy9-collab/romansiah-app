@@ -121,9 +121,14 @@ export function salesPortion(row,item){
  const chicken=dept==='المضغوط'&&product==='دجاج مضغوط'&&baseUnit==='حبه';
  const serving=['الرز الابيض','المضغوط','المشكلات والملوخيه'].includes(dept)&&baseUnit==='نفر';
  if(!broast&&!grill&&!chicken&&!serving)return {name:row.name,product:item.product_name,factor:1,error:''};
- let original=portionName(row.name);
+ const rice=serving&&['رز مضغوط','رز ابيض'].includes(servingProductKey(product));
+ // POS rice descriptions can include parenthesized serving sizes and takeaway labels.
+ // These do not alter the approved rice recipe; meaningful ingredients still do.
+ const riceName=rice?clean(row.name).replace(/[()（）\[\]–—-]/g,' ').replace(/(?:^| )(?:سفري|محلي)(?= |$)/g,' ').replace(/\s+/g,' ').trim():row.name;
+ let original=portionName(riceName);
  // Some POS reports label the product only as 'ربع حبة' or 'نصف حبة'.
- const bare=parseMeasure(row.name);
+ const bare=parseMeasure(riceName);
+ if(rice&&bare.family==='serving')original={name:product,fraction:bare.fraction,family:'serving'};
  const namedChicken=(grill||chicken)?chickenPortionProduct(item.department,row.name):null;
  // Explicit quarter/half in the product name is authoritative even if the POS uses a generic count unit.
  if(namedChicken)original={name:product,fraction:namedChicken.factor===1?original.fraction:namedChicken.factor,family:'chicken'};
@@ -131,6 +136,7 @@ export function salesPortion(row,item){
  const base=portionName(item.product_name);
  let unit=parseMeasure(row.unit);
  if((grill||chicken)&&(/^(?:عدد|قطعه|صحن|وحده|حبات)$/.test(clean(row.unit))||(original.fraction!==null&&unit.family==='serving'&&unit.fraction===null)))unit={fraction:null,family:'',known:true};
+ if(rice&&/^(?:عدد|صحن|وحده|وجبه)$/.test(clean(row.unit)))unit={fraction:null,family:'',known:true};
  let componentConflict=false;
  if(dept==='المشكلات والملوخيه'&&clean(row.name).includes(' مع ')){
   const parts=clean(row.name).split(' مع ');
