@@ -66,13 +66,64 @@ export function parseSalesPaste(text){
  }
  return results;
 }
+// Name matching only: the stored catalog item and its unit always remain authoritative.
+const candidateKey=c=>c.department+'\0'+c.product_name;
+const uniqueCandidates=items=>[...new Map(items.map(c=>[candidateKey(c),c])).values()];
+const wordsForName=name=>name.replace(/[\p{P}\p{S}]/gu,' ').replace(/([0-9])([^0-9\s])/g,'$1 $2').replace(/([^0-9\s])([0-9])/g,'$1 $2').split(/\s+/).filter(Boolean).map(w=>w.startsWith('ال')&&w.length>=5?w.slice(2):w);
+const numeralSignature=name=>(name.match(/\d+(?:[.,٫]\d+)?/g)||[]).map(n=>n.replace('٫','.')).join('|');
+// These words distinguish portion sizes, ingredients, preparation and sale variants.
+// A missing or changed qualifier is not a spelling correction.
+const protectedWords=new Set(['مع','بدون','بلا','نص','نصف','ربع','ثلث','كامل','دبل','دوبل','سنجل','مفرد','عادي','عربي','صاروخ','كبير','كبيره','صغير','صغيره','وسط','متوسط','لارج','ميني','ماكس','خاص','حار','بارد','ساخن','احمر','اخضر','ابيض','اسود','صافي','حليب','بالحليب','جبن','جبنه','بيض','مالح','دجاج','لحم','سمك','كبده','تونه','حبه','نفر','صحن','سندوتش','سندويتش','سفري','محلي','كرتون','كيس','علبه','كيلو','جرام','لتر','قلص']);
+const protectedSignature=words=>words.filter(w=>protectedWords.has(w)).sort().join('|');
+// Optimal string alignment: counts a swapped pair of adjacent letters as one typo.
+function editDistance(a,b){
+ const d=Array.from({length:a.length+1},()=>Array(b.length+1).fill(0));
+ for(let i=0;i<=a.length;i++)d[i][0]=i;
+ for(let j=0;j<=b.length;j++)d[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+  d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+ }
+ return d[a.length][b.length];
+}
+function nameSimilarity(department,input,product){
+ const a=nameKey(department,input),b=nameKey(department,product);
+ if(!a||!b||numeralSignature(a)!==numeralSignature(b))return null;
+ const aw=wordsForName(a),bw=wordsForName(b),ac=aw.join(''),bc=bw.join('');
+ if(!ac||!bc)return null;
+ // Spaces, harmless punctuation and definite articles can differ.
+ if(ac===bc)return {tier:'format',distance:0};
+ if(aw.length!==bw.length||protectedSignature(aw)!==protectedSignature(bw))return null;
+ const length=Math.max(ac.length,bc.length);
+ if(length<5||length>200)return null;
+ const budget=length>=14?2:1;
+ if(Math.abs(ac.length-bc.length)>budget)return null;
+ // Whole-word changes are never hidden by a long matching product name.
+ let changed=0;
+ for(let i=0;i<aw.length;i++){
+  if(aw[i]===bw[i])continue;
+  if(Math.max(aw[i].length,bw[i].length)<4||editDistance(aw[i],bw[i])>1)return null;
+  changed++;
+ }
+ const distance=editDistance(ac,bc);
+ return changed<=budget&&distance<=budget&&distance/length<=0.20?{tier:'approximate',distance}:null;
+}
 export function matchSalesPaste(rows,catalog,scope='',choices={}){
  return rows.map(row=>{
   const dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>salesPasteKey(d)===salesPasteKey(row.department)))?.department;
-  const candidates=catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)&&nameKey(c.department,c.product_name)===nameKey(c.department,row.name));
-  const unique=[...new Map(candidates.map(c=>[c.department+'\0'+c.product_name,c])).values()];
-  const selected=unique.length===1?unique[0]:unique.find(c=>c.department+'\0'+c.product_name===choices[row.id]);
-  return {...row,candidates:unique,selected,error:row.error||(selected?'':unique.length?'حدد الصنف والقسم الصحيح':'الصنف غير موجود في قائمة المبيعات المحددة')};
+  const eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
+  let candidates=eligible.filter(c=>nameKey(c.department,c.product_name)===nameKey(c.department,row.name));
+  let matchType='exact';
+  if(!candidates.length&&row.name&&!row.error){
+   const ranked=eligible.map(c=>({c,similarity:nameSimilarity(c.department,row.name,c.product_name)})).filter(x=>x.similarity);
+   const formats=ranked.filter(x=>x.similarity.tier==='format');
+   const chosen=formats.length?formats:ranked;
+   candidates=chosen.sort((a,b)=>a.similarity.distance-b.similarity.distance).map(x=>x.c);
+   matchType=formats.length?'format':'approximate';
+  }
+  // When several catalog items match, make the user choose instead of guessing.
+  const selected=candidates.length===1?candidates[0]:candidates.find(c=>candidateKey(c)===choices[row.id]);
+  return {...row,candidates,selected,matchType:selected?matchType:null,error:row.error||(selected?'':candidates.length?'حدد الصنف والقسم الصحيح':'الصنف غير موجود في قائمة المبيعات المحددة')};
  });
 }
 export function salesPastePayload(matched,existing,profile,date){

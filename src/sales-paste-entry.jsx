@@ -25,6 +25,7 @@ export default function SalesPasteEntry({profile,department,departments,date,bus
  },[profile.branch_id]);
  const matched=useMemo(()=>matchSalesPaste(parseSalesPaste(paste),catalog,scope,choices),[paste,catalog,scope,choices]);
  const invalid=matched.filter(r=>r.error).length;
+ const approximate=matched.filter(r=>!r.error&&r.matchType!=='exact').length;
  async function save(){
   if(saving.current||busy||loading||error||!date||!matched.length||invalid)return;
   saving.current=true;setBusy(true);Notice('');
@@ -47,11 +48,12 @@ export default function SalesPasteEntry({profile,department,departments,date,bus
   <label style={{display:'grid',gap:8}}>الصق أصناف المبيعات وكميات البيع
    <textarea aria-label="أصناف المبيعات وكميات البيع" rows={7} value={paste} disabled={busy||loading||!!error} onChange={e=>{Paste(e.target.value);Choices({});Notice('')}} placeholder={'الصق تقرير المبيعات كاملاً، حتى لو بدأ بالإجمالي وانتهى بمجموعة الصنف.\nمثال (الجدول المعكوس):\n9500\t500\t19\t0\t19\tسندوتش\tشاورما عربي أبو 500\tالشاورما'} style={{width:'100%',resize:'vertical',padding:12,border:'1px solid #d8ded9',borderRadius:12,font:'inherit'}}/>
   </label>
-  <p className="auto-note">يدعم التقرير الكامل بالترتيبين: المجموعة أولاً أو الإجمالي أولاً، ويعتمد الكمية الفعلية ويتجاهل الأسعار والإجماليات. تُجمّع الأسطر المكررة، وتُستبدل الكمية اليومية السابقة بعد التأكيد.</p>
+  <p className="auto-note">يدعم التقرير الكامل بالترتيبين: المجموعة أولاً أو الإجمالي أولاً، ويعتمد الكمية الفعلية ويتجاهل الأسعار والإجماليات. تُجمّع الأسطر المكررة، وتُستبدل الكمية اليومية السابقة بعد التأكيد. تُقبل الاختلافات الإملائية البسيطة وتظهر المطابقة التقريبية للمراجعة؛ الاختلافات الكبيرة أو النتائج المتعددة تحتاج اختياراً يدوياً.</p>
+  {approximate>0&&<p className="auto-note" role="status">{approximate} صنف مطابق تقريبياً — راجع الأسماء المقابلة قبل الحفظ.</p>}
   {loading&&<p role="status">جارٍ تحميل أصناف المبيعات...</p>}{error&&<p className="alert" role="alert">{error}</p>}
   {matched.length>0&&<><h3>معاينة قبل الحفظ — {matched.length-invalid} مطابق / {invalid} يحتاج مراجعة</h3>
    <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>السطر</th><th>الصنف المنسوخ</th><th>القسم والصنف المطابق</th><th>كمية المبيعات الفعلية</th><th>الوحدة</th><th>الحالة</th></tr></thead><tbody>
-    {matched.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.name}</td><td>{r.candidates.length>1?<select aria-label={'مطابقة السطر '+r.id} disabled={busy} value={r.selected?r.selected.department+'\0'+r.selected.product_name:''} onChange={e=>Choices(old=>({...old,[r.id]:e.target.value}))}><option value="">اختر المطابقة</option>{r.candidates.map(c=><option key={c.department+'\0'+c.product_name} value={c.department+'\0'+c.product_name}>{c.department} — {c.product_name}</option>)}</select>:r.selected?r.selected.department+' — '+r.selected.product_name:'—'}</td><td>{r.quantity??'—'}</td><td>{r.selected?.unit||'—'}</td><td style={{color:r.error?'#a52b2b':'#16633c'}}>{r.error||(r.quantity===0?'صفر — لا تسجل مبيعات جديدة':'مطابق')}</td></tr>)}
+    {matched.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.name}</td><td>{r.candidates.length>1?<select aria-label={'مطابقة السطر '+r.id} disabled={busy} value={r.selected?r.selected.department+'\0'+r.selected.product_name:''} onChange={e=>Choices(old=>({...old,[r.id]:e.target.value}))}><option value="">اختر المطابقة</option>{r.candidates.map(c=><option key={c.department+'\0'+c.product_name} value={c.department+'\0'+c.product_name}>{c.department} — {c.product_name}</option>)}</select>:r.selected?r.selected.department+' — '+r.selected.product_name:'—'}</td><td>{r.quantity??'—'}</td><td>{r.selected?.unit||'—'}</td><td style={{color:r.error?'#a52b2b':r.matchType!=='exact'?'#96610a':'#16633c'}}>{r.error||(r.quantity===0?'صفر — لا تسجل مبيعات جديدة':r.matchType==='exact'?'مطابق':'مطابق تقريبياً')}</td></tr>)}
    </tbody></table></div></>}
   <div className="stocktake-actions"><button type="button" className="primary" disabled={busy||loading||!!error||!date||!matched.length||!!invalid} onClick={save}><Check/> {busy?'جارٍ الحفظ…':'حفظ المبيعات'}</button></div>
   {notice&&<p className="auto-note" role="status">{notice}</p>}

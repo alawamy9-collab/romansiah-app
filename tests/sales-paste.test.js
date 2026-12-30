@@ -50,3 +50,26 @@ test('fully returned rows have zero actual, never write gross or invalid zero',(
  assert.equal(rows[0].quantity,0);assert.equal(rows[0].error,'');assert.deepEqual(salesPastePayload(rows,[],profile,date),[]);
  assert.throws(()=>salesPastePayload(rows,[{department:'الشاورما',product_name:'شاورما',quantity:2,sale_date:date,source_kind:'manual'}],profile,date),/صفر/);
 });
+
+test('minor spelling and spaces match catalog automatically while saving canonical names',()=>{
+ const c=buildPasteCatalog(['الشاورما','المشروبات الساخنه'],[recipe('الشاورما','شاورما عربي أبو 500','سندوتش'),recipe('الشاورما','شاورما صاروخ أبو 700','سندوتش')]);
+ const rows=matchSalesPaste(parseSalesPaste('شاورما  عربي ابو٥٠٠\t2\nشورما صاروخ أبو 700\t3\nشاهي أحمر\t4'),c);
+ assert.deepEqual(rows.map(r=>r.selected?.product_name),['شاورما عربي أبو 500','شاورما صاروخ أبو 700','شاي أحمر']);
+ assert.deepEqual(rows.map(r=>r.matchType),['format','approximate','approximate']);
+ assert.ok(rows.every(r=>!r.error));
+ assert.deepEqual(salesPastePayload(rows,[],profile,date).map(p=>p.product_name),['شاورما عربي أبو 500','شاورما صاروخ أبو 700','شاي أحمر']);
+});
+test('different numeric variants, sizes, ingredients and unrelated names are not guessed',()=>{
+ const c=buildPasteCatalog(['الشاورما','المحروقات'],[recipe('الشاورما','شاورما عربي أبو 500'),recipe('المحروقات','تونه كبير'),recipe('المحروقات','فلافل مع الجبن')]);
+ for(const input of ['شاورما عربي أبو 400','تونه صغير','فلافل مع البيض','شاورما صاروخ أبو 500','أرز حضرمي']){
+  const result=matchSalesPaste(parseSalesPaste(input+'\t3'),c)[0];
+  assert.ok(result.error,input);assert.equal(result.selected,undefined);
+ }
+});
+test('exact name wins, ambiguous minor typos require a choice, department filter respected',()=>{
+ const c=[{department:'المحروقات',product_name:'فاصوليا',unit:'علبة'},{department:'المحروقات',product_name:'فاصوليه',unit:'علبة'},{department:'الشاورما',product_name:'شاورما عربي أبو 500',unit:'سندوتش'}];
+ const exact=matchSalesPaste(parseSalesPaste('فاصوليا\t5'),c)[0];assert.equal(exact.matchType,'exact');
+ const ambiguous=matchSalesPaste(parseSalesPaste('فاصولي\t5'),c)[0];assert.equal(ambiguous.candidates.length,2);assert.ok(ambiguous.error);
+ const chosen=matchSalesPaste(parseSalesPaste('فاصولي\t5'),c,'',{1:'المحروقات\0فاصوليا'})[0];assert.equal(chosen.selected.product_name,'فاصوليا');
+ assert.ok(matchSalesPaste(parseSalesPaste('شورما عربي أبو 500\t3'),c,'المحروقات')[0].error);
+});
