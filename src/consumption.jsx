@@ -184,6 +184,7 @@ export default function Consumption({profile}){
   finally{Loading(false)}
  }
  useEffect(()=>{load()},[profile.branch_id,period]);
+ useEffect(()=>{const changed=()=>load();window.addEventListener('romansiah:pos-sales-changed',changed);return()=>window.removeEventListener('romansiah:pos-sales-changed',changed)},[profile.branch_id,period]);
  useEffect(()=>{const handler=()=>load();window.addEventListener('romansiah:warehouse-changed',handler);return()=>window.removeEventListener('romansiah:warehouse-changed',handler)},[profile.branch_id,period]);
  async function saveIssues(){
   const selected=materialRows.filter(m=>changed(issueValues[m.material_name])||changed(issueReturns[m.material_name]));

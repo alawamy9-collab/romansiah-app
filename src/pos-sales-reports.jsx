@@ -4,6 +4,7 @@ import {supabase} from './supabase';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
 import {makeManufacturingPeriod,fetchManufacturingPeriodRows,manufacturingPeriodBounds,manufacturingToday} from './manufacturing-period';
 import SalesPasteEntry from './sales-paste-entry';
+import PosSalesDetails from './pos-sales-details';
 import {SALE_DEPARTMENTS,summarizePos} from './pos-sales';
 import {departmentNames} from './manufacturing-departments';
 import {salesPasteKey} from './sales-paste';
@@ -58,7 +59,7 @@ export default function PosSalesReports({profile,isVisible}){
     <h3>ملخص المبيعات حسب المجموعة</h3>
     <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>المجموعة</th><th>عدد السجلات</th><th>الإجمالي المسعّر</th><th>سجلات بلا إجمالي</th></tr></thead><tbody>{summary.groups.map(g=><tr key={g.name}><td>{g.name}</td><td>{g.count}</td><td>{fmt(g.revenue)}</td><td>{g.unknownPrice}</td></tr>)}</tbody></table></div>
     <h3>بيان المبيعات التفصيلي</h3>
-    <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>التاريخ</th><th>المجموعة</th><th>الصنف</th><th>الوحدة</th><th>كمية البيع</th><th>المردود</th><th>الكمية الفعلية</th><th>سعر البيع</th><th>الإجمالي</th><th>حالة المعيار عند الاستيراد</th></tr></thead><tbody>{filtered.flatMap(r=>(r.details?.length?r.details:[r]).map((d,i)=><tr key={r.id+'-'+i}><td>{r.sale_date}</td><td>{r.group_name}</td><td>{d.product_name||r.product_name}</td><td>{d.unit||r.unit}</td><td>{fmt(d.gross_quantity)}</td><td>{fmt(d.returned_quantity)}</td><td>{fmt(d.actual_quantity)}</td><td>{fmt(d.unit_price)}</td><td>{fmt(d.line_total)}</td><td style={{color:r.has_standard?'#16633c':'#96610a'}}>{status(r)}</td></tr>))}</tbody></table>{!filtered.length&&<p className="auto-note">لا توجد مبيعات مستوردة للفترة المحددة.</p>}</div>
+    <PosSalesDetails rows={filtered} canEdit={canCreate} disabled={saving||busy} onChanged={()=>Refresh(x=>x+1)}/>
    </>}
   </>}
  </section>;

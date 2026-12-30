@@ -1315,7 +1315,7 @@ function StocktakeReports({profile,isVisible=true}){
   }catch(e){if(request===manufacturingReportRequest.current){ManufacturingReportLoaded(false);Message(e.message||'تعذر إنشاء تقرير التصنيع اليومي')}}
   finally{if(request===manufacturingReportRequest.current)ManufacturingReportBusy(false)}
  }
- useEffect(()=>{const handler=()=>{if(manufacturingDepartment)refreshDepartmentStatements(departmentPeriodRef.current);if(manufacturingReportLoaded)loadManufacturingDailyReport(manufacturingReportPeriod);};window.addEventListener('romansiah:warehouse-changed',handler);return()=>window.removeEventListener('romansiah:warehouse-changed',handler)},[manufacturingDepartment,manufacturingReportLoaded,manufacturingReportPeriod]);
+ useEffect(()=>{const handler=()=>{if(manufacturingDepartment)refreshDepartmentStatements(departmentPeriodRef.current);if(manufacturingReportLoaded)loadManufacturingDailyReport(manufacturingReportPeriod);};window.addEventListener('romansiah:warehouse-changed',handler);window.addEventListener('romansiah:pos-sales-changed',handler);return()=>{window.removeEventListener('romansiah:warehouse-changed',handler);window.removeEventListener('romansiah:pos-sales-changed',handler)}},[manufacturingDepartment,manufacturingReportLoaded,manufacturingReportPeriod]);
  function changeDepartmentPeriod(period,syncEntry=true){
   departmentPeriodRef.current=period;DepartmentPeriod(period);rememberManufacturingMenuPeriod(period);EditingStatements({});StatementEditDrafts({});DepartmentIncoming([]);DepartmentSales([]);DepartmentRemaining([]);DepartmentTourism([]);DepartmentCarry([]);
   if(syncEntry&&manufacturingPeriodBounds(period).valid)EntryDate(manufacturingEntryDate(period));

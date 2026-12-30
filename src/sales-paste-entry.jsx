@@ -4,10 +4,15 @@ import {supabase} from './supabase';
 import {fetchManufacturingPeriodRows} from './manufacturing-period';
 import {buildPasteCatalog,parseSalesPaste,matchSalesPaste} from './sales-paste';
 import {buildPosImport} from './pos-sales';
+import PosSalesDetails from './pos-sales-details';
 
 export default function SalesPasteEntry({profile,department,departments,date,busy,setBusy,onSaved}){
  const [scope,Scope]=useState(department),[paste,Paste]=useState(''),[choices,Choices]=useState({}),[catalog,Catalog]=useState([]),[loading,Loading]=useState(true),[error,ErrorText]=useState(''),[notice,Notice]=useState('');
  const saving=useRef(false);
+ const [savedOpen,SavedOpen]=useState(false),[savedRows,SavedRows]=useState([]),[savedLoading,SavedLoading]=useState(false),[savedError,SavedError]=useState(''),[savedRevision,SavedRevision]=useState(0);
+ useEffect(()=>{if(!savedOpen||!date)return;let live=true;SavedLoading(true);SavedError('');
+  fetchManufacturingPeriodRows(()=>supabase.from('pos_sales_daily').select('*').eq('branch_id',profile.branch_id),'sale_date',date).then(r=>{if(!live)return;if(r.error){SavedError(r.error.message);SavedRows([])}else SavedRows(r.data||[])}).catch(e=>{if(live){SavedError(e.message);SavedRows([])}}).finally(()=>{if(live)SavedLoading(false)});return()=>{live=false};
+ },[savedOpen,date,profile.branch_id,savedRevision]);
  useEffect(()=>{
   let active=true;
   async function load(){
@@ -40,7 +45,7 @@ export default function SalesPasteEntry({profile,department,departments,date,bus
    if(!window.confirm('حفظ '+payload.length+' صنف بتاريخ '+date+'؟ سيتم اعتماد المبيعات والأسعار والإجماليات، وتحديث السجلات السابقة لنفس الاسم والوحدة والتاريخ، والكميات المرتبطة بمعايير الاستهلاك. الأصناف بلا معيار تبقى في المبيعات دون اختراع معيار.'))return;
    const result=await supabase.rpc('import_pos_sales',{p_date:date,p_rows:payload});
    if(result.error)throw result.error;if(result.data?.success!==true)throw Error('لم يتم تأكيد حفظ المبيعات');
-   Paste('');Choices({});Notice('تم حفظ '+payload.length+' صنف بنجاح في '+new Set(payload.map(p=>p.group_key)).size+' مجموعة.');
+   Paste('');Choices({});SavedOpen(true);SavedRevision(x=>x+1);window.dispatchEvent(new Event('romansiah:pos-sales-changed'));Notice('تم حفظ '+payload.length+' صنف بنجاح في '+new Set(payload.map(p=>p.group_key)).size+' مجموعة.');
    await onSaved();
   }catch(e){Notice(e.message||'تعذر حفظ المبيعات');}
   finally{saving.current=false;setBusy(false);}
@@ -62,5 +67,8 @@ export default function SalesPasteEntry({profile,department,departments,date,bus
    </tbody></table></div></>}
   <div className="stocktake-actions"><button type="button" className="primary" disabled={busy||loading||!!error||!date||!matched.length||!!invalid} onClick={save}><Check/> {busy?'جارٍ الحفظ…':'حفظ المبيعات'}</button></div>
   {notice&&<p className="auto-note" role="status">{notice}</p>}
+  <div className="stocktake-actions"><button type="button" className="soft" disabled={busy||!date} onClick={()=>SavedOpen(x=>!x)}>{savedOpen?'إخفاء المبيعات المحفوظة':'عرض المبيعات المنسوخة المحفوظة لهذا اليوم'}</button></div>
+  {savedOpen&&<><h3>المبيعات المنسوخة المحفوظة — {date} (كل الأقسام)</h3>{savedError&&<p className="alert">{savedError}</p>}{savedLoading?<p>جارٍ التحميل...</p>:<PosSalesDetails rows={savedRows} canEdit={true} disabled={busy} onChanged={async()=>{SavedRevision(x=>x+1);await onSaved?.()}}/>}</>}
+
  </div>;
 }
