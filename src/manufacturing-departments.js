@@ -85,8 +85,26 @@ export function canonicalHotDrinksMaterial(department,name,unit){
  const compatible=expectedUnit==='حبة'?['حبه','عدد','حبات','قطعه',''].includes(u):expectedUnit==='علبة'?['علبه','علب',''].includes(u):expectedUnit==='لتر'?['لتر','لترات',''].includes(u):['جرام','غرام','جم','g',''].includes(u);
  return {name:canonical,unit:compatible?expectedUnit:unit};
 }
+// Chicken sales always use the whole bird as the underlying approved recipe.
+export function chickenBaseProduct(department){
+ const d=departmentReportName(department);
+ return d==='الشوايه'?'دجاج شوايه':d==='المضغوط'?'دجاج مضغوط':'';
+}
+export function chickenPortionProduct(department,name){
+ const base=chickenBaseProduct(department);if(!base)return null;
+ const clean=s=>catalogKey(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+ const key=clean(name);
+ const aliases=departmentReportName(department)==='الشوايه'?['دجاج','الدجاج','دجاج شوايه','دجاج الشوايه','الدجاج شوايه','الدجاج الشوايه','شوايه دجاج','شوايه','الشوايه']:['دجاج','الدجاج','دجاج مضغوط','دجاج المضغوط','الدجاج مضغوط','الدجاج المضغوط','مضغوط','المضغوط'];
+ if(aliases.includes(key))return {name:base,factor:1};
+ const portions=[['ربع',.25,['ربع','1/4']],['نصف',.5,['نصف','نص','1/2']],['ثلاثة أرباع',.75,['ثلاثه ارباع','ثلاث ارباع','3/4']],['',1,['كامل','كامله']]];
+ for(const [label,factor,words] of portions)for(const word of words)for(const alias of aliases){
+  if([word+' '+alias,word+' حبه '+alias,alias+' '+word,alias+' '+word+' حبه',alias+' حبه '+word].includes(key))return {name:label?label+' '+base:base,factor};
+ }
+ return null;
+}
 export function departmentProductName(department,name){
  const key=catalogKey(name);
+ const chicken=chickenPortionProduct(department,name);if(chicken)return chicken.name;
  if(isHotDrinksDepartment(department))return hotNames.find(x=>hotKey(x)===hotKey(name))||name;
  if(department==='المقبلات'){
   const n=key.replace(/ة/g,'ه').replace(/ نفر$/,'');
@@ -98,6 +116,7 @@ export function departmentProductName(department,name){
  return name;
 }
 export function departmentProductUnit(department,name,unit){
+ const chicken=chickenPortionProduct(department,name);if(chicken)return ({1:'حبة',0.25:'ربع حبة',0.5:'نصف حبة',0.75:'ثلاثة أرباع حبة'})[chicken.factor];
  if(isHotDrinksDepartment(department)&&hotNames.includes(departmentProductName(department,name)))return HOT_DRINK_SALES_UNIT;
  return department==='الشاورما'&&catalogKey(name)==='شاورما'?'صحن':unit;
 }
@@ -167,14 +186,14 @@ export function correctedDepartmentRecipes(recipes=[],department='',includeManua
    for(const [label,unit,f] of parts){
     const product_name=label+' '+product,key=dept+'¦'+product_name;
     const materials=source.map(m=>({...m,standard_quantity:Number(m.standard_quantity)*f/Number(base.output_quantity)}));
-    if(!map.has(key))map.set(key,{id:'manual-portion-'+key,department:dept,product_name,output_quantity:1,output_unit:unit,is_active:true,materials,manufacturing_recipe_materials:materials});
+    if(chickenBaseProduct(dept)===product||!map.has(key))map.set(key,{id:'derived-manual-portion-'+key,department:dept,product_name,output_quantity:1,output_unit:unit,is_active:true,materials,manufacturing_recipe_materials:materials});
    }
   };
   for(const [dept,product] of [['المضغوط','رز مضغوط'],['الرز الأبيض','رز أبيض']])if(!department||department===dept)addPortions(dept,product,[['نصف نفر','نصف نفر',.5]]);
-  for(const [dept,product] of [['المضغوط','دجاج مضغوط'],['الشوايه','دجاج شوايه']])if(!department||departmentReportName(department)===dept)addPortions(dept,product,[['ربع','ربع',.25],['نصف','نصف',.5],['ثلاثة أرباع','ثلاثة أرباع',.75]]);
+  for(const [dept,product] of [['المضغوط','دجاج مضغوط'],['الشوايه','دجاج شوايه']])if(!department||departmentReportName(department)===dept)addPortions(dept,product,[['ربع','ربع حبة',.25],['نصف','نصف حبة',.5],['ثلاثة أرباع','ثلاثة أرباع حبة',.75]]);
   if(!department||department==='الخبز'){
    const materials=[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'حبة'}];
-   map.set('الخبز¦حبة خبز عيش',{id:'bread-piece-sale',department:'الخبز',product_name:'حبة خبز عيش',output_quantity:1,output_unit:'حبة',is_active:true,materials,manufacturing_recipe_materials:materials});
+   map.set('الخبز¦حبة خبز عيش',{id:'derived-bread-piece-sale',department:'الخبز',product_name:'حبة خبز عيش',output_quantity:1,output_unit:'حبة',is_active:true,materials,manufacturing_recipe_materials:materials});
   }
  }
  return [...map.values()];

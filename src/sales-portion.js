@@ -121,6 +121,9 @@ export function salesPortion(row,item){
  const serving=['الرز الابيض','المضغوط','المشكلات والملوخيه'].includes(dept)&&baseUnit==='نفر';
  if(!broast&&!grill&&!chicken&&!serving)return {name:row.name,product:item.product_name,factor:1,error:''};
  let original=portionName(row.name);
+ // Some POS reports label the product only as 'ربع حبة' or 'نصف حبة'.
+ const bare=parseMeasure(row.name);
+ if((grill||chicken)&&bare.family==='chicken'&&bare.fraction!==null)original={name:product,fraction:bare.fraction,family:'chicken'};
  const base=portionName(item.product_name),unit=parseMeasure(row.unit);
  let componentConflict=false;
  if(dept==='المشكلات والملوخيه'&&clean(row.name).includes(' مع ')){

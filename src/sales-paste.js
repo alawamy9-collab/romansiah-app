@@ -1,5 +1,5 @@
 import {salesPortion} from './sales-portion.js';
-import {departmentReportName,departmentNames,departmentStorageName,departmentProductName,correctedDepartmentRecipes,isAddonsDepartment,isColdDrinksDepartment,flavorAddonSales,coldDrinksSales} from './manufacturing-departments.js';
+import {departmentReportName,departmentNames,departmentStorageName,departmentProductName,chickenPortionProduct,chickenBaseProduct,correctedDepartmentRecipes,isAddonsDepartment,isColdDrinksDepartment,flavorAddonSales,coldDrinksSales} from './manufacturing-departments.js';
 import {isFalafelDepartment,falafelRecipeCatalog,falafelProductKey} from './manufacturing-standards.js';
 
 const digits=s=>String(s??'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
@@ -12,7 +12,10 @@ export function departmentSalesCatalog(department,recipes=[],includeManualPortio
  const rows=recipes.filter(r=>r.is_active!==false&&departmentNames(department).includes(r.department));
  const ready=isFalafelDepartment(department)?falafelRecipeCatalog(rows):department==='الخبز'?[{id:'bread-sales-item',department,product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:department==='الكاونتر'?[{id:'counter-yogurt-sales-item',department,product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isAddonsDepartment(department)?flavorAddonSales:isColdDrinksDepartment(department)?coldDrinksSales:rows;
  const inputs=isGrillDepartmentForCatalog(department)?[...ready,...recipes.filter(r=>r.is_active!==false&&r.department==='الرز الأبيض')]:ready;
- return correctedDepartmentRecipes(inputs,department,includeManualPortions).filter(r=>departmentNames(department).includes(r.department));
+ const corrected=correctedDepartmentRecipes(inputs,department,includeManualPortions).filter(r=>departmentNames(department).includes(r.department));
+ // POS must normalize to the whole-chicken recipe, never match an old independent fraction recipe.
+ const base=chickenBaseProduct(department);
+ return !includeManualPortions&&base&&corrected.some(r=>r.product_name===base)?corrected.filter(r=>{const p=chickenPortionProduct(department,r.product_name);return !p||p.factor===1;}):corrected;
 }
 function recipeHasStandard(r,department){
  const materials=r.manufacturing_recipe_materials??r.materials;

@@ -47,3 +47,21 @@ test('manual entry includes real fractional sales, while paste still uses base u
  assert.equal(departmentSalesCatalog('الخبز',recipes,true).find(r=>r.product_name==='حبة خبز عيش').materials[0].standard_unit,'حبة');
  assert.equal(match(['المضغوط\tربع دجاج مضغوط\tربع\t12'])[0].standardQuantity,3);
 });
+test('every chicken ingredient scales by actual fraction, using the whole bird standard in both sections',()=>{
+ for(const [department,product] of [['الشوايه','دجاج شوايه'],['المضغوط','دجاج مضغوط']]){
+  const full={...recipe(department,product,1,'وحدة بيع','دجاج','حبة'),manufacturing_recipe_materials:[{material_name:'دجاج',standard_quantity:1,standard_unit:'حبة'},{material_name:'بهارات',standard_quantity:40,standard_unit:'جرام'}]};
+  const outdated={...recipe(department,'ربع حبة '+product,1,'حبة','دجاج','حبة')};
+  const source=[full,outdated];
+  const manual=departmentSalesCatalog(department,source,true);
+  assert.equal(manual.find(r=>r.product_name===product).output_unit,'حبة');
+  for(const [label,fraction] of [['ربع',.25],['نصف',.5],['ثلاثة أرباع',.75]]){
+   const portion=manual.find(r=>r.product_name===label+' '+product);
+   assert.deepEqual(portion.materials.map(m=>m.standard_quantity),[fraction,40*fraction]);
+  }
+  const cat=buildPasteCatalog([department],source);
+  for(const [name,unit,factor] of [[product,'ربع حبة',.25],[product,'نصف حبة',.5],['ربع حبة '+product,'حبة',.25],['ربع حبة','حبة',.25],['نصف حبة','حبة',.5],[product,'حبة',1]]){
+   const [row]=matchSalesPaste(parseSalesPaste('مجموعة الصنف\tالصنف\tالوحدة\tالكمية الفعلية\n'+department+'\t'+name+'\t'+unit+'\t20'),cat,'',{}, {allowNew:true});
+   assert.equal(row.error,'',JSON.stringify(row));assert.equal(row.selected?.product_name,product);assert.equal(row.standardQuantity,20*factor);
+  }
+ }
+});
