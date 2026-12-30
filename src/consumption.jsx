@@ -51,7 +51,7 @@ export default function Consumption({profile}){
   if(isFalafelDepartment(department))return falafelIncomingMaterials.map(m=>({material_name:m.item_name,unit:m.unit}));
   if(department==='الخبز')return [{material_name:'خبز عيش',unit:'كيس'},{material_name:'الخبز العربي',unit:'حبة'}];
   const map=new Map();
-  departmentRecipes.forEach(r=>(r.materials||[]).forEach(m=>{
+  departmentRecipes.forEach(r=>(r.materials||[]).filter(m=>!m.material_department||departmentReportName(m.material_department)===department).forEach(m=>{
    const key=normalize(m.material_name)+'¦'+family(m.standard_unit);
    if(!map.has(key))map.set(key,{material_name:m.material_name,unit:isWeight(m.standard_unit)?'جرام':m.standard_unit});
   }));
@@ -105,6 +105,7 @@ export default function Consumption({profile}){
   }
   sales.forEach(s=>{
    const dept=departmentReportName(s.department),falafel=isFalafelDepartment(dept);
+   if(s.source_kind==='remaining')return;
    if(isTaamiyaProductionProduct(dept,s.product_name))return;
    if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept)||dept==='المقبلات')&&s.source_kind!=='manual')return;
    if(isAddonsDepartment(dept)){
@@ -119,7 +120,7 @@ export default function Consumption({profile}){
    }
    if((dept==='المقبلات'||dept==='الكاونتر')&&normalize(s.product_name).includes('زبادي صغير'))useAddon(s,'الكاونتر','زبادي صغير','حبة');
    for(const p of packagingForSale(s,posIndex))useAddon({...s,quantity:p.quantity},p.department,p.material_name,p.unit);
-   if(dept==='الخبز'&&departmentProductName(dept,s.product_name)==='خبز عيش'){if(s.source_kind==='manual')add(dept,'خبز عيش',s.quantity,s.unit||'كيس','expected');return;}
+   if(dept==='الخبز'&&['خبز عيش','حبة خبز عيش','حبه خبز عيش','كيس خبز عيش'].includes(departmentProductName(dept,s.product_name))){if(s.source_kind==='manual')add(dept,'خبز عيش',s.quantity,s.unit||'كيس','expected');return;}
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
    (r.materials||[]).forEach(m=>{
     if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;
@@ -175,7 +176,7 @@ export default function Consumption({profile}){
    const e=rr.error||ss.error||ii.error||oo.error||mm.error||pp.error;if(e)throw e;
    const dbRecipes=(rr.data||[]).map(r=>({...r,department:departmentReportName(r.department),materials:r.manufacturing_recipe_materials||[]}));
    const breadRecipe={id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',materials:[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'كيس'}]};
-   const mapped=correctedDepartmentRecipes([...dbRecipes.filter(r=>!isFalafelDepartment(r.department)&&!isAddonsDepartment(r.department)&&!isColdDrinksDepartment(r.department)&&!(r.department==='الخبز'&&r.product_name==='خبز عيش')),...falafelRecipeCatalog(dbRecipes),...flavorAddonSales,...coldDrinksSales,breadRecipe]);Recipes(mapped);
+   const mapped=correctedDepartmentRecipes([...dbRecipes.filter(r=>!isFalafelDepartment(r.department)&&!isAddonsDepartment(r.department)&&!isColdDrinksDepartment(r.department)&&!(r.department==='الخبز'&&r.product_name==='خبز عيش')),...falafelRecipeCatalog(dbRecipes),...flavorAddonSales,...coldDrinksSales,breadRecipe],'',true);Recipes(mapped);
    Sales(ss.data||[]);PosSales(pp.data||[]);Issues(ii.data||[]);OpeningBalances(oo.data||[]);Movements(mm.data||[]);
    if(!department&&mapped.length)Department(mapped[0].department);
    if(!mapped.length)ErrorMsg('لا توجد وصفات نشطة مسجلة حتى الآن.');

@@ -35,3 +35,15 @@ test('explicit wrong rice type or portion is never silently changed',()=>{
  const rows=match(['المضغوط\tربع دجاج مضغوط مع رز أبيض\tوجبة\t2','المضغوط\tنصف دجاج مضغوط مع نفر رز\tوجبة\t2']);
  assert.ok(rows.every(r=>r.error),JSON.stringify(rows));
 });
+test('manual entry includes real fractional sales, while paste still uses base units',()=>{
+ const manual=departmentSalesCatalog('المضغوط',recipes,true);
+ const quarter=manual.find(r=>r.product_name==='ربع دجاج مضغوط');
+ assert.equal(quarter.materials[0].standard_quantity,.25);
+ const rice=manual.find(r=>r.product_name==='نصف نفر رز مضغوط');
+ assert.equal(rice.materials[0].standard_quantity,.5/5.5);
+ const combo=manual.find(r=>r.product_name==='ربع دجاج مضغوط مع رز');
+ assert.deepEqual(combo.materials.map(m=>m.standard_quantity),[.25,1/5.5]);
+ assert.ok(departmentSalesCatalog('الشوايه',recipes,true).some(r=>r.product_name==='ربع دجاج شوايه'));
+ assert.equal(departmentSalesCatalog('الخبز',recipes,true).find(r=>r.product_name==='حبة خبز عيش').materials[0].standard_unit,'حبة');
+ assert.equal(match(['المضغوط\tربع دجاج مضغوط\tربع\t12'])[0].standardQuantity,3);
+});

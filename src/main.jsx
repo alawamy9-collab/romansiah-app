@@ -1043,7 +1043,7 @@ function StocktakeReports({profile,isVisible=true}){
   ManufacturingDepartment(department);ManufacturingRecipes([]);ManufacturingRuns([]);SelectedManufacturingRecipe('');Busy(true);Message('');
   try{
    const [recipesResult,runsResult]=await Promise.all([
-    supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,is_active').eq('branch_id',profile.branch_id).in('department',isGrillDepartment(department)?[...departmentNames(department),'الرز الأبيض']:departmentNames(department)).eq('is_active',true).order('product_name'),
+    supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,is_active,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).in('department',isGrillDepartment(department)?[...departmentNames(department),'الرز الأبيض']:departmentNames(department)).eq('is_active',true).order('product_name'),
     fetchManufacturingPeriodRows(()=>supabase.from('manufacturing_runs').select('id,recipe_id,department,product_name,run_date,expected_output,actual_output,output_unit,notes,created_at,manufacturing_run_materials(id,material_name,consumed_quantity,consumed_unit,is_yield_basis)').eq('branch_id',profile.branch_id).in('department',departmentNames(department)),'run_date',period)
    ]);
    if(recipesResult.error)throw recipesResult.error;if(runsResult.error)throw runsResult.error;
@@ -1061,7 +1061,7 @@ function StocktakeReports({profile,isVisible=true}){
    const readyMaterials=isDailyGasDepartment(department)?[...baseMaterials.filter(x=>!isGasMaterial(x.item_name)),{item_name:'الغاز',unit:'لتر'}]:baseMaterials;
 
    if(departmentStatementsScope.current.department!==department)return;
-   ManufacturingRecipes(departmentSalesCatalog(department,recipesResult.data||[]));ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(correctedIncomingMaterials(department,readyMaterials));EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(manufacturingEntryDate(period));BatchDate(manufacturingEntryDate(period));EntryRows([{item_name:'',quantity:''}]);EntryPaste('');EntryPasteOpen(false);departmentPeriodRef.current=period;DepartmentPeriod(period);await refreshDepartmentStatements(period,department);if(departmentStatementsScope.current.department===department)View('manufacturing-dept');
+   ManufacturingRecipes(departmentSalesCatalog(department,recipesResult.data||[],true));ManufacturingRuns(runsResult.data||[]);DepartmentMaterials(correctedIncomingMaterials(department,readyMaterials));EntryKind(isFlavorAddonsDepartment?'sales':'incoming');EntryDate(manufacturingEntryDate(period));BatchDate(manufacturingEntryDate(period));EntryRows([{item_name:'',quantity:''}]);EntryPaste('');EntryPasteOpen(false);departmentPeriodRef.current=period;DepartmentPeriod(period);await refreshDepartmentStatements(period,department);if(departmentStatementsScope.current.department===department)View('manufacturing-dept');
   }catch(e){Message(e.message||'تعذر تحميل بيانات التصنيع')}finally{Busy(false)}
  }
  function incomingName(name,unit){
@@ -1185,14 +1185,14 @@ function StocktakeReports({profile,isVisible=true}){
    const isBreadSale=s=>s.source_kind==='manual';
    const norm=v=>String(v||'').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
    const isBreadMaterial=name=>norm(name)==='خبز عيش'||isArabicBread(name);
-   const isDirectBreadSale=sale=>sale.department==='الخبز'&&norm(departmentProductName(sale.department,sale.product_name))==='خبز عيش';
+   const isDirectBreadSale=sale=>sale.department==='الخبز'&&['خبز عيش','حبة خبز عيش','حبه خبز عيش','كيس خبز عيش'].includes(norm(departmentProductName(sale.department,sale.product_name)));
    const kg=['كيلو','كجم','كغ','kg','كجم.'],weight=[...kg,'جرام','غرام','جم','g'];
    const isWeight=u=>weight.includes(String(u||'').trim().toLowerCase());
    const factor=u=>kg.includes(String(u||'').trim().toLowerCase())?1000:1;
    const family=u=>isWeight(u)?'weight':String(u||'').trim();
    const dbRecipes=recipesResult.data||[];
    const coldFallback=coldDrinksSales.filter(r=>!dbRecipes.some(x=>isColdDrinksDepartment(x.department)&&norm(x.product_name)===norm(r.product_name)));
-   const allRecipes=correctedDepartmentRecipes([...dbRecipes,...coldFallback]);
+   const allRecipes=correctedDepartmentRecipes([...dbRecipes,...coldFallback],'',true);
    const totals=new Map(),recipeMap=new Map(allRecipes.map(r=>[r.department+'¦'+norm(r.product_name),r]));
    const normalizeReportMaterial=(department,name,qty,unit)=>{
     let itemName=String(name||'').trim(),itemUnit=String(unit||'').trim(),amount=Number(qty||0);
@@ -1227,7 +1227,7 @@ function StocktakeReports({profile,isVisible=true}){
     const key=[sale.department,product,outputUnit,department,name,unit].join('¦');
     specialEquivalentRecipes.set(key,{department:sale.department,equivalentDepartment:department,product_name:product,output_unit:outputUnit,output_quantity:1,manufacturing_recipe_materials:[{material_name:name,standard_unit:unit,standard_quantity:1}]});
    }
-   productionSales.forEach(sale=>{
+   soldSales.forEach(sale=>{
     const falafel=isFalafelDepartment(sale.department);
     // Internal production is not a customer sale: count raw usage from the downstream falafel sales once.
     if(isTaamiyaProductionProduct(departmentReportName(sale.department),sale.product_name))return;

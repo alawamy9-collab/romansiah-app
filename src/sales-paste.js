@@ -8,11 +8,11 @@ function nameKey(dept,name){
  return salesPasteKey(isFalafelDepartment(dept)?falafelProductKey(name):departmentProductName(dept,name));
 }
 const isGrillDepartmentForCatalog=d=>['الشوايه','الشواية'].includes(d);
-export function departmentSalesCatalog(department,recipes=[]){
+export function departmentSalesCatalog(department,recipes=[],includeManualPortions=false){
  const rows=recipes.filter(r=>r.is_active!==false&&departmentNames(department).includes(r.department));
  const ready=isFalafelDepartment(department)?falafelRecipeCatalog(rows):department==='الخبز'?[{id:'bread-sales-item',department,product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:department==='الكاونتر'?[{id:'counter-yogurt-sales-item',department,product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isAddonsDepartment(department)?flavorAddonSales:isColdDrinksDepartment(department)?coldDrinksSales:rows;
  const inputs=isGrillDepartmentForCatalog(department)?[...ready,...recipes.filter(r=>r.is_active!==false&&r.department==='الرز الأبيض')]:ready;
- return correctedDepartmentRecipes(inputs,department).filter(r=>departmentNames(department).includes(r.department));
+ return correctedDepartmentRecipes(inputs,department,includeManualPortions).filter(r=>departmentNames(department).includes(r.department));
 }
 function recipeHasStandard(r,department){
  const materials=r.manufacturing_recipe_materials??r.materials;
