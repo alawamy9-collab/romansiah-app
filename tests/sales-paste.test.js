@@ -104,3 +104,35 @@ test('no conversion of unrelated sections or explicit half-serving recipes',()=>
  const rows=matchSalesPaste(parseSalesPaste('الصنف\tالوحدة\tالكمية الفعلية\nنص نفر ثوم\tنص نفر\t4'),catalog,'الإضافات والنكهات');
  assert.equal(rows[0].standardQuantity,4);assert.equal(rows[0].portionFactor,1);
 });
+
+const fuelCatalog=buildPasteCatalog(['المحروقات'],[
+ recipe('المحروقات','نفر فاصوليا مع البيض','نفر'),
+ recipe('المحروقات','نص نفر فاصوليا مع البيض','نص نفر'),
+ recipe('المحروقات','علبة فاصوليا مع البيض','علبة'),
+ recipe('المحروقات','نصف علبة فاصوليا مع البيض','نصف علبة'),
+ recipe('المحروقات','نفر الكبده','نفر'),
+ recipe('المحروقات','سداسي','نفر'),
+]);
+test('fuel POS item name distinguishes four independently standardized units',()=>{
+ const rows=matchSalesPaste(parseSalesPaste('الصنف\tالوحدة\tالكمية الفعلية\nنصف نفر فاصوليا مع البيض\tنفر\t10\nنص علبه فاصوليا مع البيض\tعلبة\t8\nعلبة فاصوليا مع البيض\tعلبة\t4\nنفر فاصوليا مع البيض\tنفر\t3'),fuelCatalog,'المحروقات');
+ assert.ok(rows.every(r=>!r.error),JSON.stringify(rows));
+ assert.deepEqual(rows.map(r=>r.selected.product_name),['نص نفر فاصوليا مع البيض','نصف علبة فاصوليا مع البيض','علبة فاصوليا مع البيض','نفر فاصوليا مع البيض']);
+ assert.deepEqual(rows.map(r=>r.standardQuantity),[10,8,4,3]);
+ assert.equal(rows[1].sourceUnit,'نصف علبة');
+ assert.deepEqual(salesPastePayload(rows,[],profile,date).map(p=>p.quantity),[10,8,4,3]);
+});
+test('fuel unit column disambiguates generic name, unknown half recipes are not invented',()=>{
+ const rows=matchSalesPaste(parseSalesPaste('الصنف\tالوحدة\tالكمية الفعلية\nفاصوليا مع البيض\tنص علبه\t12\nفاصوليا مع البيض\tنفر\t2\nكبده\tنص نفر\t3\nسداسي\tنص نفر\t4'),fuelCatalog,'المحروقات');
+ assert.equal(rows[0].selected.product_name,'نصف علبة فاصوليا مع البيض');
+ assert.equal(rows[1].selected.product_name,'نفر فاصوليا مع البيض');
+ assert.ok(rows[2].error&&rows[3].error);
+ const ambiguous=matchSalesPaste(parseSalesPaste('فاصوليا مع البيض\t5'),fuelCatalog,'المحروقات')[0];
+ assert.equal(ambiguous.candidates.length,4);assert.ok(ambiguous.error);
+});
+test('fuel word order and half-label spelling do not change the approved material quantity',()=>{
+ const rows=matchSalesPaste(parseSalesPaste('فاصوليا مع البيض نصف علبة\t12'),fuelCatalog,'المحروقات');
+ assert.equal(rows[0].selected.product_name,'نصف علبة فاصوليا مع البيض');
+ const saved=salesPastePayload(rows,[],profile,date)[0];assert.equal(saved.quantity,12);
+ // Approved half-can recipe: 1 whole egg + 0.5 can for each sale.
+ assert.equal(saved.quantity*1,12);assert.equal(saved.quantity*0.5,6);
+});

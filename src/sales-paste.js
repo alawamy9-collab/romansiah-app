@@ -112,8 +112,9 @@ function nameSimilarity(department,input,product){
 export function matchSalesPaste(rows,catalog,scope='',choices={}){
  return rows.map(row=>{
   const dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>salesPasteKey(d)===salesPasteKey(row.department)))?.department;
-  const eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
+  let eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
   const portions=new Map(eligible.map(c=>[candidateKey(c),salesPortion(row,c)]));
+  eligible=eligible.filter(c=>portions.get(candidateKey(c)).compatible!==false);
   let candidates=eligible.filter(c=>nameKey(c.department,c.product_name)===nameKey(c.department,row.name));
   let matchType='exact';
   if(!candidates.length&&row.name&&!row.error){
@@ -131,7 +132,7 @@ export function matchSalesPaste(rows,catalog,scope='',choices={}){
   const selected=candidates.length===1?candidates[0]:candidates.find(c=>candidateKey(c)===choices[row.id]);
   const conversion=selected?portions.get(candidateKey(selected)):null;
   const standardQuantity=conversion&&row.quantity!==null?row.quantity*conversion.factor:null;
-  return {...row,candidates,selected,matchType:selected?matchType:null,standardQuantity,portionFactor:conversion?.factor??1,error:row.error||conversion?.error||(selected?'':candidates.length?'حدد الصنف والقسم الصحيح':'الصنف غير موجود في قائمة المبيعات المحددة')};
+  return {...row,candidates,selected,matchType:selected?matchType:null,standardQuantity,sourceUnit:conversion?.sourceUnit||row.unit,portionFactor:conversion?.factor??1,error:row.error||conversion?.error||(selected?'':candidates.length?'حدد الصنف والقسم الصحيح':'الصنف غير موجود في قائمة المبيعات المحددة')};
  });
 }
 export function salesPastePayload(matched,existing,profile,date){

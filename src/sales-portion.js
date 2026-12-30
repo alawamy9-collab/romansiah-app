@@ -42,8 +42,31 @@ function portionName(value){
  if(label)return {name:label[1]||label[2],fraction:null,family:measureFamily(n.startsWith('نفر ')||n.endsWith(' نفر')?'نفر':'حبه')};
  return {name:n,fraction:null,family:''};
 }
+// Fuel-department recipes have independent standards for the four sale units.
+// A half-can recipe can use a whole egg, so never multiply its approved recipe by 0.5.
+const fuelUnitPattern='(?:(?:نصف|نص)\\s*(?:نفر|(?:ال)?علبه)|نفر|(?:ال)?علبه)';
+function fuelUnit(value){
+ const u=clean(value).replace(/\s+/g,'').replace(/^نصف/,'نص').replace(/العلبه/g,'علبه');
+ return {'نفر':'نفر','نصنفر':'نص نفر','علبه':'علبة','نصعلبه':'نصف علبة'}[u]||'';
+}
+function fuelName(value){
+ const n=clean(value);
+ const prefix=n.match(new RegExp('^('+fuelUnitPattern+')(?:[\\s:–—-]+)(.+)$'));
+ if(prefix)return {name:prefix[2].trim(),unit:fuelUnit(prefix[1])};
+ const suffix=n.match(new RegExp('^(.+?)(?:[\\s:–—-]+)('+fuelUnitPattern+')$'));
+ if(suffix)return {name:suffix[1].trim(),unit:fuelUnit(suffix[2])};
+ return {name:n,unit:''};
+}
+function fuelPortion(row,item){
+ const source=fuelName(row.name),base=fuelName(item.product_name);
+ // POS product name is authoritative; the copied unit column can be generic.
+ const inputUnit=source.unit||fuelUnit(row.unit);
+ const recipeUnit=base.unit||fuelUnit(item.unit);
+ return {name:source.name,product:base.name,factor:1,error:'',compatible:!inputUnit||inputUnit===recipeUnit,sourceUnit:inputUnit};
+}
 export function salesPortion(row,item){
  const dept=clean(item.department),product=clean(item.product_name),baseUnit=clean(item.unit);
+ if(dept==='المحروقات')return fuelPortion(row,item);
  const broast=dept==='البروست'&&product==='ربع بروست مع التوابع';
  const grill=dept==='الشوايه'&&(product==='دجاج شوايه'||product==='دجاج الشوايه');
  const chicken=dept==='المضغوط'&&product==='دجاج مضغوط'&&baseUnit==='حبه';
