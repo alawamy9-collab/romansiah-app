@@ -29,3 +29,24 @@ test('explicit department column and invalid amounts',()=>{
  const rows=matchSalesPaste(parseSalesPaste('القسم\tالصنف\tكمية المبيعات\nالمحروقات\tبيض (حبة)\t2\nالشاورما\tشاورما\t-5'),catalog);
  assert.equal(rows[0].selected.department,'المحروقات');assert.ok(rows[1].error);
 });
+test('full reversed POS export picks actual quantity and ignores total row',()=>{
+ const text='الإجمالي\tسعر التجزئة\tالكمية الفعلية\tكمية المردود\tكمية البيع\tالوحدة\tالصنف\tمجموعة الصنف\n9,500\t500\t19\t2\t21\tسندوتش\tشاورما\tالشاورما\n600\t300\t2\t1\t3\tقلص\tشاي حليب\tالمشروبات الساخنة\n10,100\t\t\t\t\t\tالإجمالي\t';
+ const rows=matchSalesPaste(parseSalesPaste(text),catalog);
+ assert.equal(rows.length,2);assert.ok(rows.every(r=>!r.error));
+ assert.deepEqual(rows.map(r=>r.quantity),[19,2]);
+ assert.deepEqual(rows.map(r=>r.selected.department),['الشاورما','المشروبات الساخنه']);
+ assert.deepEqual(salesPastePayload(rows,[],profile,date).map(p=>p.quantity),[19,2]);
+});
+test('eight-column headerless reports read both directions',()=>{
+ const reverse='9,500\t500\t19\t2\t21\tصحن\tشاورما\tالشاورما';
+ const forward='الشاورما\tشاورما\tصحن\t21\t2\t19\t500\t9,500';
+ for(const data of [reverse,forward]){
+  const rows=matchSalesPaste(parseSalesPaste(data),catalog);
+  assert.equal(rows[0].quantity,19);assert.equal(rows[0].selected.department,'الشاورما');assert.equal(rows[0].error,'');
+ }
+});
+test('fully returned rows have zero actual, never write gross or invalid zero',()=>{
+ const rows=matchSalesPaste(parseSalesPaste('0\t500\t0\t2\t2\tصحن\tشاورما\tالشاورما'),catalog);
+ assert.equal(rows[0].quantity,0);assert.equal(rows[0].error,'');assert.deepEqual(salesPastePayload(rows,[],profile,date),[]);
+ assert.throws(()=>salesPastePayload(rows,[{department:'الشاورما',product_name:'شاورما',quantity:2,sale_date:date,source_kind:'manual'}],profile,date),/صفر/);
+});

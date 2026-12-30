@@ -16,11 +16,14 @@ export function buildPasteCatalog(departments,recipes){
 }
 const quantityValue=s=>{
  const v=digits(s).trim().replace(/٬/g,'').replace(/٫/g,'.').replace(/^(\d+),(\d{1,2})$/,'$1.$2').replace(/,(?=\d{3}(?:[,.]|$))/g,'');
- return /^\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&Number(v)>0?Number(v):null;
+ return /^\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
 };
 const nameHeaders=['الصنف','اسم الصنف','اسم المنتج','المنتج','البيان','item','item name','product','product name'].map(salesPasteKey);
 const qtyHeaders=['الكمية','كمية البيع','كمية المبيعات','الكمية المباعة','عدد','العدد','المبيعات','quantity','qty','sales quantity'].map(salesPasteKey);
-const deptHeaders=['القسم','اسم القسم','department'].map(salesPasteKey);
+const actualHeaders=['الكمية الفعلية','كمية فعلية','صافي الكمية','صافي كمية البيع','صافي المبيعات','actual quantity','net quantity','net sales quantity'].map(salesPasteKey);
+const deptHeaders=['مجموعة الصنف','مجموعة الاصناف','اسم المجموعة','المجموعة','القسم','اسم القسم','department','item group','category'].map(salesPasteKey);
+const totalLabels=['الاجمالي','الإجمالي','اجمالي','المجموع','الاجمالي العام','المجموع الكلي','Total','Grand Total'].map(salesPasteKey);
+const isTotal=name=>totalLabels.includes(salesPasteKey(name));
 const splitLine=line=>{
  if(line.includes('\t'))return line.split('\t').map(s=>s.trim());
  if(/[;؛|]/.test(line))return line.split(/[;؛|]/).map(s=>s.trim());
@@ -28,21 +31,38 @@ const splitLine=line=>{
  return line.trim().split(/\s{2,}/);
 };
 const unquote=s=>String(s??'').trim().replace(/^"(.*)"$/,'$1').replace(/""/g,'"');
+// Detect either export direction when the copied report does not include headings.
+// The report has five numeric columns and three text columns, in either order.
+function reportLayout(columns){
+ if(columns.length!==8)return null;
+ const numeric=i=>quantityValue(columns[i])!==null;
+ const left=[0,1,2,3,4].filter(numeric).length;
+ const right=[3,4,5,6,7].filter(numeric).length;
+ if(left>=4&&right<4)return {n:6,q:2,d:7,u:5,actual:true};
+ if(right>=4&&left<4)return {n:1,q:5,d:0,u:2,actual:true};
+ // Totals may have all values blank except their monetary sum.
+ if(isTotal(columns[6]))return {n:6,q:2,d:7,u:5,actual:true};
+ if(isTotal(columns[1]))return {n:1,q:5,d:0,u:2,actual:true};
+ return null;
+}
 export function parseSalesPaste(text){
- let header=null;const results=[];
+ let header=null,layout=null;const results=[];
  for(const [index,raw] of String(text??'').split(/\r?\n/).entries()){
   const line=raw.trim();if(!line)continue;
-  let columns=splitLine(line).map(unquote);
-  const keys=columns.map(salesPasteKey),n=keys.findIndex(k=>nameHeaders.includes(k)),q=keys.findIndex(k=>qtyHeaders.includes(k));
-  if(n>=0&&q>=0){header={n,q,d:keys.findIndex(k=>deptHeaders.includes(k))};continue;}
-  let name='',amount='',department='';
-  if(header){name=columns[header.n]||'';amount=columns[header.q]||'';department=columns[header.d]||'';}
+  // Preserve empty leading/trailing cells in copied spreadsheets.
+  const columns=splitLine(raw).map(unquote);
+  const keys=columns.map(salesPasteKey),n=keys.findIndex(k=>nameHeaders.includes(k)),actual=keys.findIndex(k=>actualHeaders.includes(k)),q=actual>=0?actual:keys.findIndex(k=>qtyHeaders.includes(k));
+  if(n>=0&&q>=0){header={n,q,d:keys.findIndex(k=>deptHeaders.includes(k)),u:keys.findIndex(k=>['الوحده','unit'].includes(k)),actual:actual>=0};layout=null;continue;}
+  let name='',amount='',department='',unit='',actualQuantity=false;
+  const detected=header||reportLayout(columns)||(columns.length===8?layout:null);
+  if(detected){if(!header)layout=detected;name=columns[detected.n]||'';amount=columns[detected.q]||'';department=columns[detected.d]||'';unit=columns[detected.u]||'';actualQuantity=detected.actual;}
   else if(columns.length===2){[name,amount]=columns;if(quantityValue(name)!==null&&quantityValue(amount)===null)[name,amount]=[amount,name];}
   else if(columns.length===3){[department,name,amount]=columns;}
   else if(columns.length===1){const match=line.match(/^(.*?)\s+([\d٠-٩۰-۹.,٫٬]+)$/);if(match){name=match[1];amount=match[2];}else name=line;}
   else name=line;
+  if(isTotal(name))continue;
   const quantity=quantityValue(amount);
-  results.push({id:index+1,name,quantity,department,error:!name||quantity===null?'أدخل اسم الصنف وكمية صحيحة أكبر من صفر':''});
+  results.push({id:index+1,name,quantity,department,unit,actualQuantity,error:!name||quantity===null||(!actualQuantity&&quantity===0)?'أدخل اسم الصنف وكمية صحيحة'+(actualQuantity?' غير سالبة':' أكبر من صفر'):''});
  }
  return results;
 }
@@ -66,7 +86,11 @@ export function salesPastePayload(matched,existing,profile,date){
   if(old.length>1)throw Error('يوجد أكثر من سجل سابق للصنف '+item.product_name+' في '+item.department+'؛ راجع البيان أولاً');
   grouped.set(key,{branch_id:profile.branch_id,created_by:profile.id,sale_date:date,department:old[0]?.department||departmentStorageName(item.department),product_name:old[0]?.product_name||item.product_name,unit:item.unit,quantity:row.quantity,source_kind:'manual'});
  }
- const payload=[...grouped.values()];
+ const payload=[...grouped.values()].filter(p=>{
+  if(p.quantity!==0)return true;
+  if(existing.some(x=>x.source_kind==='manual'&&x.sale_date===date&&x.department===p.department&&x.product_name===p.product_name))throw Error('الكمية الفعلية صفر للصنف '+p.product_name+'؛ احذف الكمية السابقة من البيان أولاً.');
+  return false;
+ });
  if(payload.some(p=>!Number.isFinite(p.quantity)))throw Error('الكمية الإجمالية غير صحيحة');
  return payload;
 }
