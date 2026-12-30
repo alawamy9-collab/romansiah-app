@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildPasteCatalog,parseSalesPaste,matchSalesPaste,departmentSalesCatalog} from '../src/sales-paste.js';
+import {correctedDepartmentRecipes} from '../src/manufacturing-departments.js';
+import {buildPosImport} from '../src/pos-sales.js';
+import {packagingForSale} from '../src/sales-packaging.js';
+const recipe=(department,product_name,output_quantity,output_unit,material_name,standard_unit)=>({department,product_name,output_quantity,output_unit,manufacturing_recipe_materials:[{material_name,standard_quantity:1,standard_unit}]});
+const recipes=[recipe('المضغوط','رز مضغوط',5.5,'نفر','رز الديوان','كيلو'),recipe('الرز الأبيض','رز أبيض',5.5,'نفر','رز الفخامة','كيلو'),recipe('المضغوط','دجاج مضغوط',1,'حبة','حبة دجاج','حبة'),recipe('الشواية','دجاج شوايه',1,'وحدة بيع','دجاج','حبة')];
+const catalog=buildPasteCatalog(['المضغوط','الرز الأبيض','الشوايه','الخبز'],recipes);
+const match=lines=>matchSalesPaste(parseSalesPaste('مجموعة الصنف\tالصنف\tالوحدة\tالكمية الفعلية\n'+lines.join('\n')),catalog,'',{}, {allowNew:true});
+test('quarter chicken with rice uses both component recipes exactly once; half doubles ingredients',()=>{
+ const rows=match(['المضغوط\tربع دجاج مضغوط مع رز\tوجبة\t12','المضغوط\tنص دجاج مضغوط مع رز\tوجبة\t3','المضغوط\tنفر رز مع ربع دجاج مضغوط\tنفر\t2','المضغوط\tربع دجاج مضغوط\tربع\t4']);
+ assert.ok(rows.every(r=>!r.error&&r.selected?.has_standard),JSON.stringify(rows));
+ assert.deepEqual(rows.map(r=>r.standardQuantity),[12,3,2,1]);
+ const r=correctedDepartmentRecipes(recipes).find(r=>r.product_name==='ربع دجاج مضغوط مع رز');
+ assert.deepEqual(r.materials.map(m=>[m.material_name,m.standard_quantity,m.material_department]),[['حبة دجاج',.25,'المضغوط'],['رز الديوان',1/5.5,'المضغوط']]);
+ const half=correctedDepartmentRecipes(recipes).find(r=>r.product_name==='نصف دجاج مضغوط مع رز');
+ assert.equal(half.materials[0].standard_quantity,.5);assert.equal(half.materials[1].standard_quantity,2/5.5);
+});
+test('grill rice draws from white-rice department and one physical tray per order',()=>{
+ const rows=match(['الدجاج الشوايه\tربع دجاج الشواية مع رز أبيض\tربع\t8','الشوايه\tنصف دجاج شوايه مع رز\tوجبة\t3']);
+ assert.ok(rows.every(r=>!r.error&&r.selected?.has_standard),JSON.stringify(rows));
+ const r=departmentSalesCatalog('الشوايه',recipes).find(r=>r.product_name==='ربع دجاج شوايه مع رز');
+ assert.deepEqual(r.materials.map(m=>[m.material_name,m.standard_quantity,m.material_department]),[['دجاج',.25,'الشوايه'],['رز الفخامة',1/5.5,'الرز الأبيض']]);
+ assert.equal(packagingForSale({department:'الشوايه',product_name:r.product_name,quantity:8,source_kind:'manual'})[0].quantity,8);
+});
+test('five pieces of bread equal one bag, while Arabic bread is never silently matched',()=>{
+ const rows=match(['الخبز\tخبز عيش\tحبة\t15','الخبز\tخبز عيش\tكيس\t2','الخبز\tحبة خبز عيش\t\t5','الخبز\tخبز عربي\tحبة\t7']);
+ assert.ok(rows.slice(0,3).every(r=>!r.error&&r.selected?.has_standard),JSON.stringify(rows));
+ assert.deepEqual(rows.slice(0,3).map(r=>r.standardQuantity),[3,2,1]);assert.ok(rows[3].newItem&&!rows[3].selected);
+ const payload=buildPosImport(rows.slice(0,3),[],'','2026-12-30');
+ assert.equal(payload.reduce((q,r)=>q+r.mapped_quantity,0),6);
+});
+test('explicit wrong rice type or portion is never silently changed',()=>{
+ const rows=match(['المضغوط\tربع دجاج مضغوط مع رز أبيض\tوجبة\t2','المضغوط\tنصف دجاج مضغوط مع نفر رز\tوجبة\t2']);
+ assert.ok(rows.every(r=>r.error),JSON.stringify(rows));
+});

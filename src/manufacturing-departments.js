@@ -93,6 +93,7 @@ export function departmentProductName(department,name){
   if(n==='سحاوق جبن'||n==='سحاوق عادي')return n;
   if(['علبه زبادي صغير','زبادي صغير','زبادي'].includes(n))return 'علبه زبادي صغير';
  }
+ if(department==='الخبز'&&['خبز عيش','خبز العيش','الخبز العيش','العيش','عيش','خبز','الخبز'].includes(key))return 'خبز عيش';
  if(isGrillDepartment(department)&&['دجاج شوايه','دجاج شواية','دجاج الشوايه','دجاج الشواية','شوايه دجاج','شواية دجاج','دجاج'].includes(key))return 'دجاج شوايه';
  return name;
 }
@@ -128,6 +129,21 @@ export function correctedDepartmentRecipes(recipes=[],department=''){
    const old=map.get(key);
    map.set(key,{...old,...r,id:old?.id||r.id});
   }
+ }
+ // A quarter chicken with rice is one rice serving + one quarter chicken.
+ // Each larger combination is the equivalent number of quarter meals.
+ if(!department||department==='المضغوط'||isGrillDepartment(department)){
+  const deriveMeals=(dept,chicken,rice,riceDepartment,chickenName)=>{
+   if(!chicken||!rice||!(Number(chicken.output_quantity)>0)||!(Number(rice.output_quantity)>0))return;
+   for(const [label,f] of [['ربع',.25],['نصف',.5],['ثلاثة أرباع',.75],['كامل',1]]){
+    const product_name=label+' '+chickenName+' مع رز',key=dept+'¦'+product_name;
+    const parts=[[chicken,f,dept],[rice,f*4,riceDepartment]];
+    const materials=parts.flatMap(([r,q,material_department])=>(r.manufacturing_recipe_materials||r.materials||[]).map(m=>({...m,material_department,standard_quantity:Number(m.standard_quantity)*q/Number(r.output_quantity)})));
+    if(!map.has(key))map.set(key,{id:'derived-chicken-rice-'+dept+'-'+f,department:dept,product_name,output_quantity:1,output_unit:'وجبة',is_active:true,materials,manufacturing_recipe_materials:materials});
+   }
+  };
+  if(!department||department==='المضغوط')deriveMeals('المضغوط',map.get('المضغوط¦دجاج مضغوط'),map.get('المضغوط¦رز مضغوط'),'المضغوط','دجاج مضغوط');
+  if(!department||isGrillDepartment(department))deriveMeals('الشوايه',map.get('الشوايه¦دجاج شوايه'),map.get('الرز الأبيض¦رز أبيض'),'الرز الأبيض','دجاج شوايه');
  }
  // Sales combinations inherit the approved ingredients, never invented quantities.
  if(!department||department==='المشكلات والملوخية'){

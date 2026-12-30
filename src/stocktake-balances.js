@@ -79,7 +79,7 @@ export function warehouseHistory(saved,issues,openingBalances,from,to){
 }
 export function carriedMaterialRows(seeds,issues,from,to){
  const seedRows=seeds.map(x=>({...x,available_date:dayShift(x.balance_date,1),kind:'opening'}));
- const returned=issues.filter(x=>Number(x.remaining_quantity)>0).map(x=>({department:x.department,material_name:x.material_name,quantity:Number(x.remaining_quantity),unit:x.unit,balance_date:x.issue_date,available_date:dayShift(x.issue_date,1),kind:'return'}));
+ const returned=latestIssueCounts(issues).filter(x=>Number(x.remaining_quantity)>0).map(x=>({department:x.department,material_name:x.material_name,quantity:Number(x.remaining_quantity),unit:x.unit,balance_date:x.issue_date,available_date:dayShift(x.issue_date,1),kind:'return'}));
  return [...seedRows,...returned].filter(x=>(!from||x.available_date>=from||x.kind==='opening'&&x.balance_date>=from)&& (x.available_date<=to||x.kind==='opening'&&x.balance_date<=to)).sort((a,b)=>b.balance_date.localeCompare(a.balance_date)||a.department.localeCompare(b.department,'ar')||a.material_name.localeCompare(b.material_name,'ar'));
 }
 
@@ -94,6 +94,27 @@ export function departmentOpeningIssues(seeds,from,to){
   .filter(x=>(!from||x.issue_date>=from)&&x.issue_date<=to);
 }
 
+// A closing balance is a snapshot, never another warehouse movement.
+const countOrder=r=>[r.recorded_at||r.created_at||'',String(r.source_ordinal||0).padStart(8,'0'),r.id||''].join('|');
+export function latestIssueCounts(issues){
+ const latest=new Map();
+ for(const r of issues){
+  if(r.remaining_quantity===null||r.remaining_quantity===undefined)continue;
+  const k=[r.issue_date,r.department==='الشواية'?'الشوايه':r.department,clean(r.material_name),clean(r.unit)].join('¦');
+  const old=latest.get(k);if(!old||countOrder(r)>=countOrder(old))latest.set(k,r);
+ }
+ return [...latest.values()];
+}
+export function dailyOrderIssueTotals(issues){
+ const totals=new Map(),counts=new Map();
+ for(const r of issues){
+  const k=[r.issue_date,r.department==='الشواية'?'الشوايه':r.department,clean(r.material_name),clean(r.unit)].join('¦');
+  const t=totals.get(k)||{issue_date:r.issue_date,department:r.department,material_name:r.material_name,unit:r.unit,gross:0,remaining:null,orders:new Set()};
+  t.gross+=grossQuantity(r);if(r.source_order_id)t.orders.add(r.source_order_id);totals.set(k,t);
+  if(r.remaining_quantity!=null&&(!counts.has(k)||countOrder(r)>=countOrder(counts.get(k))))counts.set(k,r);
+ }
+ return [...totals.entries()].filter(([,v])=>v.orders.size).map(([k,v])=>({...v,remaining:counts.has(k)?Number(counts.get(k).remaining_quantity):null}));
+}
 // Reconcile department stock, not warehouse issues. Opening quantities are
 // carried forward until the next recorded closing; never count the same stock
 // twice when a period contains several days. Dates without an actual count
@@ -116,8 +137,9 @@ export function departmentActualUsage(issues,seeds,from,to,normalize,movements=[
   if(!row.issue_date||row.issue_date>to||row.department==='المخزون')continue;
   const e=event(row.department,row.material_name,row.unit,row.issue_date);
   e.gross+=normalize(row.department,row.material_name,grossQuantity(row),row.unit).amount;
-  e.remaining+=normalize(row.department,row.material_name,Number(row.remaining_quantity||0),row.unit).amount;
-  e.counted=true;
+  if(row.remaining_quantity!==null&&row.remaining_quantity!==undefined&&(!e.lastCount||countOrder(row)>=e.lastCount)){
+   e.remaining=normalize(row.department,row.material_name,Number(row.remaining_quantity),row.unit).amount;e.counted=true;e.lastCount=countOrder(row);
+  }
  }
  for(const m of movements){
   if(m.kind!=='transfer'||m.item_kind!=='raw'||!m.movement_date||m.movement_date>to)continue;

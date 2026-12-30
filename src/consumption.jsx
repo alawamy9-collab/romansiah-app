@@ -57,7 +57,7 @@ export default function Consumption({profile}){
   }));
   return correctedIncomingMaterials(department,[...map.values()].map(m=>({item_name:m.material_name,unit:m.unit}))).map(m=>({material_name:m.item_name,unit:m.unit})).sort((a,b)=>a.material_name.localeCompare(b.material_name,'ar'));
  },[departmentRecipes,department]);
- const oldIssue=m=>issues.find(x=>x.issue_date===date&&departmentReportName(x.department)===department&&canonicalGrillMaterial(department,x.material_name,x.unit).name===m.material_name);
+ const oldIssue=m=>issues.find(x=>!x.source_order_id&&x.issue_date===date&&departmentReportName(x.department)===department&&canonicalGrillMaterial(department,x.material_name,x.unit).name===m.material_name);
  const oldRemaining=m=>{const old=oldIssue(m);return old?Number(old.remaining_quantity||0)*factor(old.unit)/factor(m.unit):0};
  const remainingFor=m=>issueReturns[m.material_name]??oldRemaining(m);
  const oldGross=m=>{const old=oldIssue(m);return old?grossQuantity(old)*factor(old.unit)/factor(m.unit):0};
@@ -74,7 +74,7 @@ export default function Consumption({profile}){
    department=departmentReportName(department);
    const material=canonicalFalafelMaterial(department,name,unit);const grill=canonicalGrillMaterial(department,material.name,material.unit);const hot=canonicalHotDrinksMaterial(department,grill.name,grill.unit);name=canonicalTaamiyaRawName(department,hot.name);unit=hot.unit;
    if(isArabicBread(name))name='الخبز العربي';
-   if(name==='خبز عيش'&&['رغيف','أرغفة','ارغفة','حبة','حبه','قطعة'].includes(unit)){qty=Number(qty||0)/5;unit='كيس';}
+   if(name==='خبز عيش'&&['رغيف','أرغفة','ارغفة','حبة','حبه','حبات','قطعة','قطعه','عدد'].includes(unit)){qty=Number(qty||0)/5;unit='كيس';}
    if(['غاز','الغاز'].includes(name))name='الغاز';
    if(['حبة','حبه'].includes(unit))unit='حبة';
    if(['علبة','علبه'].includes(unit))unit='علبة';
@@ -119,12 +119,13 @@ export default function Consumption({profile}){
    }
    if((dept==='المقبلات'||dept==='الكاونتر')&&normalize(s.product_name).includes('زبادي صغير'))useAddon(s,'الكاونتر','زبادي صغير','حبة');
    for(const p of packagingForSale(s,posIndex))useAddon({...s,quantity:p.quantity},p.department,p.material_name,p.unit);
+   if(dept==='الخبز'&&departmentProductName(dept,s.product_name)==='خبز عيش'){if(s.source_kind==='manual')add(dept,'خبز عيش',s.quantity,s.unit||'كيس','expected');return;}
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
    (r.materials||[]).forEach(m=>{
     if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;
     const qty=Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1);
     if(falafel&&isFalafelMaterial(m.material_name)){for(const raw of taamiyaRawRequirements(qty))add('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit,'expected');return}
-    materialDestinations(dept,m.material_name,m.standard_unit).forEach(d=>add(d,m.material_name,qty,m.standard_unit,'expected'));
+    materialDestinations(m.material_department||dept,m.material_name,m.standard_unit).forEach(d=>add(d,m.material_name,qty,m.standard_unit,'expected'));
    });
   });
   const bounds=manufacturingPeriodBounds(period);
@@ -139,7 +140,7 @@ export default function Consumption({profile}){
     if(isHotDrinksDepartment(dept)&&['غاز','الغاز'].includes(material.material_name))continue;
     const q=Number(m.quantity)*Number(material.standard_quantity)/Number(r.output_quantity||1);
     if(isFalafelDepartment(dept)&&isFalafelMaterial(material.material_name)){for(const raw of taamiyaRawRequirements(q))add('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit,'documented');continue}
-    materialDestinations(dept,material.material_name,material.standard_unit).forEach(d=>add(d,material.material_name,q,material.standard_unit,'documented'));
+    materialDestinations(material.material_department||dept,material.material_name,material.standard_unit).forEach(d=>add(d,material.material_name,q,material.standard_unit,'documented'));
    }
   }
   const actualIssues=bounds.valid?departmentActualUsage(issues,openingBalances,bounds.from,bounds.to,normalizeReportMaterial,movements):[];
@@ -152,7 +153,7 @@ export default function Consumption({profile}){
   const hotDays=periodDayCount(period,[...sales.map(x=>x.sale_date),...actualIssues.map(x=>x.issue_date)]);
   if(hotDays>0)add('المشروبات الساخنه','الغاز',HOT_DRINK_DAILY_GAS*hotDays,'لتر','expected');
   const equivalentIndex=buildSalesEquivalentIndex([...recipes,...extraRecipes.values()],(r,m)=>{
-   const dept=r.equivalentDepartment||r.department;
+   const dept=m.material_department||r.equivalentDepartment||r.department;
    if(isFalafelDepartment(dept)&&isFalafelMaterial(m.material_name))return taamiyaRawRequirements(m.standard_quantity).map(raw=>normalizeReportMaterial('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit));
    return materialDestinations(dept,m.material_name,m.standard_unit).map(d=>normalizeReportMaterial(d,m.material_name,m.standard_quantity,m.standard_unit));
   });
@@ -166,7 +167,7 @@ export default function Consumption({profile}){
    const [rr,ss,ii,oo,mm,pp]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true).order('department').order('product_name'),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id),'sale_date',period),
-    fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,remaining_quantity,gross_issued_quantity,entered_gross_quantity,unit,notes').eq('branch_id',profile.branch_id),'issue_date',history),
+    fetchManufacturingPeriodRows(()=>supabase.from('consumption_issue_feed').select('id,issue_date,department,material_name,issued_quantity,remaining_quantity,gross_issued_quantity,entered_gross_quantity,unit,notes,source_order_id,source_document,source_ordinal,recorded_at').eq('branch_id',profile.branch_id),'issue_date',history),
     fetchManufacturingPeriodRows(()=>supabase.from('stocktake_opening_balances').select('balance_date,department,material_name,quantity,unit').eq('branch_id',profile.branch_id), 'balance_date',history,'material_name'),
     fetchManufacturingPeriodRows(()=>supabase.from('manufacturing_movements').select('*').eq('branch_id',profile.branch_id),'movement_date',history,'id'),
     fetchManufacturingPeriodRows(()=>supabase.from('pos_sales_daily').select('id,sale_date,mapped_department,mapped_product,mapped_quantity,actual_quantity').eq('branch_id',profile.branch_id),'sale_date',period,'id')
@@ -182,8 +183,10 @@ export default function Consumption({profile}){
   finally{Loading(false)}
  }
  useEffect(()=>{load()},[profile.branch_id,period]);
+ useEffect(()=>{const handler=()=>load();window.addEventListener('romansiah:warehouse-changed',handler);return()=>window.removeEventListener('romansiah:warehouse-changed',handler)},[profile.branch_id,period]);
  async function saveIssues(){
   const selected=materialRows.filter(m=>changed(issueValues[m.material_name])||changed(issueReturns[m.material_name]));
+  if(selected.some(m=>!oldIssue(m)&&Number(grossFor(m))>0&&issues.some(x=>x.source_order_id&&x.issue_date===date&&departmentReportName(x.department)===department&&canonicalGrillMaterial(department,x.material_name,x.unit).name===m.material_name))){ErrorMsg('الصنف مرتبط بأمر صرف؛ أضف المصروف من إدارة المخزون أو أدخل المتبقي فقط.');return}
   if(selected.some(m=>!issueQuantities(grossFor(m),remainingFor(m)))){ErrorMsg('أدخل كميات صحيحة غير سالبة.');return}
   const rows=selected.map(m=>{const old=oldIssue(m);return {branch_id:profile.branch_id,issue_date:date,department:old?.department||departmentStorageName(department),material_name:old?.material_name||m.material_name,...issueQuantities(grossFor(m),remainingFor(m)),unit:m.unit,created_by:profile.id}});
   if(!department){ErrorMsg('اختر القسم أولاً.');return}

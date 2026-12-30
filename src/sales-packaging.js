@@ -19,7 +19,7 @@ export function packagingForSale(sale,index=new Map()){
  const q=Number(sale.quantity)||0, count=sale.source_kind==='manual'&&pos&&Math.abs(pos.mapped-q)<0.00001?pos.actual:Math.ceil(Math.max(0,q)-1e-9);
  if(!(count>0))return [];
  const pack=(material_name,unit)=>({department:'الكاونتر',material_name,unit,quantity:count});
- if(['المضغوط','الرز الابيض'].includes(dept)&&/(^| )رز( |$)/.test(product))return [pack('صحون سفري','حبة')];
+ if((['المضغوط','الرز الابيض'].includes(dept)||dept==='الشوايه'&&product.includes(' مع رز'))&&/(^| )رز( |$)/.test(product))return [pack('صحون سفري','حبة')];
  if(dept!=='المشكلات والملوخيه')return [];
  const result=[];
  if(product.includes('مشكل فرن'))result.push(pack('صحون سفري','حبة'));

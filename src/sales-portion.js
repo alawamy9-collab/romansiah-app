@@ -74,9 +74,47 @@ export function servingProductKey(value){
  if(n==='ملوخيه مع مشكل فرن')return 'مشكل فرن مع ملوخيه';
  return n;
 }
+// Portions of chicken/rice are independently parsed: one quarter meal = 1 rice + .25 chicken.
+function chickenRiceName(value,unit,dept){
+ const n=clean(value).replace(/(^| )ال(?=دجاج|شوايه|مضغوط|ارز|رز|ابيض)/g,'$1').replace(/دجاجه(?= |$)/g,'دجاج');
+ const parts=n.split(/ مع /);if(parts.length!==2)return null;
+ const isRice=x=>/^(?:نفرين |نفر |نص نفر |نصف نفر |ربع نفر |[234] نفر )?(?:رز|ارز)(?: (?:مضغوط|ابيض))?$/.test(x)||/^(?:رز|ارز)(?: (?:مضغوط|ابيض))? (?:نفر|نفرين|نص نفر|نصف نفر|ربع نفر)$/.test(x);
+ const rice=parts.find(isRice);if(!rice)return null;
+ const rawChicken=parts[parts.indexOf(rice)===0?1:0],c=portionName(rawChicken);
+ const chickenName=dept==='المضغوط'?'دجاج مضغوط':'دجاج شوايه';
+ if(![chickenName,chickenName.replace('دجاج ','')].includes(c.name))return null;
+ const m=parseMeasure(unit),f=c.fraction??m.fraction??(m.family==='chicken'?1:null);
+ if(![.25,.5,.75,1].includes(f))return null;
+ const r=portionName(rice);
+ const explicitRice=/نفرين/.test(rice)?2:/[234] نفر/.test(rice)?Number(rice.match(/[234]/)[0]):r.fraction??(/نفر/.test(rice)?1:null);
+ let error='';
+ if(c.fraction!==null&&m.fraction!==null&&c.fraction!==m.fraction)error='الجزء المكتوب في اسم الصنف يختلف عن وحدة البيع';
+ if(explicitRice!==null&&explicitRice!==f*4)error='كمية الرز المكتوبة تختلف عن معيار حجم الوجبة؛ راجع الصنف';
+ if((dept==='المضغوط'&&rice.includes('ابيض'))||(dept==='الشوايه'&&rice.includes('مضغوط')))error='نوع الرز يختلف عن معيار الوجبة';
+ const label={'.25':'ربع','0.25':'ربع','0.5':'نصف','0.75':'ثلاثة أرباع','1':'كامل'}[f];
+ return {name:clean(label+' '+chickenName+' مع رز'),error};
+}
+function breadPortion(row,item){
+ const breadName=n=>clean(n).replace(/(?:^| )(?:ال)?(?:كيس|حبه|حبات|رغيف|ارغفه|قطعه)(?= |$)/g,' ').replace(/\s+/g,' ').trim();
+ const aliases=['خبز عيش','خبز العيش','الخبز العيش','عيش','العيش','خبز','الخبز'];
+ const name=breadName(row.name);
+ if(!aliases.includes(name))return {name:row.name,product:item.product_name,factor:1,error:''};
+ const u=clean(row.unit),n=clean(row.name);
+ const piece=/^(?:حبه|حبات|رغيف|ارغفه|قطعه|عدد)(?: خبز)?$/;
+ const bag=/^(?:كيس|اكياس)(?: خبز)?$/;
+ const fromName=/(?:^| )(?:حبه|حبات|رغيف|ارغفه|قطعه)(?: |$)/.test(n)?'piece':/(?:^| )كيس(?: |$)/.test(n)?'bag':'';
+ const fromUnit=piece.test(u)?'piece':bag.test(u)?'bag':'';
+ const error=u&&!fromUnit?'وحدة الخبز غير معروفة؛ اختر حبة أو كيس':fromName&&fromUnit&&fromName!==fromUnit?'وحدة الخبز المكتوبة في الاسم تختلف عن وحدة البيع':'';
+ return {name:item.product_name,product:item.product_name,factor:(fromUnit||fromName)==='piece'?.2:1,error,sourceUnit:row.unit|| (fromName==='piece'?'حبة':'كيس')};
+}
 export function salesPortion(row,item){
  const dept=clean(item.department),product=clean(item.product_name),baseUnit=clean(item.unit);
  if(dept==='المحروقات')return fuelPortion(row,item);
+ if(dept==='الخبز'&&product==='خبز عيش')return breadPortion(row,item);
+ if(['المضغوط','الشوايه'].includes(dept)&&product.includes(' مع رز')&&baseUnit==='وجبه'){
+  const parsed=chickenRiceName(row.name,row.unit,dept);
+  return {name:parsed?.name??row.name,product:item.product_name,factor:1,error:parsed?.error||'',compatible:!!parsed};
+ }
  const broast=dept==='البروست'&&product==='ربع بروست مع التوابع';
  const grill=dept==='الشوايه'&&(product==='دجاج شوايه'||product==='دجاج الشوايه');
  const chicken=dept==='المضغوط'&&product==='دجاج مضغوط'&&baseUnit==='حبه';
@@ -98,6 +136,7 @@ export function salesPortion(row,item){
  let name=original.name,canonical=base.name;
  if(broast&&['بروست','البروست','بروست مع التوابع','البروست مع التوابع'].includes(name))name=canonical;
  if(grill&&['دجاج','الدجاج','شوايه','الشوايه','دجاج شوايه','دجاج الشوايه','شوايه دجاج'].includes(name))name=canonical;
+ if(chicken&&['دجاج','الدجاج','دجاج المضغوط','دجاج مضغوط','مضغوط'].includes(name))name=canonical;
  if(serving){
   name=servingProductKey(name);canonical=servingProductKey(canonical);
   if(dept==='المضغوط'&&canonical==='رز مضغوط'&&name==='رز')name=canonical;
