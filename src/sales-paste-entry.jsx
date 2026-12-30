@@ -5,6 +5,7 @@ import {fetchManufacturingPeriodRows} from './manufacturing-period';
 import {buildPasteCatalog,parseSalesPaste,matchSalesPaste} from './sales-paste';
 import {buildPosImport} from './pos-sales';
 import PosSalesDetails from './pos-sales-details';
+import PosSalesDayDelete from './pos-sales-day-delete';
 
 export default function SalesPasteEntry({profile,department,departments,date,busy,setBusy,onSaved}){
  const [scope,Scope]=useState(department),[paste,Paste]=useState(''),[choices,Choices]=useState({}),[catalog,Catalog]=useState([]),[loading,Loading]=useState(true),[error,ErrorText]=useState(''),[notice,Notice]=useState('');
@@ -68,7 +69,7 @@ export default function SalesPasteEntry({profile,department,departments,date,bus
   <div className="stocktake-actions"><button type="button" className="primary" disabled={busy||loading||!!error||!date||!matched.length||!!invalid} onClick={save}><Check/> {busy?'جارٍ الحفظ…':'حفظ المبيعات'}</button></div>
   {notice&&<p className="auto-note" role="status">{notice}</p>}
   <div className="stocktake-actions"><button type="button" className="soft" disabled={busy||!date} onClick={()=>SavedOpen(x=>!x)}>{savedOpen?'إخفاء المبيعات المحفوظة':'عرض المبيعات المنسوخة المحفوظة لهذا اليوم'}</button></div>
-  {savedOpen&&<><h3>المبيعات المنسوخة المحفوظة — {date} (كل الأقسام)</h3>{savedError&&<p className="alert">{savedError}</p>}{savedLoading?<p>جارٍ التحميل...</p>:<PosSalesDetails rows={savedRows} canEdit={true} disabled={busy} onChanged={async()=>{SavedRevision(x=>x+1);await onSaved?.()}}/>}</>}
+  {savedOpen&&<><h3>المبيعات المنسوخة المحفوظة — {date} (كل الأقسام)</h3>{savedError&&<p className="alert">{savedError}</p>}{savedLoading?<p>جارٍ التحميل...</p>:<><PosSalesDayDelete date={date} rows={savedRows} disabled={busy} onChanged={async()=>{SavedRevision(x=>x+1);await onSaved?.()}}/><PosSalesDetails rows={savedRows} canEdit={true} disabled={busy} onChanged={async()=>{SavedRevision(x=>x+1);await onSaved?.()}}/></>}</>}
 
  </div>;
 }

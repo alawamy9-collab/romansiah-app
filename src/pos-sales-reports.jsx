@@ -5,6 +5,8 @@ import ManufacturingPeriodFilter from './manufacturing-period-filter';
 import {makeManufacturingPeriod,fetchManufacturingPeriodRows,manufacturingPeriodBounds,manufacturingToday} from './manufacturing-period';
 import SalesPasteEntry from './sales-paste-entry';
 import PosSalesDetails from './pos-sales-details';
+import PosSalesDayDelete from './pos-sales-day-delete';
+import CentralManualSales from './central-manual-sales';
 import {SALE_DEPARTMENTS,summarizePos} from './pos-sales';
 import {departmentNames} from './manufacturing-departments';
 import {salesPasteKey} from './sales-paste';
@@ -39,11 +41,12 @@ export default function PosSalesReports({profile,isVisible}){
   <div className="stocktake-actions" style={{justifyContent:'flex-start',flexWrap:'wrap'}}>
    <button type="button" className={tab==='reports'?'primary':'soft'} onClick={()=>Tab('reports')} disabled={saving}><BarChart3/> تقارير المبيعات</button>
    <button type="button" className={tab==='catalog'?'primary':'soft'} onClick={()=>Tab('catalog')} disabled={saving}><List/> الأصناف والمجموعات</button>
+   {canCreate&&<button type="button" className={tab==='manual'?'primary':'soft'} disabled={saving} onClick={()=>Tab('manual')}><List/> إدخال كمية المبيعات</button>}
    {canCreate&&<button type="button" className={tab==='import'?'primary':'soft'} onClick={()=>Tab('import')} disabled={saving}><ClipboardPaste/> استيراد مبيعات</button>}
   </div>
   {error&&<p className="alert" role="alert">{error}</p>}
-  {tab==='import'&&canCreate?<><div className="stocktake-filters"><label>تاريخ الإدخال<input type="date" value={date} disabled={saving} onChange={e=>DateValue(e.target.value)}/></label></div><SalesPasteEntry profile={profile} department="" departments={importGroups} date={date} busy={saving} setBusy={Saving} onSaved={()=>Refresh(x=>x+1)}/></>:<>
-   {tab==='reports'&&<ManufacturingPeriodFilter period={period} onChange={Period} disabled={busy}/>}
+  {tab==='manual'&&canCreate?<><div className="stocktake-filters"><label>تاريخ الإدخال<input type="date" value={date} disabled={saving} onChange={e=>DateValue(e.target.value)}/></label></div><CentralManualSales key={date} profile={profile} date={date} disabled={saving} onChanged={()=>Refresh(x=>x+1)}/></>:tab==='import'&&canCreate?<><div className="stocktake-filters"><label>تاريخ الإدخال<input type="date" value={date} disabled={saving} onChange={e=>DateValue(e.target.value)}/></label></div><SalesPasteEntry profile={profile} department="" departments={importGroups} date={date} busy={saving} setBusy={Saving} onSaved={()=>Refresh(x=>x+1)}/></>:<>
+   {tab==='reports'&&<ManufacturingPeriodFilter period={period} onChange={Period} disabled={busy||saving}>{canCreate&&period.mode==='day'&&<PosSalesDayDelete date={period.day} rows={rows} disabled={busy||saving} onChanged={()=>Refresh(x=>x+1)}/>}</ManufacturingPeriodFilter>}
    <div className="stocktake-filters">
     <label>المجموعة<select value={group} onChange={e=>Group(e.target.value)}><option value="">كل المجموعات</option>{groups.map(g=><option key={g}>{g}</option>)}</select></label>
     <label>الصنف<input value={search} onChange={e=>Search(e.target.value)} placeholder="ابحث باسم الصنف"/></label>
