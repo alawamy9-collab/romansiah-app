@@ -65,3 +65,22 @@ test('every chicken ingredient scales by actual fraction, using the whole bird s
   }
  }
 });
+test('grill POS group aliases, parenthesized portions and unknown group with explicit product recognize the approved standard',()=>{
+ for(const [group,name,unit,expected] of [
+ ['الدجاج شوايه','دجاج شوايه','حبة',10],
+ ['دجاج مشوي','دجاج شوايه','حبة',10],
+ ['دجاج','ربع دجاج شوايه','حبة',2.5],
+ ['الشوايه','دجاج شوايه (ربع)','حبة',2.5],
+ ['الشواية','دجاج شوايه (نص)','عدد',5],
+ ['الشوايه','ربع حبة دجاج شواية','نفر',2.5],
+ ['الشوايه','دجاج شوايه','صحن',10],
+ ['الدجاج مضغوط','دجاج مضغوط (ربع)','حبة',2.5],
+ ]){
+  const [r]=match([group+'\t'+name+'\t'+unit+'\t10']);
+  assert.equal(r.error,'',JSON.stringify(r));assert.equal(r.selected?.has_standard,true,JSON.stringify(r));assert.equal(r.standardQuantity,expected,JSON.stringify(r));
+ }
+ const [unknown]=match(['قسم غير معروف\tدجاج\tحبة\t10']);
+ assert.equal(unknown.newItem,true);
+ const [other]=match(['الشوايه\tشاورما دجاج\tحبة\t10']);
+ assert.equal(other.newItem,true);
+});

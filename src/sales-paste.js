@@ -131,15 +131,30 @@ function groupKey(value){
  const k=salesPasteKey(value).replace(/^قسم /,'');
  if(['رز مضغوط','الرز المضغوط','ارز مضغوط','الارز المضغوط','المضغوط'].includes(k))return 'المضغوط';
  if(['رز ابيض','ارز ابيض','الارز الابيض','الرز الابيض'].includes(k))return 'الرز الابيض';
- if(['الدجاج الشوايه','دجاج شوايه','دجاج الشوايه','الشوايه'].includes(k))return 'الشوايه';
- if(['الدجاج المضغوط','دجاج مضغوط'].includes(k))return 'المضغوط';
+ if(['الدجاج الشوايه','الدجاج شوايه','دجاج شوايه','دجاج الشوايه','شوايه دجاج','شوايه الدجاج','الشوايه','شوايه','دجاج على الشوايه'].includes(k))return 'الشوايه';
+ if(['الدجاج المضغوط','الدجاج مضغوط','دجاج مضغوط','دجاج المضغوط'].includes(k))return 'المضغوط';
  if(['العيش','خبز عيش','الخبز العيش'].includes(k))return 'الخبز';
  if(['المشكلات','الشكلات','المشكلات والملوخيه','الشكلات والملوخيه','مشكل وملوخيه','المشكلات والملوخيه'].includes(k))return 'المشكلات والملوخيه';
  return k;
 }
 export function matchSalesPaste(rows,catalog,scope='',choices={},options={}){
  return rows.map(row=>{
-  const dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>groupKey(d)===groupKey(row.department)))?.department;
+  let dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>groupKey(d)===groupKey(row.department)))?.department;
+  // If the copied group is unknown, a clearly named chicken product can identify its own section.
+  // Never infer from generic 'دجاج' alone or override a recognized, different department.
+  const n=salesPasteKey(row.name);
+  if(!dept&&row.department){
+   const explicitlyGrill=/(?:^|\s|\()(?:(?:ال)?شوايه)(?:$|\s|\))/.test(n);
+   const explicitlyPressure=/(?:^|\s|\()(?:(?:ال)?مضغوط)(?:$|\s|\))/.test(n);
+   const hint=explicitlyGrill&&!explicitlyPressure?'الشوايه':explicitlyPressure&&!explicitlyGrill?'المضغوط':'';
+   if(hint){
+    const matches=catalog.filter(c=>departmentReportName(c.department)===hint&&c.has_standard&&(!scope||c.department===scope)&&(()=>{
+     const p=salesPortion(row,c);
+     return p.compatible!==false&&nameKey(c.department,p.name)===nameKey(c.department,p.product);
+    })());
+    if(matches.length)dept=matches[0].department;
+   }
+  }
   let eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
   const portions=new Map(eligible.map(c=>[candidateKey(c),salesPortion(row,c)]));
   eligible=eligible.filter(c=>portions.get(candidateKey(c)).compatible!==false);

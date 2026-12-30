@@ -1,3 +1,4 @@
+import {chickenPortionProduct} from './manufacturing-departments.js';
 // Convert POS portions into the already approved recipe unit, without editing recipes.
 const clean=s=>String(s??'').normalize('NFKC').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/⁄/g,'/').replace(/\s+/g,' ').trim();
 const aliquots=[
@@ -123,8 +124,13 @@ export function salesPortion(row,item){
  let original=portionName(row.name);
  // Some POS reports label the product only as 'ربع حبة' or 'نصف حبة'.
  const bare=parseMeasure(row.name);
+ const namedChicken=(grill||chicken)?chickenPortionProduct(item.department,row.name):null;
+ // Explicit quarter/half in the product name is authoritative even if the POS uses a generic count unit.
+ if(namedChicken)original={name:product,fraction:namedChicken.factor===1?original.fraction:namedChicken.factor,family:'chicken'};
  if((grill||chicken)&&bare.family==='chicken'&&bare.fraction!==null)original={name:product,fraction:bare.fraction,family:'chicken'};
- const base=portionName(item.product_name),unit=parseMeasure(row.unit);
+ const base=portionName(item.product_name);
+ let unit=parseMeasure(row.unit);
+ if((grill||chicken)&&(/^(?:عدد|قطعه|صحن|وحده|حبات)$/.test(clean(row.unit))||(original.fraction!==null&&unit.family==='serving'&&unit.fraction===null)))unit={fraction:null,family:'',known:true};
  let componentConflict=false;
  if(dept==='المشكلات والملوخيه'&&clean(row.name).includes(' مع ')){
   const parts=clean(row.name).split(' مع ');

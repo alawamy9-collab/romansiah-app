@@ -92,9 +92,9 @@ export function chickenBaseProduct(department){
 }
 export function chickenPortionProduct(department,name){
  const base=chickenBaseProduct(department);if(!base)return null;
- const clean=s=>catalogKey(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+ const clean=s=>catalogKey(s).normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[()（）\[\]{}–—-]/g,' ').replace(/[\u200e\u200f]/g,'').replace(/\s+/g,' ').trim();
  const key=clean(name);
- const aliases=departmentReportName(department)==='الشوايه'?['دجاج','الدجاج','دجاج شوايه','دجاج الشوايه','الدجاج شوايه','الدجاج الشوايه','شوايه دجاج','شوايه','الشوايه']:['دجاج','الدجاج','دجاج مضغوط','دجاج المضغوط','الدجاج مضغوط','الدجاج المضغوط','مضغوط','المضغوط'];
+ const aliases=departmentReportName(department)==='الشوايه'?['دجاج','الدجاج','دجاج شوايه','دجاج الشوايه','الدجاج شوايه','الدجاج الشوايه','شوايه دجاج','شوايه الدجاج','دجاجه شوايه','دجاجه الشوايه','دجاج على الشوايه','شوايه','الشوايه']:['دجاج','الدجاج','دجاج مضغوط','دجاج المضغوط','الدجاج مضغوط','الدجاج المضغوط','دجاجه مضغوط','دجاجه المضغوط','مضغوط','المضغوط'];
  if(aliases.includes(key))return {name:base,factor:1};
  const portions=[['ربع',.25,['ربع','1/4']],['نصف',.5,['نصف','نص','1/2']],['ثلاثة أرباع',.75,['ثلاثه ارباع','ثلاث ارباع','3/4']],['',1,['كامل','كامله']]];
  for(const [label,factor,words] of portions)for(const word of words)for(const alias of aliases){
