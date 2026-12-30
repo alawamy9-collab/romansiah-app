@@ -1,0 +1,58 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {ClipboardPaste,Check} from 'lucide-react';
+import {supabase} from './supabase';
+import {fetchManufacturingPeriodRows} from './manufacturing-period';
+import {buildPasteCatalog,parseSalesPaste,matchSalesPaste,salesPastePayload} from './sales-paste';
+
+export default function SalesPasteEntry({profile,department,departments,date,busy,setBusy,onSaved}){
+ const [scope,Scope]=useState(department),[paste,Paste]=useState(''),[choices,Choices]=useState({}),[catalog,Catalog]=useState([]),[loading,Loading]=useState(true),[error,ErrorText]=useState(''),[notice,Notice]=useState('');
+ const saving=useRef(false);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   Loading(true);ErrorText('');
+   try{
+    const rows=[];
+    for(let offset=0;;offset+=500){
+     const {data,error}=await supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,is_active').eq('branch_id',profile.branch_id).eq('is_active',true).order('id').range(offset,offset+499);
+     if(error)throw error;rows.push(...(data||[]));if((data||[]).length<500)break;
+    }
+    if(active)Catalog(buildPasteCatalog(departments,rows));
+   }catch(e){if(active)ErrorText(e.message||'تعذر تحميل أصناف المبيعات');}
+   finally{if(active)Loading(false);}
+  }
+  load();return()=>{active=false};
+ },[profile.branch_id]);
+ const matched=useMemo(()=>matchSalesPaste(parseSalesPaste(paste),catalog,scope,choices),[paste,catalog,scope,choices]);
+ const invalid=matched.filter(r=>r.error).length;
+ async function save(){
+  if(saving.current||busy||loading||error||!date||!matched.length||invalid)return;
+  saving.current=true;setBusy(true);Notice('');
+  try{
+   const {data,error}=await fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,department,product_name,sale_date,source_kind,quantity,unit').eq('branch_id',profile.branch_id).eq('source_kind','manual'),'sale_date',date);
+   if(error)throw error;
+   const payload=salesPastePayload(matched,data||[],profile,date);
+   if(!window.confirm('حفظ '+payload.length+' صنف بتاريخ '+date+'؟ الكميات الموجودة لنفس الصنف والقسم في هذا اليوم ستُستبدل، وبقية الأصناف تبقى كما هي.'))return;
+   const result=await supabase.from('consumption_daily_sales').upsert(payload,{onConflict:'branch_id,sale_date,department,product_name,source_kind'});
+   if(result.error)throw result.error;
+   Paste('');Choices({});Notice('تم حفظ '+payload.length+' صنف بنجاح في '+new Set(payload.map(p=>p.department)).size+' قسم.');
+   await onSaved();
+  }catch(e){Notice(e.message||'تعذر حفظ المبيعات');}
+  finally{saving.current=false;setBusy(false);}
+ }
+ return <div className="stocktake-form" dir="rtl">
+  <h3><ClipboardPaste size={20}/> إنشاء كمية جديدة بالنسخ واللصق</h3>
+  <div className="stocktake-filters"><label>فلتر القسم<select aria-label="فلتر القسم" value={scope} disabled={busy} onChange={e=>{Scope(e.target.value);Choices({});Notice('')}}><option value="">كل الأقسام — توزيع تلقائي</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div>
+  <label style={{display:'grid',gap:8}}>الصق أصناف المبيعات وكميات البيع
+   <textarea aria-label="أصناف المبيعات وكميات البيع" rows={7} value={paste} disabled={busy||loading||!!error} onChange={e=>{Paste(e.target.value);Choices({});Notice('')}} placeholder={'انسخ عمود الصنف وعمود الكمية من Excel والصقهما هنا.\nمثال:\nشاورما\t12\nشاي حليب\t20'} style={{width:'100%',resize:'vertical',padding:12,border:'1px solid #d8ded9',borderRadius:12,font:'inherit'}}/>
+  </label>
+  <p className="auto-note">تُجمّع الأسطر المكررة للصنف نفسه، وتستبدل الكمية اليومية السابقة للصنف فقط بعد التأكيد. الأصناف غير المطابقة تحتاج مراجعة.</p>
+  {loading&&<p role="status">جارٍ تحميل أصناف المبيعات...</p>}{error&&<p className="alert" role="alert">{error}</p>}
+  {matched.length>0&&<><h3>معاينة قبل الحفظ — {matched.length-invalid} مطابق / {invalid} يحتاج مراجعة</h3>
+   <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>السطر</th><th>الصنف المنسوخ</th><th>القسم والصنف المطابق</th><th>الكمية</th><th>الوحدة</th><th>الحالة</th></tr></thead><tbody>
+    {matched.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.name}</td><td>{r.candidates.length>1?<select aria-label={'مطابقة السطر '+r.id} disabled={busy} value={r.selected?r.selected.department+'\0'+r.selected.product_name:''} onChange={e=>Choices(old=>({...old,[r.id]:e.target.value}))}><option value="">اختر المطابقة</option>{r.candidates.map(c=><option key={c.department+'\0'+c.product_name} value={c.department+'\0'+c.product_name}>{c.department} — {c.product_name}</option>)}</select>:r.selected?r.selected.department+' — '+r.selected.product_name:'—'}</td><td>{r.quantity??'—'}</td><td>{r.selected?.unit||'—'}</td><td style={{color:r.error?'#a52b2b':'#16633c'}}>{r.error||'مطابق'}</td></tr>)}
+   </tbody></table></div></>}
+  <div className="stocktake-actions"><button type="button" className="primary" disabled={busy||loading||!!error||!date||!matched.length||!!invalid} onClick={save}><Check/> {busy?'جارٍ الحفظ…':'حفظ المبيعات'}</button></div>
+  {notice&&<p className="auto-note" role="status">{notice}</p>}
+ </div>;
+}
