@@ -129,6 +129,20 @@ export function correctedDepartmentRecipes(recipes=[],department=''){
    map.set(key,{...old,...r,id:old?.id||r.id});
   }
  }
+ // Sales combinations inherit the approved ingredients, never invented quantities.
+ if(!department||department==='المشكلات والملوخية'){
+  const dept='المشكلات والملوخية';
+  const base=map.get(dept+'¦مشكل'),green=[...map.values()].find(r=>r.department===dept&&['ملوخية','ملوخيه'].includes(r.product_name));
+  const derive=(id,product_name,parts)=>{
+   if(parts.some(([r])=>!r||!(Number(r.output_quantity)>0)))return;
+   const materials=parts.flatMap(([r,f])=>(r.manufacturing_recipe_materials||r.materials||[]).map(m=>({...m,standard_quantity:Number(m.standard_quantity)*f/Number(r.output_quantity)})));
+   const key=dept+'¦'+product_name;
+   if(!map.has(key))map.set(key,{id:'derived-mix-'+id,department:dept,product_name,output_quantity:1,output_unit:'نفر',is_active:true,materials,manufacturing_recipe_materials:materials});
+  };
+  derive('oven','مشكل فرن',[[base,1]]);
+  derive('oven-green','مشكل فرن مع ملوخية',[[base,.5],[green,.5]]);
+  derive('regular-green','مشكل عادي مع ملوخية',[[base,.5],[green,.5]]);
+ }
  return [...map.values()];
 }
 export function correctedIncomingMaterials(department,materials=[]){

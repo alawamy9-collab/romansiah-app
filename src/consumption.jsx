@@ -1,3 +1,4 @@
+import {buildPackagingSalesIndex,packagingForSale} from './sales-packaging.js';
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
 import {ADDONS_DEPARTMENT,COLD_DRINKS_DEPARTMENT,isAddonsDepartment,isColdDrinksDepartment,departmentReportName,departmentStorageName,flavorAddonSales,coldDrinksSales,isFalafelTransferredMaterial,isChipsTakeawaySale,isArabicBread,canonicalGrillMaterial,departmentProductName,departmentProductUnit,correctedDepartmentRecipes,correctedIncomingMaterials,isHotDrinksDepartment,hotDrinksItems,hotDrinksSales,HOT_DRINK_DAILY_GAS,canonicalHotDrinksMaterial} from './manufacturing-departments';
@@ -40,7 +41,7 @@ function parsePastedRows(raw,department,recipes){
 }
 export default function Consumption({profile}){
  const [period,Period]=useState(()=>makeManufacturingPeriod()),[date,DateValue]=useState(today());
- const [recipes,Recipes]=useState([]),[sales,Sales]=useState([]),[issues,Issues]=useState([]),[openingBalances,OpeningBalances]=useState([]),[movements,Movements]=useState([]),[loading,Loading]=useState(false),[saving,Saving]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
+ const [recipes,Recipes]=useState([]),[sales,Sales]=useState([]),[posSales,PosSales]=useState([]),[issues,Issues]=useState([]),[openingBalances,OpeningBalances]=useState([]),[movements,Movements]=useState([]),[loading,Loading]=useState(false),[saving,Saving]=useState(false),[error,ErrorMsg]=useState(''),[success,Success]=useState('');
  const [department,Department]=useState(''),[reportDepartment,ReportDepartment]=useState('all'),[reportStatus,ReportStatus]=useState('all');
  const [paste,Paste]=useState(''),[issueValues,IssueValues]=useState({}),[issueReturns,IssueReturns]=useState({});
 
@@ -88,6 +89,7 @@ export default function Consumption({profile}){
    totals.set(item.key,old);
   };
   const extraRecipes=new Map();
+  const posIndex=buildPackagingSalesIndex(posSales);
   function useAddon(s,department,name,unit){
    add(department,name,Number(s.quantity)||0,unit,'expected');
    const key=[s.product_name,s.unit,department,name].join('¦');
@@ -116,6 +118,7 @@ export default function Consumption({profile}){
     return;
    }
    if((dept==='المقبلات'||dept==='الكاونتر')&&normalize(s.product_name).includes('زبادي صغير'))useAddon(s,'الكاونتر','زبادي صغير','حبة');
+   for(const p of packagingForSale(s,posIndex))useAddon({...s,quantity:p.quantity},p.department,p.material_name,p.unit);
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
    (r.materials||[]).forEach(m=>{
     if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;
@@ -154,27 +157,28 @@ export default function Consumption({profile}){
    return materialDestinations(dept,m.material_name,m.standard_unit).map(d=>normalizeReportMaterial(d,m.material_name,m.standard_quantity,m.standard_unit));
   });
   return [...totals.entries()].map(([key,x])=>{const difference=manufacturingVariance(x.expected+(x.documented||0),x.issued);return {...x,difference,equivalents:salesEquivalents(equivalentIndex,key,difference)}}).filter(x=>(reportDepartment==='all'||x.department===reportDepartment)&&(reportStatus==='all'||!x.review&&(reportStatus==='matched'?x.difference===0:reportStatus==='deficit'?x.difference<0:x.difference>0))).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
- },[recipes,sales,issues,openingBalances,movements,reportDepartment,reportStatus,period]);
+ },[recipes,sales,posSales,issues,openingBalances,movements,reportDepartment,reportStatus,period]);
  async function load(){
   Loading(true);ErrorMsg('');Success('');
   try{
    const bounds=manufacturingPeriodBounds(period);if(!bounds.valid)throw new Error('حدد فترة صحيحة');
    const history={mode:'range',from:'1900-01-01',to:bounds.to};
-   const [rr,ss,ii,oo,mm]=await Promise.all([
+   const [rr,ss,ii,oo,mm,pp]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true).order('department').order('product_name'),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id),'sale_date',period),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,remaining_quantity,gross_issued_quantity,entered_gross_quantity,unit,notes').eq('branch_id',profile.branch_id),'issue_date',history),
     fetchManufacturingPeriodRows(()=>supabase.from('stocktake_opening_balances').select('balance_date,department,material_name,quantity,unit').eq('branch_id',profile.branch_id), 'balance_date',history,'material_name'),
-    fetchManufacturingPeriodRows(()=>supabase.from('manufacturing_movements').select('*').eq('branch_id',profile.branch_id),'movement_date',history,'id')
+    fetchManufacturingPeriodRows(()=>supabase.from('manufacturing_movements').select('*').eq('branch_id',profile.branch_id),'movement_date',history,'id'),
+    fetchManufacturingPeriodRows(()=>supabase.from('pos_sales_daily').select('id,sale_date,mapped_department,mapped_product,mapped_quantity,actual_quantity').eq('branch_id',profile.branch_id),'sale_date',period,'id')
    ]);
-   const e=rr.error||ss.error||ii.error||oo.error||mm.error;if(e)throw e;
+   const e=rr.error||ss.error||ii.error||oo.error||mm.error||pp.error;if(e)throw e;
    const dbRecipes=(rr.data||[]).map(r=>({...r,department:departmentReportName(r.department),materials:r.manufacturing_recipe_materials||[]}));
    const breadRecipe={id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',materials:[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'كيس'}]};
    const mapped=correctedDepartmentRecipes([...dbRecipes.filter(r=>!isFalafelDepartment(r.department)&&!isAddonsDepartment(r.department)&&!isColdDrinksDepartment(r.department)&&!(r.department==='الخبز'&&r.product_name==='خبز عيش')),...falafelRecipeCatalog(dbRecipes),...flavorAddonSales,...coldDrinksSales,breadRecipe]);Recipes(mapped);
-   Sales(ss.data||[]);Issues(ii.data||[]);OpeningBalances(oo.data||[]);Movements(mm.data||[]);
+   Sales(ss.data||[]);PosSales(pp.data||[]);Issues(ii.data||[]);OpeningBalances(oo.data||[]);Movements(mm.data||[]);
    if(!department&&mapped.length)Department(mapped[0].department);
    if(!mapped.length)ErrorMsg('لا توجد وصفات نشطة مسجلة حتى الآن.');
-  }catch(e){Sales([]);Issues([]);OpeningBalances([]);Movements([]);ErrorMsg(e.message||'تعذر تحميل بيانات الاستهلاك')}
+  }catch(e){Sales([]);PosSales([]);Issues([]);OpeningBalances([]);Movements([]);ErrorMsg(e.message||'تعذر تحميل بيانات الاستهلاك')}
   finally{Loading(false)}
  }
  useEffect(()=>{load()},[profile.branch_id,period]);

@@ -122,9 +122,16 @@ function nameSimilarity(department,input,product){
  const distance=editDistance(ac,bc);
  return changed<=budget&&distance<=budget&&distance/length<=0.20?{tier:'approximate',distance}:null;
 }
+function groupKey(value){
+ const k=salesPasteKey(value).replace(/^قسم /,'');
+ if(['رز مضغوط','الرز المضغوط','ارز مضغوط','الارز المضغوط','المضغوط'].includes(k))return 'المضغوط';
+ if(['رز ابيض','ارز ابيض','الارز الابيض','الرز الابيض'].includes(k))return 'الرز الابيض';
+ if(['المشكلات','الشكلات','المشكلات والملوخيه','الشكلات والملوخيه','مشكل وملوخيه','المشكلات والملوخيه'].includes(k))return 'المشكلات والملوخيه';
+ return k;
+}
 export function matchSalesPaste(rows,catalog,scope='',choices={},options={}){
  return rows.map(row=>{
-  const dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>salesPasteKey(d)===salesPasteKey(row.department)))?.department;
+  const dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>groupKey(d)===groupKey(row.department)))?.department;
   let eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
   const portions=new Map(eligible.map(c=>[candidateKey(c),salesPortion(row,c)]));
   eligible=eligible.filter(c=>portions.get(candidateKey(c)).compatible!==false);

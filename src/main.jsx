@@ -1,3 +1,4 @@
+import {buildPackagingSalesIndex,packagingForSale} from './sales-packaging.js';
 // Android notification sound build trigger
 // Trigger rebuild for verified notification audio asset
 import React,{useEffect,useMemo,useState,useRef,useId}from'react';
@@ -1164,16 +1165,18 @@ function StocktakeReports({profile,isVisible=true}){
    const bounds=manufacturingPeriodBounds(period);
    if(!bounds.valid)throw new Error('حدد فترة تاريخ صحيحة');
    const openingPeriod={mode:'range',from:'1900-01-01',to:bounds.to};
-   const [recipesResult,salesResult,issuesResult,openingResult,movementsResult]=await Promise.all([
+   const [recipesResult,salesResult,issuesResult,openingResult,movementsResult,posResult]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id),'sale_date',period),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_material_issues').select('id,issue_date,department,material_name,issued_quantity,gross_issued_quantity,entered_gross_quantity,remaining_quantity,unit').eq('branch_id',profile.branch_id),'issue_date',openingPeriod),
     fetchManufacturingPeriodRows(()=>supabase.from('stocktake_opening_balances').select('balance_date,department,material_name,quantity,unit').eq('branch_id',profile.branch_id),'balance_date',openingPeriod,'material_name'),
-    fetchManufacturingPeriodRows(()=>supabase.from('manufacturing_movements').select('*').eq('branch_id',profile.branch_id),'movement_date',openingPeriod,'id')
+    fetchManufacturingPeriodRows(()=>supabase.from('manufacturing_movements').select('*').eq('branch_id',profile.branch_id),'movement_date',openingPeriod,'id'),
+    fetchManufacturingPeriodRows(()=>supabase.from('pos_sales_daily').select('id,sale_date,mapped_department,mapped_product,mapped_quantity,actual_quantity').eq('branch_id',profile.branch_id),'sale_date',period,'id')
    ]);
-   const err=recipesResult.error||salesResult.error||issuesResult.error||openingResult.error||movementsResult.error;if(err)throw err;
+   const err=recipesResult.error||salesResult.error||issuesResult.error||openingResult.error||movementsResult.error||posResult.error;if(err)throw err;
    const productionSales=salesResult.data||[];
    const soldSales=productionSales.filter(s=>s.source_kind!=='remaining');
+   const posIndex=buildPackagingSalesIndex(posResult.data||[]);
    const isBreadSale=s=>s.source_kind==='manual';
    const norm=v=>String(v||'').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
    const isBreadMaterial=name=>norm(name)==='خبز عيش'||isArabicBread(name);
@@ -1255,11 +1258,7 @@ function StocktakeReports({profile,isVisible=true}){
     }
     if(!qty)return;
     if((dept.includes('الكاونتر')||dept==='المقبلات')&&product.includes('زبادي صغير'))addSoldMaterial(sale,'الكاونتر','زبادي صغير',Number(sale.quantity),'حبة');
-    if((dept.includes('الرز الابيض')||dept.includes('المضغوط'))&&(product.includes('رز')||product.includes('الرز')))addSoldMaterial(sale,'الكاونتر','صحون سفري',qty,'حبة');
-    if(dept.includes('المشكلات والملوخيه')||dept.includes('المشكلات والملوخية')){
-     if(product.includes('مشكل فرن'))addSoldMaterial(sale,'الكاونتر','صحون سفري',qty,'حبة');
-     if(product.includes('مشكل عادي')||product==='مشكل'||product.includes('ملوخيه')||product.includes('ملوخية'))addSoldMaterial(sale,'الكاونتر','علب ملوخيه',qty,'علبة');
-    }
+    for(const p of packagingForSale(sale,posIndex))addSoldMaterial(sale,p.department,p.material_name,p.quantity,p.unit);
     if(dept.includes('المقبلات')&&(product.includes('سحاوق')||product.includes('سحاوق')||product.includes('سلطه')||product.includes('سلطة')))addSoldMaterial(sale,'الكاونتر','علب سحاوق',qty,'علبة');
     if(dept.includes('الاضافات')||dept.includes('الإضافات')||dept.includes('النكهات')){
      if(product.includes('صوص')||product.includes('ثوم'))addSoldMaterial(sale,'الكاونتر','علب سحاوق',qty,'علبة');
@@ -1351,6 +1350,7 @@ function StocktakeReports({profile,isVisible=true}){
   return()=>window.removeEventListener('romansiah:back-inner',onBack);
  },[entryPasteOpen,entryBusy,view,selected,isVisible]);
  async function openRecipeEditor(recipe=null){
+  if(String(recipe?.id||'').startsWith('derived-mix-')){Message('هذا معيار مشتق من المشكل والملوخية؛ عدّل معيار الصنف الأساسي.');return}
   if(String(recipe?.id||'').startsWith('hot-drink-standard-')){RecipeEditingId(null);RecipeForm({product_name:recipe.product_name,output_quantity:'1',output_unit:recipe.output_unit});RecipeMaterialDrafts([{material_name:'',standard_quantity:'',standard_unit:'جرام',is_yield_basis:true}]);View('recipe-editor');return}
   if(recipe?.id==='grill-chicken-standard'){RecipeEditingId(null);RecipeForm({product_name:recipe.product_name,output_quantity:String(recipe.output_quantity),output_unit:recipe.output_unit});RecipeMaterialDrafts(recipe.materials.map(m=>({...m,standard_quantity:String(m.standard_quantity)})));View('recipe-editor');return}
   if(recipe?.id==='counter-yogurt-sales-item'||String(recipe?.id||'').startsWith('flavor-addon-')){Message('هذا الصنف ثابت في قائمة المبيعات ولا يحتاج إلى معيار وصفة.');return}
@@ -1376,6 +1376,7 @@ function StocktakeReports({profile,isVisible=true}){
   }catch(e){Message(e.message||'تعذر حفظ معيار التصنيع')}finally{Busy(false)}
  }
  async function chooseManufacturingRecipe(recipeId){
+  if(String(recipeId||'').startsWith('derived-mix-')){Message('هذا الصنف مخصص للمبيعات؛ اختر صنف الإنتاج الأساسي.');return}
   SelectedManufacturingRecipe(recipeId);BatchConsumed({});BatchActualOutput('');BatchNotes('');
   if(!recipeId){ManufacturingRecipeMaterials([]);return}
   Busy(true);try{const {data,error}=await supabase.from('manufacturing_recipe_materials').select('id,material_name,standard_quantity,standard_unit,is_yield_basis').eq('recipe_id',recipeId).order('created_at');if(error)throw error;ManufacturingRecipeMaterials(data||[]);BatchConsumed(Object.fromEntries((data||[]).map(x=>[x.id,''])))}catch(e){Message(e.message||'تعذر تحميل معيار الصنف')}finally{Busy(false)}

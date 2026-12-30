@@ -64,6 +64,16 @@ function fuelPortion(row,item){
  const recipeUnit=base.unit||fuelUnit(item.unit);
  return {name:source.name,product:base.name,factor:1,error:'',compatible:!inputUnit||inputUnit===recipeUnit,sourceUnit:inputUnit};
 }
+// Resolve only known portion names; retain meaningful preparation and ingredient words.
+export function servingProductKey(value){
+ let n=clean(value).replace(/(?:^| )(?:ال)?ارز(?= |$)/g,' رز').trim()
+  .replace(/(^| )ال(?=رز(?: |$)|مضغوط(?: |$)|ابيض(?: |$)|مشكل(?: |$)|ملوخيه(?: |$)|فرن(?: |$))/g,'$1');
+ n=n.replace(/(?:^| )نفر(?= |$)/g,' ').replace(/\s+/g,' ').trim();
+ if(n==='مشكل عادي')return 'مشكل';
+ if(n==='مشكل مع ملوخيه'||n==='ملوخيه مع مشكل'||n==='ملوخيه مع مشكل عادي')return 'مشكل عادي مع ملوخيه';
+ if(n==='ملوخيه مع مشكل فرن')return 'مشكل فرن مع ملوخيه';
+ return n;
+}
 export function salesPortion(row,item){
  const dept=clean(item.department),product=clean(item.product_name),baseUnit=clean(item.unit);
  if(dept==='المحروقات')return fuelPortion(row,item);
@@ -72,14 +82,29 @@ export function salesPortion(row,item){
  const chicken=dept==='المضغوط'&&product==='دجاج مضغوط'&&baseUnit==='حبه';
  const serving=['الرز الابيض','المضغوط','المشكلات والملوخيه'].includes(dept)&&baseUnit==='نفر';
  if(!broast&&!grill&&!chicken&&!serving)return {name:row.name,product:item.product_name,factor:1,error:''};
- const original=portionName(row.name),base=portionName(item.product_name),unit=parseMeasure(row.unit);
+ let original=portionName(row.name);
+ const base=portionName(item.product_name),unit=parseMeasure(row.unit);
+ let componentConflict=false;
+ if(dept==='المشكلات والملوخيه'&&clean(row.name).includes(' مع ')){
+  const parts=clean(row.name).split(' مع ');
+  if(parts.length===2){
+   const [a,b]=parts.map(portionName);
+   componentConflict=a.fraction!==null&&b.fraction!==null&&a.fraction!==b.fraction;
+   original={name:a.name+' مع '+b.name,fraction:a.fraction??b.fraction,family:a.family||b.family};
+  }
+ }
+
  const family=serving?'serving':'chicken';
  let name=original.name,canonical=base.name;
  if(broast&&['بروست','البروست','بروست مع التوابع','البروست مع التوابع'].includes(name))name=canonical;
  if(grill&&['دجاج','الدجاج','شوايه','الشوايه','دجاج شوايه','دجاج الشوايه','شوايه دجاج'].includes(name))name=canonical;
- if(dept==='المشكلات والملوخيه'&&canonical==='مشكل'&&name==='مشكل عادي')name=canonical;
+ if(serving){
+  name=servingProductKey(name);canonical=servingProductKey(canonical);
+  if(dept==='المضغوط'&&canonical==='رز مضغوط'&&name==='رز')name=canonical;
+  if(dept==='الرز الابيض'&&canonical==='رز ابيض'&&name==='رز')name=canonical;
+ }
  const baseline=broast?0.25:(base.fraction??1);
- let error='';
+ let error=componentConflict?'حدد حجم الوجبة المركبة بشكل موحد':'';
  if(!unit.known&&clean(row.unit)!==baseUnit)error='وحدة البيع غير معروفة لهذا المعيار؛ راجع الوحدة';
  if((unit.family&&unit.family!==family)||(original.family&&original.family!==family))error='وحدة البيع لا تتوافق مع وحدة معيار الصنف';
  if(unit.fraction!==null&&original.fraction!==null&&unit.fraction!==original.fraction)error='الجزء المكتوب في اسم الصنف يختلف عن وحدة البيع';

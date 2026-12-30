@@ -97,7 +97,7 @@ test('grill quarter is a quarter of the whole and rice half serving is half a se
  const payload=salesPastePayload(rows,[],profile,date);assert.equal(payload[0].quantity,6.5);
 });
 test('fractional names and units do not silently disagree or change a recipe variant',()=>{
- const rows=portionRows(['البروست\tربع بروست مع التوابع\tنص\t2','البروست\tربع بروست بدون التوابع\tربع\t2','المضغوط\tدجاج مضغوط\tنص نفر\t2','الرز الأبيض\tرز أبيض\tكرتون\t2','المشكلات والملوخية\tمشكل فرن\tنص نفر\t2']);
+ const rows=portionRows(['البروست\tربع بروست مع التوابع\tنص\t2','البروست\tربع بروست بدون التوابع\tربع\t2','المضغوط\tدجاج مضغوط\tنص نفر\t2','الرز الأبيض\tرز أبيض\tكرتون\t2','المشكلات والملوخية\tمشكل فرن بدون ملوخية\tنص نفر\t2']);
  assert.ok(rows.every(r=>r.error),JSON.stringify(rows));
 });
 test('no conversion of unrelated sections or explicit half-serving recipes',()=>{
