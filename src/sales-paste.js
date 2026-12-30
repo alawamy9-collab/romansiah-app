@@ -12,8 +12,16 @@ export function departmentSalesCatalog(department,recipes=[]){
  const ready=isFalafelDepartment(department)?falafelRecipeCatalog(rows):department==='الخبز'?[{id:'bread-sales-item',department,product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:department==='الكاونتر'?[{id:'counter-yogurt-sales-item',department,product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isAddonsDepartment(department)?flavorAddonSales:isColdDrinksDepartment(department)?coldDrinksSales:rows;
  return correctedDepartmentRecipes(ready,department);
 }
+function recipeHasStandard(r,department){
+ const materials=r.manufacturing_recipe_materials??r.materials;
+ if(materials?.some(m=>Number(m.standard_quantity)>0))return true;
+ if(department==='الخبز'||department==='الكاونتر'||isColdDrinksDepartment(department))return true;
+ if(isAddonsDepartment(department))return /بيض|جبن|تونه|ثوم|صوص|ش(?:ي)?بس.*(?:300|500)/.test(r.product_name);
+ if(department==='المقبلات'&&/زبادي/.test(r.product_name))return true;
+ return false;
+}
 export function buildPasteCatalog(departments,recipes){
- return departments.flatMap(department=>departmentSalesCatalog(department,recipes).map(r=>({department,product_name:r.product_name,unit:r.output_unit||''})));
+ return departments.flatMap(department=>departmentSalesCatalog(department,recipes).map(r=>({department,product_name:r.product_name,unit:r.output_unit||'',has_standard:recipeHasStandard(r,department)})));
 }
 const quantityValue=s=>{
  const v=digits(s).trim().replace(/٬/g,'').replace(/٫/g,'.').replace(/^(\d+),(\d{1,2})$/,'$1.$2').replace(/,(?=\d{3}(?:[,.]|$))/g,'');
@@ -22,6 +30,10 @@ const quantityValue=s=>{
 const nameHeaders=['الصنف','اسم الصنف','اسم المنتج','المنتج','البيان','item','item name','product','product name'].map(salesPasteKey);
 const qtyHeaders=['الكمية','كمية البيع','كمية المبيعات','الكمية المباعة','عدد','العدد','المبيعات','quantity','qty','sales quantity'].map(salesPasteKey);
 const actualHeaders=['الكمية الفعلية','كمية فعلية','صافي الكمية','صافي كمية البيع','صافي المبيعات','actual quantity','net quantity','net sales quantity'].map(salesPasteKey);
+const priceHeaders=['سعر التجزئة','سعر البيع','السعر','سعر الوحدة','unit price','retail price','price'].map(salesPasteKey);
+const totalHeaders=['الاجمالي','اجمالي البيع','اجمالي المبيعات','المبلغ','total','amount'].map(salesPasteKey);
+const grossHeaders=['كمية البيع','كمية المبيعات','الكمية المباعة','gross quantity'].map(salesPasteKey);
+const returnHeaders=['كمية المردود','كمية المرتجع','المردود','المرتجعات','returned quantity'].map(salesPasteKey);
 const deptHeaders=['مجموعة الصنف','مجموعة الاصناف','اسم المجموعة','المجموعة','القسم','اسم القسم','department','item group','category'].map(salesPasteKey);
 const totalLabels=['الاجمالي','الإجمالي','اجمالي','المجموع','الاجمالي العام','المجموع الكلي','Total','Grand Total'].map(salesPasteKey);
 const isTotal=name=>totalLabels.includes(salesPasteKey(name));
@@ -39,11 +51,11 @@ function reportLayout(columns){
  const numeric=i=>quantityValue(columns[i])!==null;
  const left=[0,1,2,3,4].filter(numeric).length;
  const right=[3,4,5,6,7].filter(numeric).length;
- if(left>=4&&right<4)return {n:6,q:2,d:7,u:5,actual:true};
- if(right>=4&&left<4)return {n:1,q:5,d:0,u:2,actual:true};
+ if(left>=4&&right<4)return {n:6,q:2,d:7,u:5,g:4,r:3,p:1,t:0,actual:true};
+ if(right>=4&&left<4)return {n:1,q:5,d:0,u:2,g:3,r:4,p:6,t:7,actual:true};
  // Totals may have all values blank except their monetary sum.
- if(isTotal(columns[6]))return {n:6,q:2,d:7,u:5,actual:true};
- if(isTotal(columns[1]))return {n:1,q:5,d:0,u:2,actual:true};
+ if(isTotal(columns[6]))return {n:6,q:2,d:7,u:5,g:4,r:3,p:1,t:0,actual:true};
+ if(isTotal(columns[1]))return {n:1,q:5,d:0,u:2,g:3,r:4,p:6,t:7,actual:true};
  return null;
 }
 export function parseSalesPaste(text){
@@ -53,17 +65,18 @@ export function parseSalesPaste(text){
   // Preserve empty leading/trailing cells in copied spreadsheets.
   const columns=splitLine(raw).map(unquote);
   const keys=columns.map(salesPasteKey),n=keys.findIndex(k=>nameHeaders.includes(k)),actual=keys.findIndex(k=>actualHeaders.includes(k)),q=actual>=0?actual:keys.findIndex(k=>qtyHeaders.includes(k));
-  if(n>=0&&q>=0){header={n,q,d:keys.findIndex(k=>deptHeaders.includes(k)),u:keys.findIndex(k=>['الوحده','unit'].includes(k)),actual:actual>=0};layout=null;continue;}
-  let name='',amount='',department='',unit='',actualQuantity=false;
+  if(n>=0&&q>=0){header={n,q,d:keys.findIndex(k=>deptHeaders.includes(k)),u:keys.findIndex(k=>['الوحده','unit'].includes(k)),g:keys.findIndex(k=>grossHeaders.includes(k)),r:keys.findIndex(k=>returnHeaders.includes(k)),p:keys.findIndex(k=>priceHeaders.includes(k)),t:keys.findIndex(k=>totalHeaders.includes(k)),actual:actual>=0};layout=null;continue;}
+  let name='',amount='',department='',unit='',actualQuantity=false,gross='',returned='',price='',total='';
   const detected=header||reportLayout(columns)||(columns.length===8?layout:null);
-  if(detected){if(!header)layout=detected;name=columns[detected.n]||'';amount=columns[detected.q]||'';department=columns[detected.d]||'';unit=columns[detected.u]||'';actualQuantity=detected.actual;}
+  if(detected){if(!header)layout=detected;name=columns[detected.n]||'';amount=columns[detected.q]||'';department=columns[detected.d]||'';unit=columns[detected.u]||'';actualQuantity=detected.actual;gross=columns[detected.g]||'';returned=columns[detected.r]||'';price=columns[detected.p]||'';total=columns[detected.t]||'';}
   else if(columns.length===2){[name,amount]=columns;if(quantityValue(name)!==null&&quantityValue(amount)===null)[name,amount]=[amount,name];}
   else if(columns.length===3){[department,name,amount]=columns;}
   else if(columns.length===1){const match=line.match(/^(.*?)\s+([\d٠-٩۰-۹.,٫٬]+)$/);if(match){name=match[1];amount=match[2];}else name=line;}
   else name=line;
   if(isTotal(name))continue;
   const quantity=quantityValue(amount);
-  results.push({id:index+1,name,quantity,department,unit,actualQuantity,error:!name||quantity===null||(!actualQuantity&&quantity===0)?'أدخل اسم الصنف وكمية صحيحة'+(actualQuantity?' غير سالبة':' أكبر من صفر'):''});
+  const moneyError=[gross,returned,price,total].some(v=>v!==''&&quantityValue(v)===null);
+  results.push({id:index+1,name,quantity,department,unit,actualQuantity,grossQuantity:gross===''?null:quantityValue(gross),returnedQuantity:returned===''?null:quantityValue(returned),unitPrice:price===''?null:quantityValue(price),lineTotal:total===''?null:quantityValue(total),error:moneyError?'تحقق من القيم الرقمية في التقرير':!name||quantity===null||(!actualQuantity&&quantity===0)?'أدخل اسم الصنف وكمية صحيحة'+(actualQuantity?' غير سالبة':' أكبر من صفر'):''});
  }
  return results;
 }
@@ -109,7 +122,7 @@ function nameSimilarity(department,input,product){
  const distance=editDistance(ac,bc);
  return changed<=budget&&distance<=budget&&distance/length<=0.20?{tier:'approximate',distance}:null;
 }
-export function matchSalesPaste(rows,catalog,scope='',choices={}){
+export function matchSalesPaste(rows,catalog,scope='',choices={},options={}){
  return rows.map(row=>{
   const dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>salesPasteKey(d)===salesPasteKey(row.department)))?.department;
   let eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
@@ -130,8 +143,12 @@ export function matchSalesPaste(rows,catalog,scope='',choices={}){
   }
   // When several catalog items match, make the user choose instead of guessing.
   const selected=candidates.length===1?candidates[0]:candidates.find(c=>candidateKey(c)===choices[row.id]);
-  const conversion=selected?portions.get(candidateKey(selected)):null;
+  const explicitlyNew=choices[row.id]==='__new__';
+  if(options.allowNew&&scope&&row.department&&salesPasteKey(scope)!==salesPasteKey(row.department)&&dept!==scope)return {...row,candidates:[],selected:null,error:'المجموعة خارج القسم المختار؛ اختر كل الأقسام'};
+  const newItem=options.allowNew&&!row.error&&(!candidates.length||explicitlyNew)&&!!(row.department||scope);
+  const conversion=selected&&!explicitlyNew?portions.get(candidateKey(selected)):null;
   const standardQuantity=conversion&&row.quantity!==null?row.quantity*conversion.factor:null;
+  if(newItem)return {...row,candidates,selected:null,newItem:true,matchType:'new',standardQuantity:null,sourceUnit:row.unit,portionFactor:1,error:''};
   return {...row,candidates,selected,matchType:selected?matchType:null,standardQuantity,sourceUnit:conversion?.sourceUnit||row.unit,portionFactor:conversion?.factor??1,error:row.error||conversion?.error||(selected?'':candidates.length?'حدد الصنف والقسم الصحيح':'الصنف غير موجود في قائمة المبيعات المحددة')};
  });
 }
