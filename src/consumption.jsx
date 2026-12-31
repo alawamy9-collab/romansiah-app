@@ -4,9 +4,9 @@ import {supabase} from './supabase';
 import {ADDONS_DEPARTMENT,COLD_DRINKS_DEPARTMENT,isAddonsDepartment,isColdDrinksDepartment,departmentReportName,departmentStorageName,flavorAddonSales,coldDrinksSales,isFalafelTransferredMaterial,isChipsTakeawaySale,isArabicBread,canonicalGrillMaterial,departmentProductName,departmentProductUnit,correctedDepartmentRecipes,correctedIncomingMaterials,isHotDrinksDepartment,hotDrinksItems,hotDrinksSales,canonicalHotDrinksMaterial} from './manufacturing-departments';
 import {buildSalesEquivalentIndex,salesEquivalents} from './sales-equivalents';
 import SalesEquivalentCell from './sales-equivalent-cell';
-import {manufacturingVariance,varianceStatus,manufacturingVarianceRowClass} from './manufacturing-variance';
+import {varianceStatus,manufacturingVarianceRowClass,finalizeManufacturingReportRow,manufacturingReportRowVisible,productionReportStatus} from './manufacturing-variance';
 import ManufacturingVarianceCards,{VarianceQuantity} from './manufacturing-variance-cards';
-import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey,isFalafelMaterial,taamiyaRawRequirements,canonicalTaamiyaRawName,isTaamiyaProductionProduct} from './manufacturing-standards';
+import {isFalafelDepartment,getFalafelStandard,falafelRecipeCatalog,falafelIncomingMaterials,canonicalFalafelMaterial,falafelProductKey,isFalafelMaterial,canonicalTaamiyaRawName,isTaamiyaProductionProduct} from './manufacturing-standards';
 import './consumption.css';
 import {issueQuantities,grossQuantity,departmentActualUsage} from './stocktake-balances';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
@@ -91,7 +91,7 @@ export default function Consumption({profile}){
    const item=normalizeReportMaterial(department,name,qty,unit);
    const old=totals.get(item.key)||{department:item.department,name:item.name,unit:item.unit,expected:0,issued:0};
    if(kind==='expected')old.expected+=item.amount;
-   else if(kind==='documented')old.documented=(old.documented||0)+item.amount;else old.issued+=item.amount;
+   else if(kind==='documented')old.documented=(old.documented||0)+item.amount;else {old.issued+=item.amount;old.hasActual=true;}
    totals.set(item.key,old);
   };
   function materialDestinations(department,name,unit){
@@ -117,13 +117,13 @@ export default function Consumption({profile}){
    if(s.source_kind==='remaining')return;
    if(isTaamiyaProductionProduct(dept,s.product_name))return;
    if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept)||dept==='المقبلات')&&s.source_kind!=='manual')return;
-   const imported=findFormSale(s);if(imported){fromModel(imported,s,'expected');return;}
+   const imported=findFormSale(s);if(imported){if(!imported.batch)fromModel(imported,s,'expected');return;}
    if(dept==='الخبز'&&['خبز عيش','حبة خبز عيش','حبه خبز عيش','كيس خبز عيش'].includes(departmentProductName(dept,s.product_name))){if(s.source_kind==='manual')add(dept,'خبز عيش',s.quantity,s.unit||'كيس','expected');return;}
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
    (r.materials||[]).forEach(m=>{
     if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;
     const qty=Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1);
-    if(falafel&&isFalafelMaterial(m.material_name)){for(const raw of taamiyaRawRequirements(qty))add('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit,'expected');return}
+    if(falafel&&isFalafelMaterial(m.material_name)){add('الطعميه','طعمية',qty,m.standard_unit,'expected');return}
     materialDestinations(m.material_department||dept,m.material_name,m.standard_unit).forEach(d=>add(d,m.material_name,qty,m.standard_unit,'expected'));
    });
   });
@@ -133,12 +133,12 @@ export default function Consumption({profile}){
    const dept=departmentReportName(m.source_department);
    if(m.item_kind==='raw'){add(dept,m.item_name,m.quantity,m.unit,'documented');continue}
    const sale={department:dept,product_name:m.item_name,quantity:m.quantity,unit:m.unit};
-   const imported=findFormSale(sale);if(imported&&formKey(imported.output_unit)===formKey(m.unit)){fromModel(imported,sale,'documented');continue;}
+   const imported=findFormSale(sale);if(imported&&formKey(imported.output_unit)===formKey(m.unit)){if(imported.batch)add(imported.department,imported.product_name,m.quantity,m.unit,'documented');else fromModel(imported,sale,'documented');continue;}
    const r=isFalafelDepartment(dept)?getFalafelStandard(sale):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,m.item_name)));
    if(!r||normalize(r.output_unit).replace(/ة/g,'ه')!==normalize(m.unit).replace(/ة/g,'ه'))continue;
    for(const material of r.materials||r.manufacturing_recipe_materials||[]){
     const q=Number(m.quantity)*Number(material.standard_quantity)/Number(r.output_quantity||1);
-    if(isFalafelDepartment(dept)&&isFalafelMaterial(material.material_name)){for(const raw of taamiyaRawRequirements(q))add('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit,'documented');continue}
+    if(isFalafelDepartment(dept)&&isFalafelMaterial(material.material_name)){add('الطعميه','طعمية',q,material.standard_unit,'documented');continue}
     materialDestinations(material.material_department||dept,material.material_name,material.standard_unit).forEach(d=>add(d,material.material_name,q,material.standard_unit,'documented'));
    }
   }
@@ -156,13 +156,13 @@ export default function Consumption({profile}){
    }
   }
   for(const issue of missingModelSales)for(const row of totals.values())if(row.department===issue.department){row.review=true;(row.reviewNotes??=[]).push('لا يوجد نموذج تصنيع للصنف: '+issue.name);}
-  const equivalentIndex=buildSalesEquivalentIndex(recipes,(r,m)=>{
+  const equivalentIndex=buildSalesEquivalentIndex(recipes.filter(r=>!r.batch),(r,m)=>{
    const dept=m.material_department||r.equivalentDepartment||r.department;
    if(isFormRecipe(r))return [normalizeReportMaterial(dept,m.material_name,m.standard_quantity,m.standard_unit)];
-   if(isFalafelDepartment(dept)&&isFalafelMaterial(m.material_name))return taamiyaRawRequirements(m.standard_quantity).map(raw=>normalizeReportMaterial('الطعميه',raw.material_name,raw.standard_quantity,raw.standard_unit));
+   if(isFalafelDepartment(dept)&&isFalafelMaterial(m.material_name))return [];
    return materialDestinations(dept,m.material_name,m.standard_unit).map(d=>normalizeReportMaterial(d,m.material_name,m.standard_quantity,m.standard_unit));
   });
-  return [...totals.entries()].map(([key,x])=>{const difference=manufacturingVariance(x.expected+(x.documented||0),x.issued);return {...x,difference,equivalents:salesEquivalents(equivalentIndex,key,difference)}}).filter(x=>(reportDepartment==='all'||x.department===reportDepartment)&&(reportStatus==='all'||!x.review&&(reportStatus==='matched'?x.difference===0:reportStatus==='deficit'?x.difference<0:x.difference>0))).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
+  return [...totals.entries()].map(([key,x])=>{const row=finalizeManufacturingReportRow(x,'issued');return {...row,equivalents:row.varianceExempt?[]:salesEquivalents(equivalentIndex,key,row.difference)}}).filter(x=>(reportDepartment==='all'||x.department===reportDepartment)&&manufacturingReportRowVisible(x,reportStatus)).sort((a,b)=>a.department.localeCompare(b.department,'ar')||a.name.localeCompare(b.name,'ar'));
  },[recipes,sales,posSales,issues,openingBalances,movements,reportDepartment,reportStatus,period,missingModelSales]);
  async function load(){
   Loading(true);ErrorMsg('');Success('');
@@ -228,9 +228,9 @@ export default function Consumption({profile}){
    {paste.trim()&&<div className="consumption-paste-preview"><div className="consumption-preview-head"><b>معاينة القائمة قبل الحفظ</b><span>{validPaste.length} مطابق · {invalidPaste.length} يحتاج مراجعة</span></div><div className="table-scroll"><table><thead><tr><th>الصنف الملصوق</th><th>الكمية</th><th>النتيجة</th></tr></thead><tbody>{parsed.map((x,i)=><tr key={i}><td>{x.name||'لم يُقرأ اسم الصنف'}</td><td>{Number.isFinite(x.quantity)?fmt(x.quantity):'—'}</td><td className={x.valid?'paste-valid':'paste-invalid'}>{x.valid?'مطابق للوصفة':'اسم أو كمية غير صحيحة'}</td></tr>)}</tbody></table></div></div>}
    <div className="consumption-actions"><button className="primary" onClick={saveSales} disabled={saving||!paste.trim()||!department||!parsed.length||!!invalidPaste.length}><Upload size={16}/> حفظ قائمة المبيعات دفعة واحدة ({validPaste.length})</button><small>لا يحفظ التطبيق القائمة إذا وجد صنفاً غير مطابق؛ صحّح الاسم أو أضف وصفته أولاً.</small></div>
   </section>
-  <p className="consumption-alert">معايير النماذج الجديدة: الكميات والوحدات غير المؤكدة غير محسوبة مؤقتاً. راجع نماذج التصنيع.</p><section className="consumption-stats"><ManufacturingVarianceCards rows={report} variant="consumption"/><article><small>الأصناف المباعة</small><b>{visibleSales.length}</b><em>في نطاق التقرير المحدد</em></article></section>
+  <p className="consumption-alert">الخلطات والمواد المصنّعة تُحتسب بناتجها الجاهز فقط، ولا تدخل في العجز والزيادة. المواد المشتركة مع الإنتاج تظهر دون فرق إلى أن يُفصل صرفها.</p><section className="consumption-stats"><ManufacturingVarianceCards rows={report} variant="consumption"/><article><small>الأصناف المباعة</small><b>{visibleSales.length}</b><em>في نطاق التقرير المحدد</em></article></section>
   {missingModelSales.filter(x=>reportDepartment==='all'||x.department===reportDepartment).length>0&&<p className="alert">مبيعات دون نموذج تصنيع معتمد: {missingModelSales.filter(x=>reportDepartment==='all'||x.department===reportDepartment).map(x=>x.name).join('، ')}</p>}
-  <section className="consumption-panel consumption-report"><div className="consumption-section-title"><div><h2><Calculator size={19}/> مقارنة الاستهلاك النظري بالمنصرف</h2><p>الفعلي = رصيد أول اليوم + المصروف الجديد + التحويل الوارد − التحويل الصادر − المتبقي. الفرق = الاستهلاك المعياري + التالف والصرف المسجل بمعادل المواد − الفعلي. السالب عجز (المنصرف أكثر من المعيار)، والموجب زيادة (المنصرف أقل من المعيار). كل معادل مبيعات نظري ومستقل عن بقية الأصناف.</p></div><label>عرض التقرير<select value={reportDepartment} onChange={e=>ReportDepartment(e.target.value)}><option value="all">كل الأقسام</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label><label>حالة المطابقة<select aria-label="حالة المطابقة" value={reportStatus} onChange={e=>ReportStatus(e.target.value)}><option value="all">الكل</option><option value="matched">الأصناف المطابقة</option><option value="deficit">أصناف العجز</option><option value="surplus">أصناف الزيادة</option></select></label></div><div className="table-scroll"><table><thead><tr><th>القسم</th><th>المادة</th><th>الاستهلاك النظري</th><th>تالف / صرف مسجل</th><th>الاستهلاك الفعلي بعد خصم المتبقي</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{report.map((x,i)=><tr key={x.department+'-'+x.name+'-'+i} className={x.review?'manufacturing-variance-row':manufacturingVarianceRowClass(x.difference)}><td>{x.department||'صرف عام'}</td><td>{x.name}</td><td>{fmt(x.expected)} {x.unit}</td><td>{fmt(x.documented||0)} {x.unit}</td><td>{x.review?'—':fmt(x.issued)+' '+x.unit}</td><td>{x.review?'—':<VarianceQuantity value={x.difference} unit={x.unit}/>}</td><td>{x.review?'—':<SalesEquivalentCell row={x}/>}</td><td>{x.review?<><b>يحتاج مراجعة</b><small style={{display:'block'}}>{x.reviewNotes.join('؛ ')}</small></>:varianceStatus(x.difference)}</td></tr>)}{!report.length&&<tr><td colSpan="8">لا توجد بيانات لهذه الفترة. اختر القسم وابدأ بإدخال الصرف ثم لصق المبيعات.</td></tr>}</tbody></table></div>
+  <section className="consumption-panel consumption-report"><div className="consumption-section-title"><div><h2><Calculator size={19}/> مقارنة الاستهلاك النظري بالمنصرف</h2><p>الفعلي = رصيد أول اليوم + المصروف الجديد + التحويل الوارد − التحويل الصادر − المتبقي. الفرق = الاستهلاك المعياري + التالف والصرف المسجل بمعادل المواد − الفعلي. السالب عجز (المنصرف أكثر من المعيار)، والموجب زيادة (المنصرف أقل من المعيار). كل معادل مبيعات نظري ومستقل عن بقية الأصناف.</p></div><label>عرض التقرير<select value={reportDepartment} onChange={e=>ReportDepartment(e.target.value)}><option value="all">كل الأقسام</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label><label>حالة المطابقة<select aria-label="حالة المطابقة" value={reportStatus} onChange={e=>ReportStatus(e.target.value)}><option value="all">الكل</option><option value="matched">الأصناف المطابقة</option><option value="deficit">أصناف العجز</option><option value="surplus">أصناف الزيادة</option></select></label></div><div className="table-scroll"><table><thead><tr><th>القسم</th><th>المادة</th><th>الاستهلاك النظري</th><th>تالف / صرف مسجل</th><th>الاستهلاك الفعلي بعد خصم المتبقي</th><th>الفرق</th><th>الفارق بما يعادل المبيعات</th><th>الحالة</th></tr></thead><tbody>{report.map((x,i)=><tr key={x.department+'-'+x.name+'-'+i} className={x.review||x.varianceExempt?'manufacturing-variance-row':manufacturingVarianceRowClass(x.difference)}><td>{x.department||'صرف عام'}</td><td>{x.name}</td><td>{fmt(x.expected)} {x.unit}</td><td>{fmt(x.documented||0)} {x.unit}</td><td>{x.review||x.varianceExempt&&!x.hasActual?'—':fmt(x.issued)+' '+x.unit}</td><td>{x.review||x.varianceExempt?'—':<VarianceQuantity value={x.difference} unit={x.unit}/>}</td><td>{x.review||x.varianceExempt?'—':<SalesEquivalentCell row={x}/>}</td><td>{x.varianceExempt?productionReportStatus(x):x.review?<><b>يحتاج مراجعة</b><small style={{display:'block'}}>{x.reviewNotes.join('؛ ')}</small></>:varianceStatus(x.difference)}</td></tr>)}{!report.length&&<tr><td colSpan="8">لا توجد بيانات لهذه الفترة. اختر القسم وابدأ بإدخال الصرف ثم لصق المبيعات.</td></tr>}</tbody></table></div>
   </section>
   <MovementStatement rows={movements.filter(x=>{const b=manufacturingPeriodBounds(period);return b.valid&&(!b.from||x.movement_date>=b.from)&&x.movement_date<=b.to&&(reportDepartment==='all'||[x.source_department,x.target_department].includes(reportDepartment))})}/>
  </div>;

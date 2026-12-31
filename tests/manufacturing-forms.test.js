@@ -9,7 +9,7 @@ test('all 76 PDFs and 719 printed rows are retained; one coded chicken duplicate
  assert.equal(manufacturingForms.length,76);
  assert.equal(manufacturingForms.reduce((n,f)=>n+f.rows.length,0),719);
  assert.equal(manufacturingForms.filter(f=>f.duplicate).length,1);
- assert.ok(importedFormRecipes.every(r=>r.materials.every(m=>m.inventory_item_code||m.material_name==='خبز عيش')));
+ assert.ok(importedFormRecipes.every(r=>r.materials.every(m=>m.inventory_item_code||m.manufactured_output||m.material_name==='خبز عيش')));
 });
 test('grill, rice and full pressure chicken use exact documented standards without double counting',()=>{
  const grill=importedFormRecipe('الشوايه','دجاج شوايه');
@@ -24,10 +24,11 @@ test('broast sheet is one whole bird, divided into four quarter meals',()=>{
  const quarter=importedFormRecipe('البروست','ربع بروست مع التوابع');
  near(quantity(quarter,'دجاج'),.25);near(quantity(quarter,'خبز عيش','الخبز'),3);
 });
-test('taamiya expands once per sold piece and unresolved blends stay out of raw usage',()=>{
+test('taamiya is counted as prepared output per sold piece and unresolved blends stay out of usage',()=>{
  const piece=importedFormRecipe('الفلافل','طعمية (حبة)');
- near(quantity(piece,'دال','الطعميه'),3.5);near(quantity(piece,'حمص','الطعميه'),6.5);
- assert.equal(piece.materials.some(m=>m.material_name==='طعمية'),false);
+ near(quantity(piece,'دال','الطعميه'),0);near(quantity(piece,'حمص','الطعميه'),0);
+ assert.equal(quantity(piece,'طعمية','الطعميه'),1);
+ assert.ok(piece.materials[0].manufactured_output);
  const chips=importedFormRecipe('الإضافات والنكهات','شبس ابو500');
  assert.ok(chips.form_review.some(x=>x.name==='خلطة الشبس'));
  assert.ok(!chips.materials.some(m=>m.material_name==='خلطة الشبس'));

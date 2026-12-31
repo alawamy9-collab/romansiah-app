@@ -60,18 +60,18 @@ export const isTaamiyaProductionProduct=(department,product)=>department==='ال
 
 // Daily theoretical output uses the limiting raw material (both inputs are necessary).
 export function calculateTaamiyaBalance(rows){
- let dal=0,chickpeas=0,consumed=0,expectedDal=0,expectedChickpeas=0;
+ let dal=0,chickpeas=0,consumed=0,expectedDal=0,expectedChickpeas=0,outputConsumption=false;
  for(const row of rows||[]){
   const name=clean(row.name);
   if(row.department==='الطعميه'&&row.unit==='جرام'){
    if(['دال','الدال'].includes(name)){dal+=Number(row.received)||0;expectedDal+=Number(row.expected)||0;}
    if(['حمص','الحمص'].includes(name)){chickpeas+=Number(row.received)||0;expectedChickpeas+=Number(row.expected)||0;}
   }
-  if(isFalafelDepartment(row.department)&&name==='الطعمية'&&row.unit==='حبة')consumed+=Number(row.expected)||0;
+  if((isFalafelDepartment(row.department)||row.department==='الطعميه')&&isFalafelMaterial(name)&&row.unit==='حبة'){consumed+=Number(row.expected)||0;outputConsumption=true;}
  }
  const requirements=taamiyaRawRequirements(1);const d=requirements.find(m=>m.material_name==='دال')?.standard_quantity,c=requirements.find(m=>m.material_name==='حمص')?.standard_quantity;
  const produced=d>0&&c>0?Math.floor(Math.max(0,Math.min(dal/d,chickpeas/c))+1e-9):0;
- if(expectedDal>0&&expectedChickpeas>0&&d>0&&c>0)consumed=Math.min(expectedDal/d,expectedChickpeas/c);
+ if(!outputConsumption&&expectedDal>0&&expectedChickpeas>0&&d>0&&c>0)consumed=Math.min(expectedDal/d,expectedChickpeas/c);
  return {dal,chickpeas,produced,consumed,balance:produced-consumed};
 }
 

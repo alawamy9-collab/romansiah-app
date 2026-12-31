@@ -34,7 +34,10 @@ test('one approved blend yield unlocks every dependent model without changing it
   blend.output_quantity=800;const r=reviewApproval(blend,manufacturingForms);assert.deepEqual(r.errors,[]);
   applyManufacturingFormReviews([{form_key:blend.file,draft:r.model,approved:r.model}]);
   const chips=importedFormRecipe('الإضافات والنكهات','نفر شبس ابو500');
-  assert.ok(material(chips,'بطاط').standard_quantity>0);
+  assert.equal(material(chips,'بطاط'),undefined);
+  assert.equal(material(chips,'خلطة الشبس').standard_quantity,700);
+  assert.equal(material(chips,'خلطة الشبس').manufactured_output,true);
+  assert.ok(material(importedFormRecipe('الطعميه','خلطة الشبس'),'بطاط').standard_quantity>0);
   assert.ok(!chips.form_review.some(x=>x.name==='خلطة الشبس'));
  }finally{applyManufacturingFormReviews([]);}
 });
@@ -52,7 +55,8 @@ test('new model, falafel calculation refresh, and cycle protection',()=>{
   for(const r of f.rows){if(r[9]){r[5]=0;r[9]='';}}
   f.rows.find(r=>r[4]==='دال')[5]=4;const r=reviewApproval(f,manufacturingForms);assert.deepEqual(r.errors,[]);
   applyManufacturingFormReviews([{form_key:f.file,draft:r.model,approved:r.model}]);
-  assert.equal(material(getFalafelStandard({department:'الفلافل',product_name:'طعمية (حبة)'}),'دال').standard_quantity,4);
+  assert.equal(material(getFalafelStandard({department:'الفلافل',product_name:'طعمية (حبة)'}),'طعمية').standard_quantity,1);
+  assert.equal(material(importedFormRecipe('الطعميه','طعمية'),'دال').standard_quantity,4);
   const a=newReviewTemplate('البروست','خلطة أ','جرام',true),b=newReviewTemplate('البروست','خلطة ب','جرام',true);
   a.output_quantity=b.output_quantity=1;a.rows=[['',1,'جرام','','خلطة ب',1,'جرام','البروست',null,'','intermediate']];b.rows=[['',1,'جرام','','خلطة أ',1,'جرام','البروست',null,'','intermediate']];
   assert.equal(reviewGraphHasCycle(a,[b]),true);assert.ok(reviewApproval(a,[b]).errors.some(x=>x.includes('نفسه')));

@@ -8,6 +8,7 @@ export let manufacturingForms=forms;
 export const formKey=value=>String(value??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').trim();
 const key=(department,product)=>formKey(department)+'¦'+formKey(product);
 let unique=[],index=new Map();
+let producedNames=new Set(),productionInputs=new Set(),directInputs=new Set();
 const materialAliases=new Map();
 const aliasKey=name=>formKey(name).replace(/[^\p{L}\p{N}]/gu,'');
 function rebuildAliases(){
@@ -55,6 +56,8 @@ function expand(form,factor=1,ancestors=new Set()){
    if(!child||!(child.output_quantity>0)||formKey(child.output_unit)!==formKey(unit)){
     review.push({name,quantity,unit,department,reason:'معيار ناتج المكون الوسيط غير مؤكد'});continue;
    }
+   // A manufactured batch is a separate inventory output, not a raw ingredient of a customer sale.
+   if(child.batch){materials.push({material_name:child.product_name,standard_quantity:quantity*scale,standard_unit:child.output_unit,material_department:department,inventory_item_code:null,manufactured_output:true});continue;}
    const nested=expand(child,quantity*scale,past);materials.push(...nested.materials);review.push(...nested.review);continue;
   }
   materials.push({material_name:name,standard_quantity:quantity*scale,standard_unit:unit,material_department:department,inventory_item_code:code});
@@ -63,7 +66,7 @@ function expand(form,factor=1,ancestors=new Set()){
 }
 function mergeMaterials(materials){
  const grouped=new Map();
- for(const m of materials){const k=[m.material_department,m.material_name,m.standard_unit].join('¦');const old=grouped.get(k);if(old)old.standard_quantity+=m.standard_quantity;else grouped.set(k,{...m});}
+ for(const m of materials){const k=[m.material_department,m.material_name,m.standard_unit,!!m.manufactured_output].join('¦');const old=grouped.get(k);if(old)old.standard_quantity+=m.standard_quantity;else grouped.set(k,{...m});}
  return [...grouped.values()];
 }
 function compile(form,department=form.department,product_name=form.product_name){
@@ -81,6 +84,15 @@ export function effectiveFormRowReason(row,available=manufacturingForms){
  const child=available.find(f=>!f.duplicate&&key(f.department,f.product_name)===key(row[7],row[4]));
  return child&&Number(child.output_quantity)>0&&formKey(child.output_unit)===formKey(row[6])?'':'معيار ناتج المكون الوسيط غير مؤكد';
 }
+const productionName=name=>{const n=formKey(name);return ['طعميه','الطعميه','طعميه (حبه)'].includes(n)?'طعميه':n;};
+const materialRoleKey=(department,name)=>key(department,canonicalFormMaterial(name,'',0).name);
+// Inputs dedicated to batches do not belong in the sales variance table. Shared inputs
+// cannot be compared until the production-use portion is measured separately.
+export function productionReportRole(department,name){
+ if(producedNames.has(productionName(name)))return 'output';
+ const k=materialRoleKey(department,name);
+ return productionInputs.has(k)?(directInputs.has(k)?'shared':'input'):'';
+}
 function rebuildCatalog(){
  unique=manufacturingForms.filter(f=>!f.duplicate);
  index=new Map(unique.map(f=>[key(f.department,f.product_name),f]));
@@ -88,7 +100,11 @@ function rebuildCatalog(){
  importedFormRecipes=unique.filter(f=>!f.batch).map(f=>compile(f));
  modelProductionRecipes=unique.filter(f=>f.batch&&f.output_quantity>0).map(f=>({...compile(f),batch:true}));
  const taamiya=index.get(key('الطعميه','طعمية'));
- if(taamiya)importedFormRecipes.push(compile(taamiya,'الفلافل','طعمية (حبة)'));
+ if(taamiya){const output={material_name:taamiya.product_name,standard_quantity:1,standard_unit:taamiya.output_unit,material_department:taamiya.department,inventory_item_code:null,manufactured_output:true};importedFormRecipes.push({...compile(taamiya,'الفلافل','طعمية (حبة)'),form_review:[],materials:[output],manufacturing_recipe_materials:[output]});}
+ // Retain the actual production ingredients for production and stock, but not for sales variance.
+ producedNames=new Set(unique.filter(f=>f.batch).map(f=>productionName(f.product_name)));
+ productionInputs=new Set(modelProductionRecipes.flatMap(r=>r.materials.filter(m=>!m.manufactured_output).map(m=>materialRoleKey(m.material_department||r.department,m.material_name))));
+ directInputs=new Set(importedFormRecipes.flatMap(r=>r.materials.filter(m=>!m.manufactured_output).map(m=>materialRoleKey(m.material_department||r.department,m.material_name))));
  modelRecipeCatalog=[...importedFormRecipes,...modelProductionRecipes];
  importedIndex=new Map(modelRecipeCatalog.map(r=>[key(r.department,r.product_name),r]));
  formReviewCount=unique.reduce((sum,f)=>sum+f.rows.filter(r=>effectiveFormRowReason(r)).length,0);

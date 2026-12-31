@@ -122,14 +122,15 @@ test('department actual use reconciles opening plus new issues minus closing, in
  assert.equal(month.filter(x=>x.material_name==='شاي').reduce((n,x)=>n+x.issued_quantity,0),300);
 });
 
-test('falafel sold pieces convert to raw dal and chickpeas at the approved yield',()=>{
+test('falafel sold pieces use prepared taamiya; raw production standards remain separate',()=>{
  const sale=(product_name,quantity)=>({department:'الفلافل',product_name,quantity,source_kind:'manual'});
  const sales=[sale('طعمية (حبة)',10),sale('فلافل  دبل',20),sale('فلافل ماكس',6),sale('بيض بدون فلافل',7)];
  const raw=(name)=>sales.reduce((total,row)=>total+(getFalafelStandard(row)?.materials.find(m=>m.material_name===name)?.standard_quantity||0)*row.quantity,0);
  assert.equal(getFalafelStandard(sale('بيض بدون فلافل',7)),undefined);
- const pieces=raw('دال')/3.5;
+ const pieces=raw('طعمية');
  assert.equal(pieces,140);
- assert.equal(raw('حمص'),910);
+ assert.equal(raw('دال'),0);
+ assert.equal(raw('حمص'),0);
  assert.deepEqual(taamiyaRawRequirements(pieces),[{material_name:'دال',standard_quantity:490,standard_unit:'جرام'},{material_name:'حمص',standard_quantity:910,standard_unit:'جرام'}]);
  assert.equal(taamiyaRawRequirements(1)[0].standard_quantity,3.5);
  assert.equal(isTaamiyaProductionProduct('الطعميه','طعمية'),true);

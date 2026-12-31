@@ -1,3 +1,5 @@
+import {productionReportRole} from './manufacturing-form-catalog.js';
+
 // A positive difference means standard consumption exceeds issued quantity (زيادة).
 // A negative difference means more was issued than the standard (عجز).
 const THRESHOLD=0.0005;
@@ -13,11 +15,19 @@ export function formatManufacturingVariance(value){
  const abs=Math.round(Math.abs(n)*1000)/1000;
  return abs?(n<0?'−':'+')+abs.toLocaleString('en-US',{maximumFractionDigits:3}):'0';
 }
+// Manufacturing output and inputs are production quantities, not sales shortfalls.
+export function finalizeManufacturingReportRow(row,actualField='received'){
+ const productionRole=productionReportRole(row.department,row.name);
+ if(productionRole)return {...row,productionRole,varianceExempt:true,difference:null,equivalents:[]};
+ return {...row,difference:manufacturingVariance(row.expected+(row.documented||0),row[actualField])};
+}
+export const manufacturingReportRowVisible=(row,status='all')=>row.productionRole!=='input'&&(status==='all'||!row.varianceExempt&&!row.review&&(status==='matched'?row.difference===0:status==='deficit'?row.difference<0:row.difference>0));
+export const productionReportStatus=row=>row.productionRole==='output'?'ناتج مُصنّع — لا عجز أو زيادة':row.productionRole==='shared'?'مشترك مع الإنتاج — يلزم فصل الصرف':'مواد إنتاج';
 export function summarizeManufacturingVariance(rows){
  const makeGroup=()=>({count:0,quantities:new Map(),items:[]});
  const deficit=makeGroup(),surplus=makeGroup(),matched=makeGroup();
  for(const row of rows||[]){
-  if(row.review)continue;
+  if(row.review||row.varianceExempt)continue;
   const n=Number(row.difference);
   if(!Number.isFinite(n))continue;
   const group=Math.abs(n)<THRESHOLD?matched:n<0?deficit:surplus;
