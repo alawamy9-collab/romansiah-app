@@ -1,0 +1,100 @@
+import forms from './manufacturing-form-data.js';
+
+// Source row tuple: printed name, printed quantity, printed unit, printed store,
+// canonical material, converted quantity, canonical unit, owner department,
+// inventory item code, review reason, row kind, printed total, printed unit price.
+export const manufacturingForms=forms;
+export const formKey=value=>String(value??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').trim();
+const key=(department,product)=>formKey(department)+'¦'+formKey(product);
+const unique=forms.filter(f=>!f.duplicate);
+const index=new Map(unique.map(f=>[key(f.department,f.product_name),f]));
+const materialAliases=new Map();
+const aliasKey=name=>formKey(name).replace(/[^\p{L}\p{N}]/gu,'');
+for(const f of forms)for(const r of f.rows)if(r[8]&&r[10]==='raw')materialAliases.set(aliasKey(r[0]),r[4]);
+for(const [name,canonical] of [['دجاج حجم 1100 جرام','دجاج'],['الدجاج','دجاج'],['دال اصفر','دال'],['حمص استرالي','حمص'],['خبز عربي','الخبز العربي'],['الخبز العيش','خبز عيش'],['جبنة سالم 1*24*24','الجبن'],['حليب ممتاز صغير','حليب الممتاز علب صغير 48*170 جرام'],['حليب الممتاز علب صغير 48*170 جرام','حليب الممتاز علب صغير 48*170 جرام'],['قلاصات سفري عادي','قلاصات عادي سفري'],['قلاصات كرتوني سفري','قلاصات سفري كرتوني'],['سكر السعيد 25 كيلوا','سكر'],['شاهي الكبوس كبير 20*500 جرام','شاي'],['تونه صغير','تونه راقي صغير 48*100 جرام'],['تونه كبير','تونه الراقي فاخر كبير 160جرام'],['غاز','الغاز']])materialAliases.set(aliasKey(name),canonical);
+export function canonicalFormMaterial(name,unit,quantity){
+ const n=materialAliases.get(aliasKey(name))||name;
+ const u=formKey(unit);let amount=Number(quantity)||0;
+ if(n==='حليب الممتاز علب صغير 48*170 جرام'&&u==='علبه')return {name:n,unit:'جرام',quantity:amount*170};
+ if(n==='تونه راقي صغير 48*100 جرام'&&u==='حبه')return {name:n,unit:'جرام',quantity:amount*100};
+ if(n==='قشطة الذواق اليمني 48*155'&&u==='حبه')return {name:n,unit:'جرام',quantity:amount*155};
+ if(n==='صلصه راقي شهبين 12*1000جرام'&&u==='علبه')return {name:n,unit:'جرام',quantity:amount*1000};
+ if(n==='شطه جلوريا دبات 4*5 لتر'&&u==='دبه')return {name:n,unit:'جرام',quantity:amount*5000};
+ return {name:n,unit:unit==='حبه'?'حبة':unit==='علبه'?'علبة':unit==='شده'?'شدة':unit,quantity:amount};
+}
+function expand(form,factor=1,ancestors=new Set()){
+ const k=key(form.department,form.product_name);
+ if(ancestors.has(k))throw new Error('Cyclic manufacturing recipe: '+k);
+ const past=new Set(ancestors).add(k),materials=[],review=[];
+ if(!form.output_quantity){return {materials,review:[{name:form.product_name,reason:'الناتج غير محدد'}]};}
+ const scale=factor/form.output_quantity;
+ for(const r of form.rows){
+  const [printedName,printedQuantity,printedUnit,,name,quantity,unit,department,code,reason,kind,total]=r;
+  if(reason||!(quantity>0)){
+   if(reason)review.push({name:printedName,quantity:printedQuantity,unit:printedUnit,reason,department});
+   continue;
+  }
+  if(kind==='intermediate'){
+   const child=index.get(key(department,name));
+   if(!child||!(child.output_quantity>0)||formKey(child.output_unit)!==formKey(unit)){
+    review.push({name,quantity,unit,department,reason:'معيار ناتج المكون الوسيط غير مؤكد'});continue;
+   }
+   const nested=expand(child,quantity*scale,past);materials.push(...nested.materials);review.push(...nested.review);continue;
+  }
+  materials.push({material_name:name,standard_quantity:quantity*scale,standard_unit:unit,material_department:department,inventory_item_code:code});
+ }
+ return {materials,review};
+}
+function mergeMaterials(materials){
+ const grouped=new Map();
+ for(const m of materials){const k=[m.material_department,m.material_name,m.standard_unit].join('¦');const old=grouped.get(k);if(old)old.standard_quantity+=m.standard_quantity;else grouped.set(k,{...m});}
+ return [...grouped.values()];
+}
+function compile(form,department=form.department,product_name=form.product_name){
+ const {materials,review}=expand(form);
+ const merged=mergeMaterials(materials);
+ return {id:'form-standard-'+formKey(form.department)+'-'+formKey(form.product_name),department,product_name,output_quantity:1,output_unit:form.output_unit,is_active:true,source_form:form.file,form_review:review,materials:merged,manufacturing_recipe_materials:merged};
+}
+export const importedFormRecipes=unique.filter(f=>!f.batch).map(f=>compile(f));
+// Taamiya is a finished intermediate; a customer sale is a single downstream piece.
+const taamiya=index.get(key('الطعميه','طعمية'));
+if(taamiya)importedFormRecipes.push(compile(taamiya,'الفلافل','طعمية (حبة)'));
+const importedIndex=new Map(importedFormRecipes.map(r=>[key(r.department,r.product_name),r]));
+function aliasProduct(dept,name){
+ let n=formKey(name);
+ if(dept==='المشكلات والملوخية'&&n==='مشكل عادي')return 'مشكل';
+ if(dept==='الفلافل'&&['طعمية','طعميه','طعميه (حبه)','الطعميه','طعميه (حبه )'].includes(n))return 'طعمية (حبة)';
+ if(dept==='الشاورما'&&n==='صحن شاورما')return 'شاورما';
+ if(dept==='المحروقات'){
+  if(n==='لحم صغار')return 'نفر – لحم صغار';
+  if(n==='شكشوكه')return 'نفر شكشوكة';
+ }
+ if(dept==='الإضافات والنكهات'&&/^(شبس|شيبس)/.test(n))return 'نفر '+name;
+ return name;
+}
+export function importedFormRecipe(department,product){
+ return importedIndex.get(key(department,aliasProduct(department,product)));
+}
+export function mergeFormRecipes(recipes,department=''){
+ const result=new Map(recipes.map(r=>[key(r.department,r.product_name),r]));
+ for(const r of importedFormRecipes){
+  // Add rice to grill catalog as required for derived rice meals.
+  if(department&&r.department!==department&&!(department==='الشوايه'&&r.department==='الرز الأبيض'))continue;
+  const k=key(r.department,r.product_name);const old=result.get(k);
+  result.set(k,{...old,...r,product_name:old?.product_name||r.product_name,id:old?.id||r.id});
+ }
+ return [...result.values()];
+}
+export function formIncomingMaterials(department){
+ const map=new Map();
+ for(const f of unique)for(const r of f.rows){
+  if(r[7]!==department||r[10]!=='raw'||!r[8])continue;
+  if(r[9]&&r[9]!=='كمية صفرية'&&r[9]!=='كمية صفرية مطبوعة')continue;
+  const {name,unit}=canonicalFormMaterial(r[4],r[6],r[5]);
+  if(name==='خبز عيش'){map.set(name,{item_name:name,unit:'كيس'});continue;}
+  map.set(name,{item_name:name,unit});
+ }
+ return [...map.values()];
+}
+export const formReviewCount=unique.reduce((sum,f)=>sum+f.rows.filter(r=>r[9]).length,0);
+export const isFormRecipe=r=>!!r?.source_form;

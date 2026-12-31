@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {manufacturingForms,importedFormRecipes,importedFormRecipe,formIncomingMaterials,canonicalFormMaterial} from '../src/manufacturing-form-catalog.js';
+import {correctedDepartmentRecipes} from '../src/manufacturing-departments.js';
+import {calculateTaamiyaBalance} from '../src/manufacturing-standards.js';
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
+const quantity=(r,name,department)=>r.materials.filter(m=>m.material_name===name&&(!department||m.material_department===department)).reduce((n,m)=>n+m.standard_quantity,0);
+test('all 76 PDFs and 719 printed rows are retained; one coded chicken duplicate is marked',()=>{
+ assert.equal(manufacturingForms.length,76);
+ assert.equal(manufacturingForms.reduce((n,f)=>n+f.rows.length,0),719);
+ assert.equal(manufacturingForms.filter(f=>f.duplicate).length,1);
+ assert.ok(importedFormRecipes.every(r=>r.materials.every(m=>m.inventory_item_code||m.material_name==='خبز عيش')));
+});
+test('grill, rice and full pressure chicken use exact documented standards without double counting',()=>{
+ const grill=importedFormRecipe('الشوايه','دجاج شوايه');
+ near(quantity(grill,'دجاج'),1);
+ const full=importedFormRecipe('المضغوط','كامل دجاج مضغوط مع رز');
+ near(quantity(full,'دجاج'),1);near(quantity(full,'أرز الديوان 4*10كجم'),800);
+ const all=correctedDepartmentRecipes([],'',true);
+ const quarter=all.find(r=>r.department==='المضغوط'&&r.product_name==='ربع دجاج مضغوط مع رز');
+ near(quantity(quarter,'دجاج'),.25);near(quantity(quarter,'أرز الديوان 4*10كجم'),200);
+});
+test('broast sheet is one whole bird, divided into four quarter meals',()=>{
+ const quarter=importedFormRecipe('البروست','ربع بروست مع التوابع');
+ near(quantity(quarter,'دجاج'),.25);near(quantity(quarter,'خبز عيش','الخبز'),3);
+});
+test('taamiya expands once per sold piece and unresolved blends stay out of raw usage',()=>{
+ const piece=importedFormRecipe('الفلافل','طعمية (حبة)');
+ near(quantity(piece,'دال','الطعميه'),3.5);near(quantity(piece,'حمص','الطعميه'),6.5);
+ assert.equal(piece.materials.some(m=>m.material_name==='طعمية'),false);
+ const chips=importedFormRecipe('الإضافات والنكهات','شبس ابو500');
+ assert.ok(chips.form_review.some(x=>x.name==='خلطة الشبس'));
+ assert.ok(!chips.materials.some(m=>m.material_name==='خلطة الشبس'));
+ assert.equal(quantity(chips,'صحون سفري شبس'),1);
+ assert.equal(calculateTaamiyaBalance([{department:'الطعميه',name:'دال',unit:'جرام',received:350,expected:35},{department:'الطعميه',name:'حمص',unit:'جرام',received:650,expected:65}]).consumed,10);
+});
+test('documented pack conversions and incoming separation',()=>{
+ assert.deepEqual(canonicalFormMaterial('حليب ممتاز صغير','علبة',1),{name:'حليب الممتاز علب صغير 48*170 جرام',unit:'جرام',quantity:170});
+ assert.ok(formIncomingMaterials('الشوايه').some(x=>x.item_name==='دجاج'));
+ assert.ok(!formIncomingMaterials('الشوايه').some(x=>x.item_name==='أرز الديوان 4*10كجم'));
+});
