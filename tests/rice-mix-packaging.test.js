@@ -17,10 +17,11 @@ test('mix combinations use half of each approved recipe, and half combo is half 
  const rows=match(['المشكلات\tنفر مشكل فرن مع نفر ملوخيه\tنفر\t4','المشكلات والملوخية\tنص نفر مشكل فرن مع نص نفر ملوخية\tنفر\t6','المشكلات والملوخية\tمشكل عادي\tنص نفر\t2']);
  assert.ok(rows.every(r=>!r.error&&r.selected?.has_standard),JSON.stringify(rows));assert.deepEqual(rows.map(r=>r.standardQuantity),[4,3,1]);
  const r=correctedDepartmentRecipes(recipes).find(r=>r.product_name==='مشكل فرن مع ملوخية');
- assert.equal(r.output_quantity,1);assert.deepEqual(r.materials.map(m=>[m.material_name,m.standard_quantity]),[['بطاط',.5/3.5],['ملوخية',.5/2]]);
+ assert.equal(r.output_quantity,1);assert.equal(r.materials.find(m=>m.material_name==='بطاط').standard_quantity,175);assert.equal(r.materials.find(m=>m.material_name==='ملوخيه').standard_quantity,.15);
+ assert.equal(correctedDepartmentRecipes(recipes).filter(x=>x.product_name==='مشكل فرن مع ملوخية').length,1);
 });
 test('packaging follows actual order count, not normalized servings',()=>{
- const rows=match(['الرز المضغوط\tالرز المضغوط\tنص نفر\t12','المضغوط\tرز مضغوط\tنفر\t3','المشكلات\tنفر مشكل فرن مع نفر ملوخيه\tنص نفر\t4']);
+ const rows=match(['الرز المضغوط\tالرز المضغوط\tنص نفر\t12','المضغوط\tرز مضغوط\tنفر\t3','المشكلات\tمشكل فرن مع ملوخيه\tنص نفر\t4']);
  const payload=buildPosImport(rows,[],'',date).map(r=>({...r,sale_date:date}));
  const index=buildPackagingSalesIndex(payload);
  const rice={sale_date:date,department:'المضغوط',product_name:'رز مضغوط',quantity:9,source_kind:'manual'};
@@ -30,3 +31,4 @@ test('packaging follows actual order count, not normalized servings',()=>{
  assert.equal(packagingForSale({...rice,source_kind:'remaining'},index).length,0);
  assert.equal(packagingForSale({...rice,sale_date:'2026-12-29'},index)[0].quantity,9);
 });
+

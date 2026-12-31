@@ -108,7 +108,12 @@ export function departmentProductName(department,name){
  const key=catalogKey(name);
  const chicken=chickenPortionProduct(department,name);if(chicken)return chicken.name;
  if(isHotDrinksDepartment(department))return hotNames.find(x=>hotKey(x)===hotKey(name))||name;
- if(department==='المشكلات والملوخية'&&catalogKey(name)==='مشكل عادي')return 'مشكل';
+ if(department==='المشكلات والملوخية'){
+  const n=catalogKey(name).replace(/ة/g,'ه');
+  if(n==='مشكل عادي')return 'مشكل';
+  if(n==='مشكل فرن مع الملوخيه')return 'مشكل فرن مع ملوخية';
+  if(n==='مشكل عادي مع الملوخيه')return 'مشكل عادي مع ملوخية';
+ }
  if(department==='الشاورما'&&catalogKey(name)==='صحن شاورما')return 'شاورما';
  if(department==='المقبلات'){
   const n=key.replace(/ة/g,'ه').replace(/ نفر$/,'');

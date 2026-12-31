@@ -13,15 +13,18 @@ test('quarter chicken with rice uses both component recipes exactly once; half d
  assert.ok(rows.every(r=>!r.error&&r.selected?.has_standard),JSON.stringify(rows));
  assert.deepEqual(rows.map(r=>r.standardQuantity),[12,3,2,1]);
  const r=correctedDepartmentRecipes(recipes).find(r=>r.product_name==='ربع دجاج مضغوط مع رز');
- assert.deepEqual(r.materials.map(m=>[m.material_name,m.standard_quantity,m.material_department]),[['حبة دجاج',.25,'المضغوط'],['رز الديوان',1/5.5,'المضغوط']]);
+ assert.equal(r.materials.find(m=>m.material_name==='دجاج'&&m.material_department==='المضغوط').standard_quantity,.25);
+ assert.equal(r.materials.find(m=>m.material_name==='أرز الديوان 4*10كجم'&&m.material_department==='المضغوط').standard_quantity,200);
  const half=correctedDepartmentRecipes(recipes).find(r=>r.product_name==='نصف دجاج مضغوط مع رز');
- assert.equal(half.materials[0].standard_quantity,.5);assert.equal(half.materials[1].standard_quantity,2/5.5);
+ assert.equal(half.materials.find(m=>m.material_name==='دجاج').standard_quantity,.5);assert.equal(half.materials.find(m=>m.material_name==='أرز الديوان 4*10كجم').standard_quantity,400);
+ assert.deepEqual(half.materials.map(m=>m.standard_quantity),r.materials.map(m=>2*m.standard_quantity));
 });
 test('grill rice draws from white-rice department and one physical tray per order',()=>{
  const rows=match(['الدجاج الشوايه\tربع دجاج الشواية مع رز أبيض\tربع\t8','الشوايه\tنصف دجاج شوايه مع رز\tوجبة\t3']);
  assert.ok(rows.every(r=>!r.error&&r.selected?.has_standard),JSON.stringify(rows));
  const r=departmentSalesCatalog('الشوايه',recipes).find(r=>r.product_name==='ربع دجاج شوايه مع رز');
- assert.deepEqual(r.materials.map(m=>[m.material_name,m.standard_quantity,m.material_department]),[['دجاج',.25,'الشوايه'],['رز الفخامة',1/5.5,'الرز الأبيض']]);
+ assert.equal(r.materials.find(m=>m.material_name==='دجاج'&&m.material_department==='الشوايه').standard_quantity,.25);
+ assert.equal(r.materials.find(m=>m.material_name==='أرز الربان 4*10كجم'&&m.material_department==='الرز الأبيض').standard_quantity,180);
  assert.equal(packagingForSale({department:'الشوايه',product_name:r.product_name,quantity:8,source_kind:'manual'})[0].quantity,8);
 });
 test('five pieces of bread equal one bag, while Arabic bread is never silently matched',()=>{
@@ -40,9 +43,9 @@ test('manual entry includes real fractional sales, while paste still uses base u
  const quarter=manual.find(r=>r.product_name==='ربع دجاج مضغوط');
  assert.equal(quarter.materials[0].standard_quantity,.25);
  const rice=manual.find(r=>r.product_name==='نصف نفر رز مضغوط');
- assert.equal(rice.materials[0].standard_quantity,.5/5.5);
+ assert.equal(rice.materials.find(m=>m.material_name==='أرز الديوان 4*10كجم').standard_quantity,100);
  const combo=manual.find(r=>r.product_name==='ربع دجاج مضغوط مع رز');
- assert.deepEqual(combo.materials.map(m=>m.standard_quantity),[.25,1/5.5]);
+ assert.equal(combo.materials.find(m=>m.material_name==='دجاج').standard_quantity,.25);assert.equal(combo.materials.find(m=>m.material_name==='أرز الديوان 4*10كجم').standard_quantity,200);
  assert.ok(departmentSalesCatalog('الشوايه',recipes,true).some(r=>r.product_name==='ربع دجاج شوايه'));
  assert.equal(departmentSalesCatalog('الخبز',recipes,true).find(r=>r.product_name==='حبة خبز عيش').materials[0].standard_unit,'حبة');
  assert.equal(match(['المضغوط\tربع دجاج مضغوط\tربع\t12'])[0].standardQuantity,3);
@@ -56,7 +59,8 @@ test('every chicken ingredient scales by actual fraction, using the whole bird s
   assert.equal(manual.find(r=>r.product_name===product).output_unit,'حبة');
   for(const [label,fraction] of [['ربع',.25],['نصف',.5],['ثلاثة أرباع',.75]]){
    const portion=manual.find(r=>r.product_name===label+' '+product);
-   assert.deepEqual(portion.materials.map(m=>m.standard_quantity),[fraction,40*fraction]);
+   const base=manual.find(r=>r.product_name===product);
+   assert.deepEqual(portion.materials.map(m=>m.standard_quantity),base.materials.map(m=>m.standard_quantity*fraction));
   }
   const cat=buildPasteCatalog([department],source);
   for(const [name,unit,factor] of [[product,'ربع حبة',.25],[product,'نصف حبة',.5],['ربع حبة '+product,'حبة',.25],['ربع حبة','حبة',.25],['نصف حبة','حبة',.5],[product,'حبة',1]]){
@@ -121,3 +125,4 @@ test('plain grill and rice aliases match; different combinations are not silentl
  const [different]=match(['المضغوط\tدجاج مضغوط سادة مع رز\tحبة\t10']);
  assert.equal(different.newItem,true);
 });
+

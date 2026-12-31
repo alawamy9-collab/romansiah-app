@@ -62,7 +62,11 @@ if(taamiya)importedFormRecipes.push(compile(taamiya,'الفلافل','طعمية
 const importedIndex=new Map(importedFormRecipes.map(r=>[key(r.department,r.product_name),r]));
 function aliasProduct(dept,name){
  let n=formKey(name);
- if(dept==='المشكلات والملوخية'&&n==='مشكل عادي')return 'مشكل';
+ if(dept==='المشكلات والملوخية'){
+  if(n==='مشكل عادي')return 'مشكل';
+  if(n==='مشكل فرن مع الملوخيه')return 'مشكل فرن مع ملوخية';
+  if(n==='مشكل عادي مع الملوخيه')return 'مشكل عادي مع ملوخية';
+ }
  if(dept==='الفلافل'&&['طعمية','طعميه','طعميه (حبه)','الطعميه','طعميه (حبه )'].includes(n))return 'طعمية (حبة)';
  if(dept==='الشاورما'&&n==='صحن شاورما')return 'شاورما';
  if(dept==='المحروقات'){

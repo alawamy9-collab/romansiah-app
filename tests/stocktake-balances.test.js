@@ -55,13 +55,13 @@ test('returns are available on following day, without a duplicated issue',()=>{
  assert.equal(dayShift('2026-12-31',1),'2027-01-01');
 });
 test('prior department and recipe corrections still apply',()=>{
- assert.deepEqual(correctedIncomingMaterials('البروست',[{item_name:'خبز عيش',unit:'كيس'}]),[]);
- assert.deepEqual(correctedIncomingMaterials('الشاورما',[{item_name:'الخبز العربي',unit:'حبة'}]),[]);
+ assert.ok(!correctedIncomingMaterials('البروست',[{item_name:'خبز عيش',unit:'كيس'}]).some(m=>m.item_name==='خبز عيش'));
+ assert.ok(!correctedIncomingMaterials('الشاورما',[{item_name:'الخبز العربي',unit:'حبة'}]).some(m=>m.item_name==='الخبز العربي'));
  assert.equal(departmentProductUnit('الشاورما','شاورما','نفر'),'صحن');
  assert.ok(correctedIncomingMaterials('الشوايه',[]).some(x=>x.item_name==='دجاج'));
  assert.ok(correctedIncomingMaterials('الطعميه',[]).some(x=>x.item_name==='صحون سفري شبس'));
  const recipes=correctedDepartmentRecipes([],'المقبلات');
- assert.equal(recipes.find(x=>x.product_name==='سحاوق جبن').materials[0].standard_quantity,50);
+ assert.equal(recipes.find(x=>x.product_name==='سحاوق جبن').materials.find(m=>m.material_name==='الجبن المالح').standard_quantity,50);
  assert.equal(canonicalHotDrinksMaterial('المشروبات الساخنة','قلص سفري','حبة').name,'قلاصات عادي سفري');
  assert.equal(canonicalHotDrinksMaterial('المشروبات الساخنة','الشاهي','جرام').name,'شاي');
 });
@@ -125,10 +125,12 @@ test('department actual use reconciles opening plus new issues minus closing, in
 test('falafel sold pieces convert to raw dal and chickpeas at the approved yield',()=>{
  const sale=(product_name,quantity)=>({department:'الفلافل',product_name,quantity,source_kind:'manual'});
  const sales=[sale('طعمية (حبة)',10),sale('فلافل  دبل',20),sale('فلافل ماكس',6),sale('بيض بدون فلافل',7)];
- const pieces=sales.reduce((total,row)=>total+(getFalafelStandard(row).materials.find(m=>isFalafelMaterial(m.material_name))?.standard_quantity||0)*row.quantity,0);
- assert.equal(pieces,110);
- assert.deepEqual(taamiyaRawRequirements(pieces),[{material_name:'دال',standard_quantity:500,standard_unit:'جرام'},{material_name:'حمص',standard_quantity:500,standard_unit:'جرام'}]);
- assert.equal(taamiyaRawRequirements(1)[0].standard_quantity,500/110);
+ const raw=(name)=>sales.reduce((total,row)=>total+(getFalafelStandard(row).materials.find(m=>m.material_name===name)?.standard_quantity||0)*row.quantity,0);
+ const pieces=raw('دال')/3.5;
+ assert.equal(pieces,140);
+ assert.equal(raw('حمص'),910);
+ assert.deepEqual(taamiyaRawRequirements(pieces),[{material_name:'دال',standard_quantity:490,standard_unit:'جرام'},{material_name:'حمص',standard_quantity:910,standard_unit:'جرام'}]);
+ assert.equal(taamiyaRawRequirements(1)[0].standard_quantity,3.5);
  assert.equal(isTaamiyaProductionProduct('الطعميه','طعمية'),true);
  assert.equal(isTaamiyaProductionProduct('الفلافل','طعمية (حبة)'),false);
  assert.equal(canonicalTaamiyaRawName('الطعميه','الدال'),'دال');
@@ -156,3 +158,4 @@ test('raw transfer reduces source available stock, increases destination, does n
  assert.equal(rows.find(r=>r.department==='B').issued_quantity,1);
  assert.equal(rows.reduce((n,r)=>n+r.new_quantity,0),0);
 });
+

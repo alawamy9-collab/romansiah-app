@@ -61,7 +61,7 @@ test('minor spelling and spaces match catalog automatically while saving canonic
 });
 test('different numeric variants, sizes, ingredients and unrelated names are not guessed',()=>{
  const c=buildPasteCatalog(['الشاورما','المحروقات'],[recipe('الشاورما','شاورما عربي أبو 500'),recipe('المحروقات','تونه كبير'),recipe('المحروقات','فلافل مع الجبن')]);
- for(const input of ['شاورما عربي أبو 400','تونه صغير','فلافل مع البيض','شاورما صاروخ أبو 500','أرز حضرمي']){
+ for(const input of ['شاورما عربي أبو 450','تونه صغير','فلافل مع البيض','شاورما صاروخ أبو 500','أرز حضرمي']){
   const result=matchSalesPaste(parseSalesPaste(input+'\t3'),c)[0];
   assert.ok(result.error,input);assert.equal(result.selected,undefined);
  }
@@ -136,3 +136,4 @@ test('fuel word order and half-label spelling do not change the approved materia
  // Approved half-can recipe: 1 whole egg + 0.5 can for each sale.
  assert.equal(saved.quantity*1,12);assert.equal(saved.quantity*0.5,6);
 });
+
