@@ -1,3 +1,4 @@
+import {useManufacturingReviewRevision} from './manufacturing-review-sync.js';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Plus,Pencil,Trash2,Check,X} from 'lucide-react';
 import {supabase} from './supabase';
@@ -13,6 +14,7 @@ async function fetchRecipes(branch){
  }
 }
 export default function CentralManualSales({profile,date,disabled,onChanged}){
+ const formRevision=useManufacturingReviewRevision();
  const [department,Department]=useState(SALE_DEPARTMENTS[0]),[recipes,Recipes]=useState([]),[rows,Rows]=useState([]),[mapped,Mapped]=useState([]),[selected,Selected]=useState(''),[quantity,Quantity]=useState(''),[editing,Editing]=useState(null),[revision,Revision]=useState(0),[busy,Busy]=useState(false),[message,Message]=useState(''),[error,ErrorText]=useState('');
  useEffect(()=>{let active=true;async function load(){
   Busy(true);ErrorText('');
@@ -26,7 +28,7 @@ export default function CentralManualSales({profile,date,disabled,onChanged}){
    if(active){Recipes(r.data||[]);Rows(s.data||[]);Mapped(m.data||[]);}
   }catch(e){if(active){ErrorText(e.message||'تعذر تحميل المبيعات');Rows([]);Mapped([]);Recipes([])}}finally{if(active)Busy(false);}
  }if(date)load();return()=>{active=false}},[profile.branch_id,date,revision]);
- const catalog=useMemo(()=>departmentSalesCatalog(department,recipes,true),[department,recipes]);
+ const catalog=useMemo(()=>departmentSalesCatalog(department,recipes,true),[department,recipes,formRevision]);
  const posKeys=new Set(mapped.map(r=>key(r.mapped_department,r.mapped_product)));
  const visible=rows.filter(r=>departmentReportName(r.department)===department&&!posKeys.has(key(r.department,r.product_name)));
  const item=catalog.find(r=>r.product_name===selected);

@@ -1,3 +1,4 @@
+import {useManufacturingReviewRevision} from './manufacturing-review-sync.js';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ClipboardPaste,Check} from 'lucide-react';
 import {supabase} from './supabase';
@@ -8,6 +9,7 @@ import PosSalesDetails from './pos-sales-details';
 import PosSalesDayDelete from './pos-sales-day-delete';
 
 export default function SalesPasteEntry({profile,department,departments,date,busy,setBusy,onSaved}){
+ const formRevision=useManufacturingReviewRevision();
  const [scope,Scope]=useState(department),[paste,Paste]=useState(''),[choices,Choices]=useState({}),[catalog,Catalog]=useState([]),[loading,Loading]=useState(true),[error,ErrorText]=useState(''),[notice,Notice]=useState('');
  const saving=useRef(false);
  const [savedOpen,SavedOpen]=useState(false),[savedRows,SavedRows]=useState([]),[savedLoading,SavedLoading]=useState(false),[savedError,SavedError]=useState(''),[savedRevision,SavedRevision]=useState(0);
@@ -29,7 +31,7 @@ export default function SalesPasteEntry({profile,department,departments,date,bus
    finally{if(active)Loading(false);}
   }
   load();return()=>{active=false};
- },[profile.branch_id]);
+ },[profile.branch_id,formRevision]);
  const matched=useMemo(()=>matchSalesPaste(parseSalesPaste(paste),catalog,scope,choices,{allowNew:true}),[paste,catalog,scope,choices]);
  const invalid=matched.filter(r=>r.error).length;
  const approximate=matched.filter(r=>!r.error&&['format','approximate'].includes(r.matchType)).length;

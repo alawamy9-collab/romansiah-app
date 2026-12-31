@@ -13,12 +13,12 @@ export function falafelProductKey(name){
 const materials=[['البيض','حبة'],['الخبز العربي','حبة'],['خبز عيش','رغيف'],['الجبن','حبة'],['الجبن المالح','جرام'],['الطعمية','حبة']];
 export const falafelStandardMaterials=materials.map(([item_name,unit])=>({item_name,unit}));
 export const falafelIncomingMaterials=[{item_name:'البيض',unit:'حبة'},{item_name:'الجبن',unit:'حبة'},{item_name:'الجبن المالح',unit:'جرام'},{item_name:'صحون سفري شبس',unit:'حبة'}];
-export const falafelStandards=importedFormRecipes.filter(r=>r.department==='الفلافل');
-const approvedByKey=new Map(falafelStandards.map(s=>[falafelProductKey(s.product_name),s]));
-export const getFalafelStandard=sale=>isFalafelDepartment(sale?.department)?approvedByKey.get(falafelProductKey(sale.product_name)):undefined;
+export const falafelStandards=()=>importedFormRecipes.filter(r=>r.department==='الفلافل');
+export const getFalafelStandard=sale=>isFalafelDepartment(sale?.department)?falafelStandards().find(s=>falafelProductKey(s.product_name)===falafelProductKey(sale.product_name)):undefined;
 export function falafelRecipeCatalog(recipes=[]){
  const existing=new Map(recipes.filter(r=>isFalafelDepartment(r.department)).map(r=>[falafelProductKey(r.product_name),r]));
- return [...falafelStandards,...[...existing.values()].filter(r=>!approvedByKey.has(falafelProductKey(r.product_name))).map(withoutLegacyStandard)];
+ const standards=falafelStandards(),approvedByKey=new Set(standards.map(s=>falafelProductKey(s.product_name)));
+ return [...standards,...[...existing.values()].filter(r=>!approvedByKey.has(falafelProductKey(r.product_name))).map(withoutLegacyStandard)];
 }
 export function canonicalFalafelMaterial(department,name,unit){
  if(!isFalafelDepartment(department))return {name,unit};

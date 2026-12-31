@@ -62,7 +62,7 @@ export const HOT_DRINK_SALES_UNIT='قلص';
 const hotNames=['شاي أحمر','شاي حليب','بن صافي','بن بالحليب','زنجبيل'];
 const hotKey=name=>catalogKey(name).replace(/[أإآ]/g,'ا');
 // Standards come exclusively from the approved manufacturing models.
-export const hotDrinksSales=importedFormRecipes.filter(r=>r.department===hotDrinksAliases[0]);
+export const hotDrinksSales=()=>importedFormRecipes.filter(r=>r.department===hotDrinksAliases[0]);
 export function canonicalHotDrinksMaterial(department,name,unit){
  if(!isHotDrinksDepartment(department))return {name,unit};
  const key=catalogKey(name).replace(/ة/g,'ه').replace(/^(?:ال)(?=سكر|شاي|حليب|زنجبيل|بن|غاز)/,'');

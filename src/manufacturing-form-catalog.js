@@ -3,15 +3,18 @@ import forms from './manufacturing-form-data.js';
 // Source row tuple: printed name, printed quantity, printed unit, printed store,
 // canonical material, converted quantity, canonical unit, owner department,
 // inventory item code, review reason, row kind, printed total, printed unit price.
-export const manufacturingForms=forms;
+export const baseManufacturingForms=forms;
+export let manufacturingForms=forms;
 export const formKey=value=>String(value??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').trim();
 const key=(department,product)=>formKey(department)+'¦'+formKey(product);
-const unique=forms.filter(f=>!f.duplicate);
-const index=new Map(unique.map(f=>[key(f.department,f.product_name),f]));
+let unique=[],index=new Map();
 const materialAliases=new Map();
 const aliasKey=name=>formKey(name).replace(/[^\p{L}\p{N}]/gu,'');
-for(const f of forms)for(const r of f.rows)if(r[8]&&r[10]==='raw')materialAliases.set(aliasKey(r[0]),r[4]);
+function rebuildAliases(){
+ materialAliases.clear();
+for(const f of manufacturingForms)for(const r of f.rows)if(r[8]&&r[10]==='raw')materialAliases.set(aliasKey(r[0]),r[4]);
 for(const [name,canonical] of [['دجاج حجم 1100 جرام','دجاج'],['الدجاج','دجاج'],['دال اصفر','دال'],['حمص استرالي','حمص'],['خبز عربي','الخبز العربي'],['الخبز العيش','خبز عيش'],['جبنة سالم 1*24*24','الجبن'],['حليب ممتاز صغير','حليب الممتاز علب صغير 48*170 جرام'],['حليب الممتاز علب صغير 48*170 جرام','حليب الممتاز علب صغير 48*170 جرام'],['قلاصات سفري عادي','قلاصات عادي سفري'],['قلاصات كرتوني سفري','قلاصات سفري كرتوني'],['سكر السعيد 25 كيلوا','سكر'],['شاهي الكبوس كبير 20*500 جرام','شاي'],['تونه صغير','تونه راقي صغير 48*100 جرام'],['تونه كبير','تونه الراقي فاخر كبير 160جرام'],['غاز','الغاز']])materialAliases.set(aliasKey(name),canonical);
+}
 export function canonicalFormMaterial(name,unit,quantity){
  const n=materialAliases.get(aliasKey(name))||name;
  const u=formKey(unit);let amount=Number(quantity)||0;
@@ -37,12 +40,12 @@ export function canonicalFormMaterial(name,unit,quantity){
 }
 function expand(form,factor=1,ancestors=new Set()){
  const k=key(form.department,form.product_name);
- if(ancestors.has(k))throw new Error('Cyclic manufacturing recipe: '+k);
+ if(ancestors.has(k))return {materials:[],review:[{name:form.product_name,department:form.department,reason:'ارتباط دائري بين نماذج التصنيع'}]};
  const past=new Set(ancestors).add(k),materials=[],review=[];
  if(!form.output_quantity){return {materials,review:[{name:form.product_name,reason:'الناتج غير محدد'}]};}
  const scale=factor/form.output_quantity;
  for(const r of form.rows){
-  const [printedName,printedQuantity,printedUnit,,name,quantity,unit,department,code,reason,kind,total]=r;
+  const [printedName,printedQuantity,printedUnit,,name,quantity,unit,department,code,,kind,total]=r;const reason=effectiveFormRowReason(r);
   if(reason||!(quantity>0)){
    if(reason)review.push({name:printedName,quantity:printedQuantity,unit:printedUnit,reason,department});
    continue;
@@ -68,15 +71,42 @@ function compile(form,department=form.department,product_name=form.product_name)
  const merged=mergeMaterials(materials);
  return {id:'form-standard-'+formKey(form.department)+'-'+formKey(form.product_name),department,product_name,output_quantity:1,output_unit:form.output_unit,is_active:true,source_form:form.file,form_review:review,materials:merged,manufacturing_recipe_materials:merged};
 }
-export const importedFormRecipes=unique.filter(f=>!f.batch).map(f=>compile(f));
-// Production models with a known yield are normalized per output unit just like sales models.
-export const modelProductionRecipes=unique.filter(f=>f.batch&&f.output_quantity>0).map(f=>({...compile(f),batch:true}));
+export let importedFormRecipes=[],modelProductionRecipes=[],modelRecipeCatalog=[],formReviewCount=0;
+let importedIndex=new Map(),appliedReviewSignature='';
 export const isBatchFormProduct=(department,product)=>unique.some(f=>f.batch&&key(f.department,f.product_name)===key(department,product)&&formKey(product)!=='طعميه');
-// Taamiya is a finished intermediate; a customer sale is a single downstream piece.
-const taamiya=index.get(key('الطعميه','طعمية'));
-if(taamiya)importedFormRecipes.push(compile(taamiya,'الفلافل','طعمية (حبة)'));
-export const modelRecipeCatalog=[...importedFormRecipes,...modelProductionRecipes];
-const importedIndex=new Map(modelRecipeCatalog.map(r=>[key(r.department,r.product_name),r]));
+export function effectiveFormRowReason(row,available=manufacturingForms){
+ const reason=row[9]||'';
+ if(row[10]!=='intermediate'||!(Number(row[5])>0))return reason;
+ if(reason&&reason!=='ناتج الخلطة بحاجة إلى اعتماد'&&reason!=='معيار ناتج المكون الوسيط غير مؤكد')return reason;
+ const child=available.find(f=>!f.duplicate&&key(f.department,f.product_name)===key(row[7],row[4]));
+ return child&&Number(child.output_quantity)>0&&formKey(child.output_unit)===formKey(row[6])?'':'معيار ناتج المكون الوسيط غير مؤكد';
+}
+function rebuildCatalog(){
+ unique=manufacturingForms.filter(f=>!f.duplicate);
+ index=new Map(unique.map(f=>[key(f.department,f.product_name),f]));
+ rebuildAliases();
+ importedFormRecipes=unique.filter(f=>!f.batch).map(f=>compile(f));
+ modelProductionRecipes=unique.filter(f=>f.batch&&f.output_quantity>0).map(f=>({...compile(f),batch:true}));
+ const taamiya=index.get(key('الطعميه','طعمية'));
+ if(taamiya)importedFormRecipes.push(compile(taamiya,'الفلافل','طعمية (حبة)'));
+ modelRecipeCatalog=[...importedFormRecipes,...modelProductionRecipes];
+ importedIndex=new Map(modelRecipeCatalog.map(r=>[key(r.department,r.product_name),r]));
+ formReviewCount=unique.reduce((sum,f)=>sum+f.rows.filter(r=>effectiveFormRowReason(r)).length,0);
+}
+export function applyManufacturingFormReviews(records=[]){
+ const approved=records.filter(r=>r?.approved&&r.form_key===r.approved.file&&Array.isArray(r.approved.rows)&&Number(r.approved.output_quantity)>0);
+ const signature=JSON.stringify(approved.map(r=>[r.form_key,r.approved]).sort((a,b)=>a[0].localeCompare(b[0])));
+ if(signature===appliedReviewSignature)return false;
+ const byFile=new Map(approved.map(r=>[r.form_key,r.approved]));
+ const current=forms.map(f=>{
+  const r=byFile.get(f.file);byFile.delete(f.file);
+  // PDF identity and source text always stay available in baseManufacturingForms.
+  return r&&!f.duplicate?{...f,output_quantity:Number(r.output_quantity),output_unit:r.output_unit,rows:r.rows}:f;
+ });
+ for(const [file,r] of byFile)if(file.startsWith('review:')&&!current.some(f=>!f.duplicate&&key(f.department,f.product_name)===key(r.department,r.product_name)))current.push({...r,duplicate:false});
+ manufacturingForms=current;appliedReviewSignature=signature;rebuildCatalog();return true;
+}
+rebuildCatalog();
 function aliasProduct(dept,name){
  let n=formKey(name);
  if(dept==='المشكلات والملوخية'){
@@ -114,12 +144,11 @@ export function formIncomingMaterials(department){
  const map=new Map();
  for(const f of unique)for(const r of f.rows){
   if(r[7]!==department||r[10]!=='raw'||!r[8])continue;
-  if(r[9]&&r[9]!=='كمية صفرية'&&r[9]!=='كمية صفرية مطبوعة')continue;
+  const issue=effectiveFormRowReason(r);if(issue&&issue!=='كمية صفرية'&&issue!=='كمية صفرية مطبوعة')continue;
   const {name,unit}=canonicalFormMaterial(r[4],r[6],r[5]);
   if(name==='خبز عيش'){map.set(name,{item_name:name,unit:'كيس'});continue;}
   map.set(name,{item_name:name,unit});
  }
  return [...map.values()];
 }
-export const formReviewCount=unique.reduce((sum,f)=>sum+f.rows.filter(r=>r[9]).length,0);
 export const isFormRecipe=r=>!!r?.source_form;
