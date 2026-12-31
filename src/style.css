@@ -2286,3 +2286,30 @@ tr:nth-child(even) td{background:#fbfdfb}
  .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-table :is(input,select){max-width:100%;box-sizing:border-box}
  .stocktake-page .stocktake-report-grid > .stocktake-report-card .stocktake-row-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
 }
+
+/* The dashboard indicator and its pending actions share one card. */
+.dashboard-kpi-stack{display:flex;flex-direction:column;gap:0;min-width:0;border:1px solid #e9e5df;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 7px 20px #2b243008;padding:0 8px 8px}
+.dashboard-kpi-stack>.dashboard-kpi{width:100%;flex:1;min-width:0;min-height:76px;border:0;border-radius:0;box-shadow:none;background:transparent;padding:10px 4px}
+.dashboard-kpi-stack .dashboard-kpi em{white-space:normal;line-height:1.5}
+.dashboard-kpi-stack .pending-counter{display:flex;align-items:center;text-align:right;justify-content:space-between;min-height:36px;width:100%;margin-top:4px;border:0;border-top:1px solid #f1e0d1;border-radius:8px;padding:7px 9px;background:#fff5e9;color:#94480e;font-size:11px;font-weight:800;white-space:normal;line-height:1.5}
+.dashboard-kpi-stack .pending-counter:hover,.dashboard-kpi-stack .pending-counter:focus-visible{background:#fce5ca;outline:2px solid #b77936;outline-offset:-2px}
+.dashboard-welcome:has(.welcome-team){padding-top:66px}
+.welcome-team{position:absolute;top:12px;right:16px;z-index:3;display:flex;align-items:center;gap:8px;padding:8px 12px;color:#fff;background:#ffffff18;border:1px solid #ffffff5a;border-radius:12px;font-weight:800;font-size:12px;cursor:pointer}
+.welcome-team b{background:#e7c78e;color:#173c2b;padding:3px 7px;border-radius:100px;min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.section-report-link{display:flex;justify-content:flex-start;margin:0 0 14px}
+.section-report-link>.section-report-button{color:#185938;background:#edf6ef;border:1px solid #c4dfcc;min-height:44px;font-weight:850}
+.pending-groups{display:grid;gap:12px}
+.pending-group .records-head,.pending-detail .records-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.pending-group .records-head>div{display:grid;gap:4px}
+.pending-detail{scroll-margin-top:12px;display:grid;gap:12px}
+.pending-detail h3{margin:0;display:flex;align-items:center;gap:6px}
+.pending-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:0}
+.pending-meta>div{padding:10px;border-radius:9px;background:#f5f8f6;overflow-wrap:anywhere}
+.pending-meta dt{font-size:11px;color:#65746c}
+.pending-meta dd{margin:5px 0 0;font-weight:700}
+.pending-images{display:flex;flex-wrap:wrap;gap:10px}
+.pending-images img{max-width:100%;max-height:240px;object-fit:contain}
+@media(max-width:650px){.dashboard-welcome:has(.welcome-team){padding-top:60px}.welcome-team{top:10px;right:12px}.dashboard-kpi-stack{padding:0 5px 6px}.dashboard-kpi-stack>.dashboard-kpi{padding:8px 2px;min-height:76px}.dashboard-kpi-stack .pending-counter{font-size:10px;padding:6px;min-height:36px}.pending-group .record{flex-wrap:wrap}.pending-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Welcome notifications must be pinned to the viewport, not the app card. */
+.romansiah-greeting-top{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);height:auto;max-height:30vh;overflow:auto;display:block;text-align:center;white-space:normal;pointer-events:none;direction:rtl;background:linear-gradient(110deg,#174b35,#2a7655);color:#fff;border:1px solid #80ba94;border-radius:14px;padding:12px 18px;font-size:14px;font-weight:900;line-height:1.5;box-shadow:0 6px 24px #102d2233}

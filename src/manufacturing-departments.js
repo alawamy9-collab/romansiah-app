@@ -1,3 +1,6 @@
+import {applyServingContainerRule,servingHalfProductName} from './serving-containers.js';
+import {fuelHalfProductName,fuelRecipeIdentity,deriveFuelHalfRecipe,applyFuelEggRule,isForbiddenFuelHalf} from './fuel-portions.js';
+import {mergeFormRecipes,formIncomingMaterials,importedFormRecipes,canonicalFormMaterial,formKey,isBatchFormProduct,modelRecipeCatalog} from './manufacturing-form-catalog.js';
 // Stable display names and backwards-compatible stored department aliases.
 export const ADDONS_DEPARTMENT='الإضافات والنكهات';
 export const COLD_DRINKS_DEPARTMENT='المشروبات البارده';
@@ -60,19 +63,8 @@ export const hotDrinksItems=[['سكر','جرام'],['شاي','جرام'],['حل�
 export const HOT_DRINK_SALES_UNIT='قلص';
 const hotNames=['شاي أحمر','شاي حليب','بن صافي','بن بالحليب','زنجبيل'];
 const hotKey=name=>catalogKey(name).replace(/[أإآ]/g,'ا');
-// Approved quantities per one sold قلص. Unspecified materials have no consumption standard.
-const hotStandardQuantities=[
- [30,3,0,0,0,1,0,0],
- [30,3,.2,0,0,1,0,0],
- [30,0,0,0,9,0,1,0],
- [30,0,.2,0,10,0,1,0],
- [30,0,0,10,0,1,1,0]
-];
-export const hotDrinksSales=hotNames.map((product_name,i)=>{
- const materials=hotDrinksItems.slice(0,8).map(([material_name,standard_unit],j)=>({material_name,standard_unit,standard_quantity:hotStandardQuantities[i][j]})).filter(x=>x.standard_quantity>0);
- return {id:'hot-drink-standard-'+i,department:hotDrinksAliases[0],product_name,output_quantity:1,output_unit:HOT_DRINK_SALES_UNIT,is_active:true,materials,manufacturing_recipe_materials:materials};
-});
-export const HOT_DRINK_DAILY_GAS=2;
+// Standards come exclusively from the approved manufacturing models.
+export const hotDrinksSales=()=>importedFormRecipes.filter(r=>r.department===hotDrinksAliases[0]);
 export function canonicalHotDrinksMaterial(department,name,unit){
  if(!isHotDrinksDepartment(department))return {name,unit};
  const key=catalogKey(name).replace(/ة/g,'ه').replace(/^(?:ال)(?=سكر|شاي|حليب|زنجبيل|بن|غاز)/,'');
@@ -103,10 +95,19 @@ export function chickenPortionProduct(department,name){
  }
  return null;
 }
-export function departmentProductName(department,name){
+export function departmentProductName(department,name,unit){
+ if(department==='المحروقات')return fuelHalfProductName(name,unit);
+ const halfServing=servingHalfProductName(department,name,unit);if(halfServing)return halfServing;
  const key=catalogKey(name);
  const chicken=chickenPortionProduct(department,name);if(chicken)return chicken.name;
  if(isHotDrinksDepartment(department))return hotNames.find(x=>hotKey(x)===hotKey(name))||name;
+ if(department==='المشكلات والملوخية'){
+  const n=catalogKey(name).replace(/ة/g,'ه');
+  if(n==='مشكل عادي')return 'مشكل';
+  if(n==='مشكل فرن مع الملوخيه')return 'مشكل فرن مع ملوخية';
+  if(n==='مشكل عادي مع الملوخيه')return 'مشكل عادي مع ملوخية';
+ }
+ if(department==='الشاورما'&&catalogKey(name)==='صحن شاورما')return 'شاورما';
  if(department==='المقبلات'){
   const n=key.replace(/ة/g,'ه').replace(/ نفر$/,'');
   if(n==='سحاوق جبن'||n==='سحاوق عادي')return n;
@@ -121,45 +122,60 @@ export function departmentProductUnit(department,name,unit){
  if(isHotDrinksDepartment(department)&&hotNames.includes(departmentProductName(department,name)))return HOT_DRINK_SALES_UNIT;
  return department==='الشاورما'&&catalogKey(name)==='شاورما'?'صحن':unit;
 }
-const grillChickenStandard={id:'grill-chicken-standard',department:'الشوايه',product_name:'دجاج شوايه',output_quantity:1,output_unit:'حبة',is_active:true,materials:[{material_name:'دجاج',standard_quantity:1,standard_unit:'حبة',is_yield_basis:true}],manufacturing_recipe_materials:[{material_name:'دجاج',standard_quantity:1,standard_unit:'حبة',is_yield_basis:true}]};
-const appetizerSales=[['سحاوق جبن','نفر',[{material_name:'الجبن المالح',standard_quantity:50,standard_unit:'جرام'}]],['سحاوق عادي','نفر',[]],['علبه زبادي صغير','علبة',[]]].map(([product_name,output_unit,materials],i)=>({id:'appetizer-standard-'+i,department:'المقبلات',product_name,output_quantity:1,output_unit,is_active:true,materials,manufacturing_recipe_materials:materials}));
 export function correctedDepartmentRecipes(recipes=[],department='',includeManualPortions=false){
  const map=new Map();
  for(const r of recipes){
-  const name=departmentProductName(r.department,r.product_name);
+  const name=departmentProductName(r.department,r.product_name,r.output_unit);
   const unit=departmentProductUnit(r.department,r.product_name,r.output_unit);
-  const key=departmentReportName(r.department)+'¦'+catalogKey(name);
-  const next={...r,product_name:name,output_unit:unit};
+  const key=departmentReportName(r.department)+'¦'+formKey(name);
+  const next={...r,department:departmentReportName(r.department),product_name:name,output_unit:unit};
   if(!map.has(key)||r.product_name===name)map.set(key,next);
  }
- if(!department||isGrillDepartment(department)){
-  const key='الشوايه¦دجاج شوايه';
-  if(!map.has(key))map.set(key,grillChickenStandard);
+ // All previously stored ingredient quantities are discarded; only PDF-derived standards are applied.
+ const mergedForms=mergeFormRecipes([...map.values()],departmentReportName(department));map.clear();
+ for(const r of mergedForms){
+  const name=departmentProductName(r.department,r.product_name,r.output_unit);
+  if(r.department==='المحروقات'&&isForbiddenFuelHalf(name,r.output_unit))continue;
+  const key=departmentReportName(r.department)+'¦'+catalogKey(name);
+  const old=map.get(key);
+  if(!old?.source_form||r.source_form)map.set(key,applyFuelEggRule(name===r.product_name?r:{...r,product_name:name}));
  }
- if(!department||isHotDrinksDepartment(department)){
-  for(const r of hotDrinksSales){
-   const key=hotDrinksAliases[0]+'¦'+catalogKey(r.product_name);
-   const old=map.get(key);
-   map.set(key,{...old,...r,id:old?.id||r.id});
+ // Half portions for fuel sales must remain separate physical sale counts:
+ // egg and serving packaging stay whole for each sold portion.
+ if(!department||department==='المحروقات'){
+  const fuel=[...map.values()].filter(r=>r.department==='المحروقات');
+  const existing=new Map(fuel.map(r=>[fuelRecipeIdentity(r),r]));
+  for(const base of fuel){
+   const half=deriveFuelHalfRecipe(base);if(!half)continue;
+   const old=existing.get(fuelRecipeIdentity(half));
+   if(old?.source_form)continue;
+   if(old)map.delete('المحروقات¦'+catalogKey(old.product_name));
+   if(old)half.id=old.id;
+   map.set('المحروقات¦'+catalogKey(half.product_name),half);
+   existing.set(fuelRecipeIdentity(half),half);
   }
  }
- if(!department||department==='المقبلات'){
-  for(const r of appetizerSales){
-   const key='المقبلات¦'+catalogKey(r.product_name);
-   const old=map.get(key);
-   map.set(key,{...old,...r,id:old?.id||r.id});
-  }
+ // Resale is inventory movement of the same item, not a manufacturing standard.
+ if(!department||isColdDrinksDepartment(department))for(const r of coldDrinksSales)map.set(r.department+'¦'+catalogKey(r.product_name),{...r,missing_model:false,direct_sale:true});
+ if(!department||department==='الكاونتر'){
+ const materials=[{material_name:'زبادي صغير',standard_quantity:1,standard_unit:'حبة'}];
+ map.set('الكاونتر¦زبادي صغير',{id:'counter-yogurt-sales-item',department:'الكاونتر',product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true,direct_sale:true,materials,manufacturing_recipe_materials:materials});
+ }
+ if(!department||department==='الخبز') {
+ const materials=[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'كيس'}];
+ map.set('الخبز¦خبز عيش',{id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true,direct_sale:true,materials,manufacturing_recipe_materials:materials});
  }
  // A quarter chicken with rice is one rice serving + one quarter chicken.
  // Each larger combination is the equivalent number of quarter meals.
  if(!department||department==='المضغوط'||isGrillDepartment(department)){
   const deriveMeals=(dept,chicken,rice,riceDepartment,chickenName)=>{
-   if(!chicken||!rice||!(Number(chicken.output_quantity)>0)||!(Number(rice.output_quantity)>0)||!(chicken.manufacturing_recipe_materials||chicken.materials||[]).length||!(rice.manufacturing_recipe_materials||rice.materials||[]).length)return;
+   if(!chicken?.source_form||!rice?.source_form||!(Number(chicken.output_quantity)>0)||!(Number(rice.output_quantity)>0)||!(chicken.manufacturing_recipe_materials||chicken.materials||[]).length||!(rice.manufacturing_recipe_materials||rice.materials||[]).length)return;
    for(const [label,f] of [['ربع',.25],['نصف',.5],['ثلاثة أرباع',.75],['كامل',1]]){
     const product_name=label+' '+chickenName+' مع رز',key=dept+'¦'+product_name;
-    const parts=[[chicken,f,dept],[rice,f*4,riceDepartment]];
-    const materials=parts.flatMap(([r,q,material_department])=>(r.manufacturing_recipe_materials||r.materials||[]).map(m=>({...m,material_department,standard_quantity:Number(m.standard_quantity)*q/Number(r.output_quantity)})));
-    map.set(key,{id:map.get(key)?.id||'derived-chicken-rice-'+dept+'-'+f,department:dept,product_name,output_quantity:1,output_unit:'وجبة',is_active:true,materials,manufacturing_recipe_materials:materials});
+    const direct=map.get(dept+'¦كامل '+chickenName+' مع رز');
+    const parts=direct?.source_form?[[direct,f,dept]]:[[chicken,f,dept],[rice,f*4,riceDepartment]];
+    const materials=parts.flatMap(([r,q,material_department])=>(r.manufacturing_recipe_materials||r.materials||[]).map(m=>({...m,material_department:m.material_department||material_department,standard_quantity:Number(m.standard_quantity)*q/Number(r.output_quantity)})));
+    map.set(key,{...(direct?.source_form?{source_form:direct.source_form,form_review:direct.form_review}:chicken.source_form&&rice.source_form?{source_form:chicken.source_form+' + '+rice.source_form,form_review:[...(chicken.form_review||[]),...(rice.form_review||[])]}:{}),id:map.get(key)?.id||'derived-chicken-rice-'+dept+'-'+f,department:dept,product_name,output_quantity:1,output_unit:'وجبة',is_active:true,materials,manufacturing_recipe_materials:materials});
    }
   };
   if(!department||department==='المضغوط')deriveMeals('المضغوط',map.get('المضغوط¦دجاج مضغوط'),map.get('المضغوط¦رز مضغوط'),'المضغوط','دجاج مضغوط');
@@ -170,10 +186,10 @@ export function correctedDepartmentRecipes(recipes=[],department='',includeManua
   const dept='المشكلات والملوخية';
   const base=map.get(dept+'¦مشكل'),green=[...map.values()].find(r=>r.department===dept&&['ملوخية','ملوخيه'].includes(r.product_name));
   const derive=(id,product_name,parts)=>{
-   if(parts.some(([r])=>!r||!(Number(r.output_quantity)>0)))return;
+   if(parts.some(([r])=>!r?.source_form||!(Number(r.output_quantity)>0)))return;
    const materials=parts.flatMap(([r,f])=>(r.manufacturing_recipe_materials||r.materials||[]).map(m=>({...m,standard_quantity:Number(m.standard_quantity)*f/Number(r.output_quantity)})));
    const key=dept+'¦'+product_name;
-   if(!map.has(key))map.set(key,{id:'derived-mix-'+id,department:dept,product_name,output_quantity:1,output_unit:'نفر',is_active:true,materials,manufacturing_recipe_materials:materials});
+   if(!map.get(key)?.source_form)map.set(key,{source_form:parts.map(([r])=>r.source_form).join(' + '),form_review:parts.flatMap(([r])=>r.form_review||[]),id:'derived-mix-'+id,department:dept,product_name,output_quantity:1,output_unit:'نفر',is_active:true,materials,manufacturing_recipe_materials:materials});
   };
   derive('oven','مشكل فرن',[[base,1]]);
   derive('oven-green','مشكل فرن مع ملوخية',[[base,.5],[green,.5]]);
@@ -183,33 +199,47 @@ export function correctedDepartmentRecipes(recipes=[],department='',includeManua
   // Physical sale counts for manual entry; POS continues to use normalized base units.
   const addPortions=(dept,product,parts)=>{
    const base=map.get(dept+'¦'+product),source=base?.manufacturing_recipe_materials||base?.materials||[];
-   if(!base||!(Number(base.output_quantity)>0)||!source.length)return;
+   if(!base?.source_form||!(Number(base.output_quantity)>0)||!source.length)return;
    for(const [label,unit,f] of parts){
     const product_name=label+' '+product,key=dept+'¦'+product_name;
     const materials=source.map(m=>({...m,standard_quantity:Number(m.standard_quantity)*f/Number(base.output_quantity)}));
-    if(chickenBaseProduct(dept)===product||!map.has(key))map.set(key,{id:'derived-manual-portion-'+key,department:dept,product_name,output_quantity:1,output_unit:unit,is_active:true,materials,manufacturing_recipe_materials:materials});
+    if(chickenBaseProduct(dept)===product||!map.get(key)?.source_form)map.set(key,{...(base.source_form?{source_form:base.source_form,form_review:base.form_review}:{}),id:'derived-manual-portion-'+key,department:dept,product_name,output_quantity:1,output_unit:unit,is_active:true,materials,manufacturing_recipe_materials:materials});
    }
   };
-  for(const [dept,product] of [['المضغوط','رز مضغوط'],['الرز الأبيض','رز أبيض']])if(!department||department===dept)addPortions(dept,product,[['نصف نفر','نصف نفر',.5]]);
+  for(const [dept,product] of [['المضغوط','رز مضغوط'],['الرز الأبيض','رز أبيض'],...['مشكل','مشكل فرن','ملوخية','مشكل عادي مع ملوخية','مشكل فرن مع ملوخية'].map(p=>['المشكلات والملوخية',p])])if(!department||department===dept)addPortions(dept,product,[['نصف نفر','نصف نفر',.5]]);
   for(const [dept,product] of [['المضغوط','دجاج مضغوط'],['الشوايه','دجاج شوايه']])if(!department||departmentReportName(department)===dept)addPortions(dept,product,[['ربع','ربع حبة',.25],['نصف','نصف حبة',.5],['ثلاثة أرباع','ثلاثة أرباع حبة',.75]]);
   if(!department||department==='الخبز'){
    const materials=[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'حبة'}];
-   map.set('الخبز¦حبة خبز عيش',{id:'derived-bread-piece-sale',department:'الخبز',product_name:'حبة خبز عيش',output_quantity:1,output_unit:'حبة',is_active:true,materials,manufacturing_recipe_materials:materials});
+   map.set('الخبز¦حبة خبز عيش',{id:'derived-bread-piece-sale',direct_sale:true,department:'الخبز',product_name:'حبة خبز عيش',output_quantity:1,output_unit:'حبة',is_active:true,materials,manufacturing_recipe_materials:materials});
   }
  }
- return [...map.values()];
+ return [...map.values()].map(applyServingContainerRule);
 }
 export function correctedIncomingMaterials(department,materials=[]){
- if(isHotDrinksDepartment(department))return hotDrinksItems.map(([item_name,unit])=>({item_name,unit}));
+ if(isHotDrinksDepartment(department))materials=materials.filter(m=>!['حليب ممتاز صغير'].includes(m.item_name));
  const map=new Map();
+ const owner=departmentReportName(department);
+ const sourceMaterials=formIncomingMaterials(owner),owned=new Set(sourceMaterials.map(m=>formKey(m.item_name)));
+ const foreign=new Set(modelRecipeCatalog.filter(r=>r.department===owner).flatMap(r=>r.materials.filter(m=>m.material_department&&m.material_department!==owner).map(m=>formKey(m.material_name))));
  for(const m of materials){
+  const mapped=canonicalFormMaterial(m.item_name,m.unit,1);
+  // Where source forms exist, use the approved material identity rather than legacy OCR/historical names.
+  // Preserve the separately agreed hot-drinks health cups and falafel takeaway containers.
+  const explicitlyAdded=(isHotDrinksDepartment(department)&&catalogKey(m.item_name)==='علب صحه')||(departmentReportName(department)==='الفلافل'&&catalogKey(m.item_name)==='صحون سفري شبس');
+  if(sourceMaterials.length&&!owned.has(formKey(mapped.name))&&!explicitlyAdded)continue;
+  if(sourceMaterials.length&&owned.has(formKey(mapped.name)))continue;
+  if(foreign.has(formKey(m.item_name))&&!owned.has(formKey(m.item_name)))continue;
   if(departmentReportName(department)==='البروست'&&catalogKey(m.item_name)==='خبز عيش')continue;
   if(departmentReportName(department)==='الشاورما'&&isArabicBread(m.item_name))continue;
   const c=canonicalGrillMaterial(department,m.item_name,m.unit);
   map.set(c.name,{item_name:c.name,unit:c.unit});
  }
+ for(const m of formIncomingMaterials(departmentReportName(department)))map.set(m.item_name,m);
+ if(isHotDrinksDepartment(department))map.set('علب صحه',{item_name:'علب صحه',unit:'علبة'});
+ if(departmentReportName(department)==='الفلافل')map.set('صحون سفري شبس',{item_name:'صحون سفري شبس',unit:'حبة'});
  if(departmentReportName(department)==='الطعميه')map.set('صحون سفري شبس',{item_name:'صحون سفري شبس',unit:'حبة'});
  if(department==='المقبلات')map.set('الجبن المالح',{item_name:'الجبن المالح',unit:'جرام'});
  if(isGrillDepartment(department))map.set('دجاج',{item_name:'دجاج',unit:'حبة'});
  return [...map.values()];
 }
+

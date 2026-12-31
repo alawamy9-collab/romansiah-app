@@ -1,3 +1,4 @@
+import {importedFormRecipes,importedFormRecipe,formIncomingMaterials,withoutLegacyStandard} from './manufacturing-form-catalog.js';
 // Approved restaurant standards per one sold unit. Bread is measured in loaves;
 // reports convert five loaves to one bag. Salted cheese is measured in grams.
 const clean=value=>String(value||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/\s+/g,' ').trim();
@@ -10,34 +11,14 @@ export function falafelProductKey(name){
  return key;
 }
 const materials=[['البيض','حبة'],['الخبز العربي','حبة'],['خبز عيش','رغيف'],['الجبن','حبة'],['الجبن المالح','جرام'],['الطعمية','حبة']];
-const standards=[
- ['فلافل ماكس','صحن',2,0,5,2,0,10],
- ['طعمية (حبة)','حبة',0,0,0,0,0,1],
- ['فلافل أبو 100','سندوتش',0,0,1,0,0,1],
- ['فلافل دبل','سندوتش',0,0,2,0,0,2],
- ['فلافل دبل مع البيض','سندوتش',1,0,2,0,0,2],
- ['فلافل دبل مع الجبن','سندوتش',0,0,2,1,0,2],
- ['فلافل دبل مع البيض والجبن','سندوتش',1,0,2,1,0,2],
- ['فلافل عربي','سندوتش',0,1,0,0,0,2],
- ['فلافل عربي مع البيض','سندوتش',1,1,0,0,0,2],
- ['فلافل عربي مع الجبن','سندوتش',0,1,0,1,0,2],
- ['فلافل عربي مع الجبن والبيض','سندوتش',1,1,0,1,0,2],
- ['فلافل مع البيض','سندوتش',1,0,1,0,0,1],
- ['فلافل مع الجبن','سندوتش',0,0,1,1,0,2],
- ['فلافل مع الجبن المالح','سندوتش',0,0,1,0,50,1],
- ['بيض بدون فلافل','سندوتش',1,0,1,0,0,0],
-];
 export const falafelStandardMaterials=materials.map(([item_name,unit])=>({item_name,unit}));
 export const falafelIncomingMaterials=[{item_name:'البيض',unit:'حبة'},{item_name:'الجبن',unit:'حبة'},{item_name:'الجبن المالح',unit:'جرام'},{item_name:'صحون سفري شبس',unit:'حبة'}];
-export const falafelStandards=standards.map(([product_name,output_unit,...quantities],i)=>{
- const rows=materials.map(([material_name,standard_unit],j)=>({material_name,standard_unit,standard_quantity:quantities[j]})).filter(x=>x.standard_quantity>0);
- return {id:'falafel-standard-'+i,department:'الفلافل',product_name,output_unit,output_quantity:1,is_active:true,materials:rows,manufacturing_recipe_materials:rows};
-});
-const approvedByKey=new Map(falafelStandards.map(s=>[falafelProductKey(s.product_name),s]));
-export const getFalafelStandard=sale=>isFalafelDepartment(sale?.department)?approvedByKey.get(falafelProductKey(sale.product_name)):undefined;
+export const falafelStandards=()=>importedFormRecipes.filter(r=>r.department==='الفلافل');
+export const getFalafelStandard=sale=>isFalafelDepartment(sale?.department)?falafelStandards().find(s=>falafelProductKey(s.product_name)===falafelProductKey(sale.product_name)):undefined;
 export function falafelRecipeCatalog(recipes=[]){
  const existing=new Map(recipes.filter(r=>isFalafelDepartment(r.department)).map(r=>[falafelProductKey(r.product_name),r]));
- return falafelStandards.map(s=>({...s,product_name:existing.get(falafelProductKey(s.product_name))?.product_name||s.product_name}));
+ const standards=falafelStandards(),approvedByKey=new Set(standards.map(s=>falafelProductKey(s.product_name)));
+ return [...standards,...[...existing.values()].filter(r=>!approvedByKey.has(falafelProductKey(r.product_name))).map(withoutLegacyStandard)];
 }
 export function canonicalFalafelMaterial(department,name,unit){
  if(!isFalafelDepartment(department))return {name,unit};
@@ -65,11 +46,10 @@ export const canonicalFalafelEgg=canonicalFalafelMaterial;
 
 // The approved production yield is shared by both reports. Convert the
 // number of taamiya pieces used in falafel sales to the two raw ingredients.
-export const TAAMIYA_YIELD_PIECES=110;
-export const TAAMIYA_YIELD_GRAMS=500;
 export function taamiyaRawRequirements(pieces){
- const quantity=Math.max(0,Number(pieces)||0)*TAAMIYA_YIELD_GRAMS/TAAMIYA_YIELD_PIECES;
- return ['دال','حمص'].map(material_name=>({material_name,standard_quantity:quantity,standard_unit:'جرام'}));
+ const count=Math.max(0,Number(pieces)||0);
+ const model=importedFormRecipe('الطعميه','طعمية');
+ return (model?.materials||[]).filter(m=>['دال','حمص'].includes(m.material_name)).sort((a,b)=>['دال','حمص'].indexOf(a.material_name)-['دال','حمص'].indexOf(b.material_name)).map(m=>({material_name:m.material_name,standard_quantity:count*m.standard_quantity,standard_unit:m.standard_unit}));
 }
 export function canonicalTaamiyaRawName(department,name){
  if(department!=='الطعميه')return name;
@@ -80,15 +60,18 @@ export const isTaamiyaProductionProduct=(department,product)=>department==='ال
 
 // Daily theoretical output uses the limiting raw material (both inputs are necessary).
 export function calculateTaamiyaBalance(rows){
- let dal=0,chickpeas=0,consumed=0;
+ let dal=0,chickpeas=0,consumed=0,expectedDal=0,expectedChickpeas=0,outputConsumption=false;
  for(const row of rows||[]){
   const name=clean(row.name);
   if(row.department==='الطعميه'&&row.unit==='جرام'){
-   if(['دال','الدال'].includes(name))dal+=Number(row.received)||0;
-   if(['حمص','الحمص'].includes(name))chickpeas+=Number(row.received)||0;
+   if(['دال','الدال'].includes(name)){dal+=Number(row.received)||0;expectedDal+=Number(row.expected)||0;}
+   if(['حمص','الحمص'].includes(name)){chickpeas+=Number(row.received)||0;expectedChickpeas+=Number(row.expected)||0;}
   }
-  if(isFalafelDepartment(row.department)&&name==='الطعمية'&&row.unit==='حبة')consumed+=Number(row.expected)||0;
+  if((isFalafelDepartment(row.department)||row.department==='الطعميه')&&isFalafelMaterial(name)&&row.unit==='حبة'){consumed+=Number(row.expected)||0;outputConsumption=true;}
  }
- const produced=Math.floor(Math.max(0,Math.min(dal,chickpeas))*TAAMIYA_YIELD_PIECES/TAAMIYA_YIELD_GRAMS+1e-9);
+ const requirements=taamiyaRawRequirements(1);const d=requirements.find(m=>m.material_name==='دال')?.standard_quantity,c=requirements.find(m=>m.material_name==='حمص')?.standard_quantity;
+ const produced=d>0&&c>0?Math.floor(Math.max(0,Math.min(dal/d,chickpeas/c))+1e-9):0;
+ if(!outputConsumption&&expectedDal>0&&expectedChickpeas>0&&d>0&&c>0)consumed=Math.min(expectedDal/d,expectedChickpeas/c);
  return {dal,chickpeas,produced,consumed,balance:produced-consumed};
 }
+
