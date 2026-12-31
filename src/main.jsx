@@ -2,7 +2,7 @@ import {findFuelSaleRecipe,isForbiddenFuelHalf} from './fuel-portions.js';
 import {useManufacturingReviewSync,FORM_REVIEW_CHANGED} from './manufacturing-review-sync.js';
 import {canonicalFormMaterial,importedFormRecipe,isFormRecipe,formKey} from './manufacturing-form-catalog.js';
 import ManufacturingFormReview from './manufacturing-form-review.jsx';
-import {buildPackagingSalesIndex,packagingForSale} from './sales-packaging.js';
+import {buildPackagingSalesIndex,modelMaterialConsumption} from './sales-packaging.js';
 // Android notification sound build trigger
 // Trigger rebuild for verified notification audio asset
 import React,{useEffect,useMemo,useState,useRef,useId}from'react';
@@ -1224,17 +1224,18 @@ function StocktakeReports({profile,isVisible=true}){
    };
    const standardRecipes=[...allRecipes.filter(r=>!r.batch&&!isFalafelDepartment(r.department)&&!isDirectBreadSale(r)),...falafelRecipeCatalog(dbRecipes),{department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',manufacturing_recipe_materials:[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'كيس'}]}];
    const pendingFormMaterials=[];
+   const packagingSalesIndex=buildPackagingSalesIndex(posResult.data||[]);
    const missingModels=new Map();
    const findFormSale=sale=>{
     const d=departmentReportName(sale.department);
     if(d==='المحروقات')return findFuelSaleRecipe(allRecipes,sale);
-    return importedFormRecipe(d,departmentProductName(d,sale.product_name))||allRecipes.find(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,sale.product_name))&&isFormRecipe(r));
+    return importedFormRecipe(d,departmentProductName(d,sale.product_name,sale.unit))||allRecipes.find(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,sale.product_name,sale.unit))&&isFormRecipe(r));
    };
    function addFormMaterials(recipe,sale,kind){
     if(Number(sale.quantity)>0)pendingFormMaterials.push(...(recipe.form_review||[]));
     for(const m of recipe.materials||recipe.manufacturing_recipe_materials||[]){
      const d=m.material_department||recipe.department;
-     const q=Number(sale.quantity)*Number(m.standard_quantity)/Number(recipe.output_quantity||1);
+     const q=modelMaterialConsumption(recipe,m,sale,kind==='expected'?packagingSalesIndex:undefined);
      if(isBreadMaterial(m.material_name)&&kind==='expected'&&!isBreadSale(sale))continue;
      // The bread balance owns the physical item; keep source breakdown for the bread-specific report.
      if(isBreadMaterial(m.material_name)&&d==='الخبز'&&recipe.department!=='الخبز')add(recipe.department,m.material_name,q,m.standard_unit,kind);

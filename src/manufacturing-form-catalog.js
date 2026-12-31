@@ -1,6 +1,7 @@
 import forms from './manufacturing-form-data.js';
 import {formKey} from './form-key.js';
 import {applyFuelEggRule} from './fuel-portions.js';
+import {applyServingContainerRule} from './serving-containers.js';
 
 // Source row tuple: printed name, printed quantity, printed unit, printed store,
 // canonical material, converted quantity, canonical unit, owner department,
@@ -74,7 +75,7 @@ function mergeMaterials(materials){
 function compile(form,department=form.department,product_name=form.product_name){
  const {materials,review}=expand(form);
  const merged=mergeMaterials(materials);
- return applyFuelEggRule({id:'form-standard-'+formKey(form.department)+'-'+formKey(form.product_name),department,product_name,output_quantity:1,output_unit:form.output_unit,is_active:true,source_form:form.file,form_review:review,materials:merged,manufacturing_recipe_materials:merged});
+ return applyServingContainerRule(applyFuelEggRule({id:'form-standard-'+formKey(form.department)+'-'+formKey(form.product_name),department,product_name,output_quantity:1,output_unit:form.output_unit,is_active:true,source_form:form.file,form_review:review,materials:merged,manufacturing_recipe_materials:merged}));
 }
 export let importedFormRecipes=[],modelProductionRecipes=[],modelRecipeCatalog=[],formReviewCount=0;
 let importedIndex=new Map(),appliedReviewSignature='';

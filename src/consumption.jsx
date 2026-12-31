@@ -1,3 +1,4 @@
+import {buildPackagingSalesIndex,modelMaterialConsumption} from './sales-packaging.js';
 import {findFuelSaleRecipe,isForbiddenFuelHalf} from './fuel-portions.js';
 import {canonicalFormMaterial,importedFormRecipe,isFormRecipe,formKey} from './manufacturing-form-catalog.js';
 import React,{useEffect,useMemo,useState} from 'react';
@@ -72,7 +73,7 @@ export default function Consumption({profile}){
  const missingModelSales=useMemo(()=>[...new Map(sales.filter(s=>s.source_kind!=='remaining'&&Number(s.quantity)>0&&!isTaamiyaProductionProduct(departmentReportName(s.department),s.product_name)).filter(s=>{
   const d=departmentReportName(s.department);if(d==='الخبز')return false;
   if(d==='المحروقات')return isForbiddenFuelHalf(s.product_name,s.unit)||!findFuelSaleRecipe(recipes,s);
-  return !importedFormRecipe(d,departmentProductName(d,s.product_name))&&!recipes.some(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,s.product_name))&&(isFormRecipe(r)||r.direct_sale));
+  return !importedFormRecipe(d,departmentProductName(d,s.product_name,s.unit))&&!recipes.some(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,s.product_name,s.unit))&&(isFormRecipe(r)||r.direct_sale));
  }).map(s=>[departmentReportName(s.department)+'¦'+s.product_name,{department:departmentReportName(s.department),name:s.product_name}])).values()],[sales,recipes]);
  const report=useMemo(()=>{
   const recipeMap=new Map(recipes.map(r=>[r.department+'¦'+normalize(r.product_name),r]));
@@ -105,13 +106,14 @@ export default function Consumption({profile}){
    return [d];
   }
   const pendingFormMaterials=[];
-  const findFormSale=s=>departmentReportName(s.department)==='المحروقات'?findFuelSaleRecipe(recipes,s):importedFormRecipe(departmentReportName(s.department),departmentProductName(departmentReportName(s.department),s.product_name))||recipes.find(r=>r.department===departmentReportName(s.department)&&isFormRecipe(r)&&formKey(r.product_name)===formKey(departmentProductName(r.department,s.product_name)));
+  const packagingSalesIndex=buildPackagingSalesIndex(posSales);
+  const findFormSale=s=>departmentReportName(s.department)==='المحروقات'?findFuelSaleRecipe(recipes,s):importedFormRecipe(departmentReportName(s.department),departmentProductName(departmentReportName(s.department),s.product_name,s.unit))||recipes.find(r=>r.department===departmentReportName(s.department)&&isFormRecipe(r)&&formKey(r.product_name)===formKey(departmentProductName(r.department,s.product_name,s.unit)));
   const fromModel=(recipe,s,kind)=>{
    if(Number(s.quantity)>0)pendingFormMaterials.push(...(recipe.form_review||[]));
    for(const m of recipe.materials||recipe.manufacturing_recipe_materials||[]){
     const d=m.material_department||recipe.department;
     if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&kind==='expected'&&s.source_kind!=='manual')continue;
-    add(d,m.material_name,Number(s.quantity)*Number(m.standard_quantity)/Number(recipe.output_quantity||1),m.standard_unit,kind);
+    add(d,m.material_name,modelMaterialConsumption(recipe,m,s,kind==='expected'?packagingSalesIndex:undefined),m.standard_unit,kind);
    }
   };
   sales.forEach(s=>{

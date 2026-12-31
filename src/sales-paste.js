@@ -1,6 +1,7 @@
 import {isBatchFormProduct} from './manufacturing-form-catalog.js';
 import {salesPortion} from './sales-portion.js';
 import {isForbiddenFuelHalf} from './fuel-portions.js';
+import {servingHalfBaseName} from './serving-containers.js';
 import {departmentReportName,departmentNames,departmentStorageName,departmentProductName,chickenPortionProduct,chickenBaseProduct,correctedDepartmentRecipes,isAddonsDepartment,isColdDrinksDepartment,flavorAddonSales,coldDrinksSales} from './manufacturing-departments.js';
 import {isFalafelDepartment,falafelRecipeCatalog,falafelProductKey} from './manufacturing-standards.js';
 
@@ -14,7 +15,8 @@ export function departmentSalesCatalog(department,recipes=[],includeManualPortio
  const rows=recipes.filter(r=>r.is_active!==false&&departmentNames(department).includes(r.department));
  const ready=isFalafelDepartment(department)?falafelRecipeCatalog(rows):department==='الخبز'?[{id:'bread-sales-item',department,product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',is_active:true}]:department==='الكاونتر'?[{id:'counter-yogurt-sales-item',department,product_name:'زبادي صغير',output_quantity:1,output_unit:'حبة',is_active:true}]:isAddonsDepartment(department)?flavorAddonSales:isColdDrinksDepartment(department)?coldDrinksSales:rows;
  const inputs=isGrillDepartmentForCatalog(department)?[...ready,...recipes.filter(r=>r.is_active!==false&&r.department==='الرز الأبيض')]:ready;
- const corrected=correctedDepartmentRecipes(inputs,department,includeManualPortions).filter(r=>departmentNames(department).includes(r.department)&&!isBatchFormProduct(r.department,r.product_name));
+ let corrected=correctedDepartmentRecipes(inputs,department,includeManualPortions).filter(r=>departmentNames(department).includes(r.department)&&!isBatchFormProduct(r.department,r.product_name));
+ if(!includeManualPortions)corrected=corrected.filter(r=>{const base=servingHalfBaseName(r.department,r.product_name,r.output_unit);return !base||!corrected.some(b=>b.source_form&&b.product_name===base&&b.output_unit==='نفر');});
  // POS must normalize to the whole-chicken recipe, never match an old independent fraction recipe.
  const base=chickenBaseProduct(department);
  return !includeManualPortions&&base&&corrected.some(r=>r.product_name===base)?corrected.filter(r=>{const p=chickenPortionProduct(department,r.product_name);return !p||p.factor===1;}):corrected;

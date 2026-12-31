@@ -1,3 +1,4 @@
+import {applyServingContainerRule,servingHalfProductName} from './serving-containers.js';
 import {fuelHalfProductName,fuelRecipeIdentity,deriveFuelHalfRecipe,applyFuelEggRule,isForbiddenFuelHalf} from './fuel-portions.js';
 import {mergeFormRecipes,formIncomingMaterials,importedFormRecipes,formKey,isBatchFormProduct,modelRecipeCatalog} from './manufacturing-form-catalog.js';
 // Stable display names and backwards-compatible stored department aliases.
@@ -96,6 +97,7 @@ export function chickenPortionProduct(department,name){
 }
 export function departmentProductName(department,name,unit){
  if(department==='المحروقات')return fuelHalfProductName(name,unit);
+ const halfServing=servingHalfProductName(department,name,unit);if(halfServing)return halfServing;
  const key=catalogKey(name);
  const chicken=chickenPortionProduct(department,name);if(chicken)return chicken.name;
  if(isHotDrinksDepartment(department))return hotNames.find(x=>hotKey(x)===hotKey(name))||name;
@@ -204,14 +206,14 @@ export function correctedDepartmentRecipes(recipes=[],department='',includeManua
     if(chickenBaseProduct(dept)===product||!map.get(key)?.source_form)map.set(key,{...(base.source_form?{source_form:base.source_form,form_review:base.form_review}:{}),id:'derived-manual-portion-'+key,department:dept,product_name,output_quantity:1,output_unit:unit,is_active:true,materials,manufacturing_recipe_materials:materials});
    }
   };
-  for(const [dept,product] of [['المضغوط','رز مضغوط'],['الرز الأبيض','رز أبيض']])if(!department||department===dept)addPortions(dept,product,[['نصف نفر','نصف نفر',.5]]);
+  for(const [dept,product] of [['المضغوط','رز مضغوط'],['الرز الأبيض','رز أبيض'],...['مشكل','مشكل فرن','ملوخية','مشكل عادي مع ملوخية','مشكل فرن مع ملوخية'].map(p=>['المشكلات والملوخية',p])])if(!department||department===dept)addPortions(dept,product,[['نصف نفر','نصف نفر',.5]]);
   for(const [dept,product] of [['المضغوط','دجاج مضغوط'],['الشوايه','دجاج شوايه']])if(!department||departmentReportName(department)===dept)addPortions(dept,product,[['ربع','ربع حبة',.25],['نصف','نصف حبة',.5],['ثلاثة أرباع','ثلاثة أرباع حبة',.75]]);
   if(!department||department==='الخبز'){
    const materials=[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'حبة'}];
    map.set('الخبز¦حبة خبز عيش',{id:'derived-bread-piece-sale',direct_sale:true,department:'الخبز',product_name:'حبة خبز عيش',output_quantity:1,output_unit:'حبة',is_active:true,materials,manufacturing_recipe_materials:materials});
   }
  }
- return [...map.values()];
+ return [...map.values()].map(applyServingContainerRule);
 }
 export function correctedIncomingMaterials(department,materials=[]){
  if(isHotDrinksDepartment(department))materials=materials.filter(m=>!['حليب ممتاز صغير'].includes(m.item_name));
