@@ -2310,3 +2310,6 @@ tr:nth-child(even) td{background:#fbfdfb}
 .pending-images{display:flex;flex-wrap:wrap;gap:10px}
 .pending-images img{max-width:100%;max-height:240px;object-fit:contain}
 @media(max-width:650px){.dashboard-welcome:has(.welcome-team){padding-top:60px}.welcome-team{top:10px;right:12px}.dashboard-kpi-stack{padding:0 5px 6px}.dashboard-kpi-stack>.dashboard-kpi{padding:8px 2px;min-height:76px}.dashboard-kpi-stack .pending-counter{font-size:10px;padding:6px;min-height:36px}.pending-group .record{flex-wrap:wrap}.pending-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Welcome notifications must be pinned to the viewport, not the app card. */
+.romansiah-greeting-top{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);height:auto;max-height:30vh;overflow:auto;display:block;text-align:center;white-space:normal;pointer-events:none;direction:rtl;background:linear-gradient(110deg,#174b35,#2a7655);color:#fff;border:1px solid #80ba94;border-radius:14px;padding:12px 18px;font-size:14px;font-weight:900;line-height:1.5;box-shadow:0 6px 24px #102d2233}

@@ -24,7 +24,7 @@ export function warehouseMaterial(name,unit,quantity){
  const n=clean(name),u=clean(unit).toLowerCase(),q=Number(quantity)||0;
  const isPiece=['حبه','حبات','عدد','قطعه'].includes(u);
  const kilos=['كيلو','كيلوجرام','كجم','كغ','kg'].includes(u),grams=['جرام','غرام','جم','غ','g'].includes(u);
- if(['دجاج','الدجاج','حبه دجاج','دجاج حبه'].includes(n)&&isPiece)return {key:'chicken',quantity:q};
+ if(['دجاج','الدجاج','حبه دجاج','دجاج حبه','دجاج حجم 1100 جرام'].includes(n)&&isPiece)return {key:'chicken',quantity:q};
  if(!kilos&&!grams)return null;
  const factor=kilos?1000:1;
  if(['صدور دجاج','صدور الدجاج','صدر دجاج','صدر الدجاج'].includes(n))return {key:'breasts',quantity:q*factor};

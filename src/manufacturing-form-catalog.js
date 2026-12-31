@@ -1,5 +1,6 @@
 import forms from './manufacturing-form-data.js';
 import {formKey} from './form-key.js';
+import {modelMaterialIdentity,modelMaterialKey,modelMaterialName} from './model-material-identity.js';
 import {applyFuelEggRule} from './fuel-portions.js';
 import {applyServingContainerRule} from './serving-containers.js';
 
@@ -16,11 +17,12 @@ const materialAliases=new Map();
 const aliasKey=name=>formKey(name).replace(/[^\p{L}\p{N}]/gu,'');
 function rebuildAliases(){
  materialAliases.clear();
-for(const f of manufacturingForms)for(const r of f.rows)if(r[8]&&r[10]==='raw')materialAliases.set(aliasKey(r[0]),r[4]);
+for(const f of manufacturingForms)for(const r of f.rows)if(r[8]&&r[10]==='raw')materialAliases.set(aliasKey(r[0]),modelMaterialKey(r[7],r[4],r[8]));
 for(const [name,canonical] of [['دجاج حجم 1100 جرام','دجاج'],['الدجاج','دجاج'],['دال اصفر','دال'],['حمص استرالي','حمص'],['خبز عربي','الخبز العربي'],['الخبز العيش','خبز عيش'],['جبنة سالم 1*24*24','الجبن'],['حليب ممتاز صغير','حليب الممتاز علب صغير 48*170 جرام'],['حليب الممتاز علب صغير 48*170 جرام','حليب الممتاز علب صغير 48*170 جرام'],['قلاصات سفري عادي','قلاصات عادي سفري'],['قلاصات كرتوني سفري','قلاصات سفري كرتوني'],['سكر السعيد 25 كيلوا','سكر'],['شاهي الكبوس كبير 20*500 جرام','شاي'],['تونه صغير','تونه راقي صغير 48*100 جرام'],['تونه كبير','تونه الراقي فاخر كبير 160جرام'],['غاز','الغاز']])materialAliases.set(aliasKey(name),canonical);
 }
-export function canonicalFormMaterial(name,unit,quantity){
- const n=materialAliases.get(aliasKey(name))||name;
+export function canonicalFormMaterial(name,unit,quantity,department='',code=''){
+ const resolved=modelMaterialKey(department,name,code);
+ const n=materialAliases.get(aliasKey(resolved))||resolved;
  const u=formKey(unit);let amount=Number(quantity)||0;
  if(n==='حليب الممتاز علب صغير 48*170 جرام'&&u==='علبه')return {name:n,unit:'جرام',quantity:amount*170};
  if(n==='تونه راقي صغير 48*100 جرام'&&u==='حبه')return {name:n,unit:'جرام',quantity:amount*100};
@@ -49,7 +51,7 @@ function expand(form,factor=1,ancestors=new Set()){
  if(!form.output_quantity){return {materials,review:[{name:form.product_name,reason:'الناتج غير محدد'}]};}
  const scale=factor/form.output_quantity;
  for(const r of form.rows){
-  const [printedName,printedQuantity,printedUnit,,name,quantity,unit,department,code,,kind,total]=r;const reason=effectiveFormRowReason(r);
+  const [printedName,printedQuantity,printedUnit,,sourceName,quantity,unit,department,code,,kind,total]=r;const name=kind==='raw'?modelMaterialKey(department,sourceName,code):sourceName;const reason=effectiveFormRowReason(r);
   if(reason||!(quantity>0)){
    if(reason)review.push({name:printedName,quantity:printedQuantity,unit:printedUnit,reason,department});
    continue;
@@ -63,7 +65,7 @@ function expand(form,factor=1,ancestors=new Set()){
    if(child.batch){materials.push({material_name:child.product_name,standard_quantity:quantity*scale,standard_unit:child.output_unit,material_department:department,inventory_item_code:null,manufactured_output:true});continue;}
    const nested=expand(child,quantity*scale,past);materials.push(...nested.materials);review.push(...nested.review);continue;
   }
-  materials.push({material_name:name,standard_quantity:quantity*scale,standard_unit:unit,material_department:department,inventory_item_code:code});
+  materials.push({material_name:name,standard_quantity:quantity*scale,standard_unit:unit,material_department:department,inventory_item_code:code,catalog_name:kind==='raw'?modelMaterialName(department,sourceName,code):name});
  }
  return {materials,review};
 }
@@ -164,9 +166,9 @@ export function formIncomingMaterials(department){
  for(const f of unique)for(const r of f.rows){
   if(r[7]!==department||r[10]!=='raw'||!r[8])continue;
   const issue=effectiveFormRowReason(r);if(issue&&issue!=='كمية صفرية'&&issue!=='كمية صفرية مطبوعة')continue;
-  const {name,unit}=canonicalFormMaterial(r[4],r[6],r[5]);
-  if(name==='خبز عيش'){map.set(name,{item_name:name,unit:'كيس',printed_name:r[0]});continue;}
-  if(!map.has(name))map.set(name,{item_name:name,unit,printed_name:r[0]});
+  const {name,unit}=canonicalFormMaterial(r[4],r[6],r[5],department,r[8]);
+  if(name==='خبز عيش'){map.set(name,{item_name:name,unit:'كيس',printed_name:r[0],catalog_name:modelMaterialName(department,r[4],r[8]),inventory_item_code:r[8]});continue;}
+  if(!map.has(name))map.set(name,{item_name:name,unit,printed_name:r[0],catalog_name:modelMaterialName(department,r[4],r[8]),inventory_item_code:r[8]});
  }
  return [...map.values()];
 }

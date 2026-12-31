@@ -25,7 +25,7 @@ export const reviewBlendTemplates=[
 ];
 export const blankReviewMaterial=department=>['',null,'','', '',null,'',department,null,'مادة غير مؤكدة','raw',null,null];
 export function selectReviewItem(row,item){
- const next=[...row];next[4]=String(row[8])===String(item.item_code)&&row[4]?row[4]:item.name;next[6]=catalogUnit(item);next[8]=String(item.item_code);next[9]='راجع كمية المادة ووحدتها ثم أكدها';next[10]='raw';return next;
+ const next=[...row];next[4]=item.name;next[6]=catalogUnit(item);next[8]=String(item.item_code);next[9]='راجع كمية المادة ووحدتها ثم أكدها';next[10]='raw';return next;
 }
 export function confirmReviewMaterial(row,items,available){
  const next=[...row],quantity=reviewNumber(row[5]);
@@ -48,7 +48,7 @@ export function confirmReviewMaterial(row,items,available){
     else if(u==='جرام'&&b==='كيلو')next[5]=quantity/1000;
     else return {error:'الوحدة لا تطابق دليل المواد؛ اختر '+base+' أو وحدة كبرى ذات معامل تحويل'};
    }
-   next[6]=base;next[4]=row[4]||item.name;next[8]=String(item.item_code);
+   next[6]=base;next[4]=item.name;next[8]=String(item.item_code);
   }
  }
  if(typeof next[5]!=='number'||next[5]===row[5])next[5]=quantity;

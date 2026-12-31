@@ -3,6 +3,7 @@ import React,{useEffect,useRef,useState,useMemo} from 'react';
 import {Boxes,ClipboardList,Plus,Camera,Upload,RefreshCw,Save,Check,Trash2,Pencil,FileSpreadsheet,Copy,Eye,RotateCw,Search} from 'lucide-react';
 import {supabase} from './supabase';
 import {departmentReportName,departmentStorageName,correctedIncomingMaterials} from './manufacturing-departments';
+import {modelMaterialIdentity,modelMaterialKey,modelMaterialName} from './model-material-identity.js';
 import {falafelIncomingMaterials} from './manufacturing-standards';
 import ManufacturingPeriodFilter from './manufacturing-period-filter';
 import {makeManufacturingPeriod,manufacturingPeriodBounds,fetchManufacturingPeriodRows,manufacturingToday} from './manufacturing-period';
@@ -26,7 +27,7 @@ function collectMaterials(recipes,history){
  byDept.set('الفلافل',[...(byDept.get('الفلافل')||[]),...falafelIncomingMaterials]);
  byDept.set('الخبز',[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]);
  byDept.set('الكاونتر',[...(byDept.get('الكاونتر')||[]),...['صحون سفري','علب سحاوق','علب ملوخيه','زبادي صغير'].map(item_name=>({item_name,unit:item_name.includes('علب')?'علبة':'حبة'}))]);
- return WAREHOUSE_DEPARTMENTS.flatMap(department=>correctedIncomingMaterials(department,byDept.get(department)||[]).map(m=>({department:departmentStorageName(department),material_name:m.item_name,unit:m.unit,printed_name:m.printed_name||m.item_name}))).filter(m=>m.material_name&&m.unit);
+ return WAREHOUSE_DEPARTMENTS.flatMap(department=>correctedIncomingMaterials(department,byDept.get(department)||[]).map(m=>({department:departmentStorageName(department),material_name:m.catalog_name||modelMaterialName(department,m.item_name,m.inventory_item_code),internal_name:m.item_name,inventory_item_code:m.inventory_item_code||modelMaterialIdentity(department,m.item_name)?.code,unit:m.unit,printed_name:m.printed_name||m.item_name}))).filter(m=>m.material_name&&m.unit);
 }
 function WarehouseItemSearch({line,index,items,chosen,suggestions,department,learned,disabled,onSelect}){
  const [open,Open]=useState(false),[query,Query]=useState(''),[active,Active]=useState(-1);
@@ -122,7 +123,8 @@ export default function WarehouseManagement({profile,isVisible}){
  const groups=[...new Set(items.map(i=>i.category).filter(Boolean))].sort();
  const visibleItems=items.filter(i=>(!search||[i.name,i.item_code,i.barcode,...(i.warehouse_aliases||[])].some(v=>warehouseKey(v).includes(warehouseKey(search))))&&(!groupFilter||i.category===groupFilter)&&(!deptFilter||i.warehouse_links?.some(l=>l.department===deptFilter)));
  const visibleOrders=orders.filter(o=>(allowed||o.created_by===profile.id)&&(!userFilter||o.created_by===userFilter)&&(!deptFilter||normDept(o.department)===deptFilter)&&(statusFilter==='all'||o.status===statusFilter)&&(!search||[o.document_number,o.reference_number,o.creator_name,o.department,...o.lines.map(l=>l.catalog_name||l.read_name)].some(v=>warehouseKey(v).includes(warehouseKey(search)))));
- const missing=materials.filter(m=>!items.some(i=>i.warehouse_links?.some(l=>l.department===m.department&&warehouseKey(l.material_name)===warehouseKey(m.material_name))));
+ const matchMaterial=(m,i)=>i.is_active!==false&&i.warehouse_links?.some(l=>l.department===m.department&&(m.inventory_item_code?String(i.item_code)===String(m.inventory_item_code):warehouseKey(modelMaterialKey(m.department,l.material_name))===warehouseKey(modelMaterialKey(m.department,m.material_name))));
+ const missing=materials.filter(m=>!items.some(i=>matchMaterial(m,i)));
  function go(t){Tab(t);SearchText('');DeptFilter('');GroupFilter('');ErrorText('');Notice('');ItemDraft(null);Order(null)}
  function beginItem(i=null,link=null){
   pendingLink.current=null;
@@ -177,7 +179,7 @@ export default function WarehouseManagement({profile,isVisible}){
   if(!allowed)return;
   const updates=new Map();
   for(const m of missing){
-   const exact=items.filter(i=>i.is_active!==false&&warehouseKey(i.name)===warehouseKey(m.material_name)&&convertUnit(issueUnit(i),m.unit,i)!==null);
+   const exact=items.filter(i=>i.is_active!==false&&(m.inventory_item_code?String(i.item_code)===String(m.inventory_item_code):warehouseKey(i.name)===warehouseKey(m.material_name))&&convertUnit(issueUnit(i),m.unit,i)!==null);
    if(exact.length!==1)continue;
    const i=exact[0],links=updates.get(i.id)||[...(i.warehouse_links||[])];
    if(links.some(l=>l.department===m.department))continue;
@@ -205,12 +207,12 @@ export default function WarehouseManagement({profile,isVisible}){
   const linked=items.filter(i=>i.is_active!==false&&i.warehouse_links?.some(l=>l.department===department));
   const seen=new Set();
   const rows=materials.filter(m=>m.department===department).map(m=>{
-   const item=linked.find(i=>i.warehouse_links?.some(l=>l.department===department&&warehouseKey(l.material_name)===warehouseKey(m.material_name)));
-   if(!item)return {...newLine(),read_name:m.printed_name||m.material_name,unit:m.unit};
-   seen.add(item.id);const line=chooseWarehouseItem({...newLine(),read_name:m.printed_name||m.material_name,unit:issueUnit(item)},item);
+   const item=linked.find(i=>matchMaterial(m,i));
+   if(!item)return {...newLine(),read_name:m.material_name,unit:m.unit};
+   seen.add(item.id);const line=chooseWarehouseItem({...newLine(),read_name:m.material_name,unit:issueUnit(item)},item);
    return {...line,confirmed:checkIssueLine(line,items,department).factor>0};
   });
-  return [...rows,...linked.filter(i=>!seen.has(i.id)).map(i=>{
+  return [...rows,...linked.filter(i=>!seen.has(i.id)&&!materials.some(m=>m.department===department&&m.inventory_item_code&&linked.some(j=>matchMaterial(m,j))&&i.warehouse_links?.some(l=>l.department===department&&modelMaterialKey(department,l.material_name)===modelMaterialKey(department,m.material_name,m.inventory_item_code)))).map(i=>{
    const link=i.warehouse_links.find(l=>l.department===department);
    const line=chooseWarehouseItem({...newLine(),read_name:link.material_name||i.name,unit:issueUnit(i)},i);
    return {...line,confirmed:checkIssueLine(line,items,department).factor>0};

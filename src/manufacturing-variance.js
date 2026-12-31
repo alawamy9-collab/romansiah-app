@@ -35,7 +35,7 @@ export function summarizeManufacturingVariance(rows){
   // Never combine raw quantities with different units.
   group.count++;
   const quantity=group===matched?Number(row.expected??row.received??row.issued??0):n;
-  group.items.push({name:String(row.name||row.material_name||'—'),department:String(row.department||''),unit,quantity});
+  group.items.push({name:String(row.displayName||row.name||row.material_name||'—'),department:String(row.department||''),unit,quantity});
   group.quantities.set(unit,(group.quantities.get(unit)||0)+quantity);
  }
  const finish=group=>({count:group.count,items:group.items,quantities:[...group.quantities].map(([unit,quantity])=>({unit,quantity})).sort((a,b)=>a.unit.localeCompare(b.unit,'ar'))});
