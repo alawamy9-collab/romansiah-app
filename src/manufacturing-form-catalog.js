@@ -69,10 +69,14 @@ function compile(form,department=form.department,product_name=form.product_name)
  return {id:'form-standard-'+formKey(form.department)+'-'+formKey(form.product_name),department,product_name,output_quantity:1,output_unit:form.output_unit,is_active:true,source_form:form.file,form_review:review,materials:merged,manufacturing_recipe_materials:merged};
 }
 export const importedFormRecipes=unique.filter(f=>!f.batch).map(f=>compile(f));
+// Production models with a known yield are normalized per output unit just like sales models.
+export const modelProductionRecipes=unique.filter(f=>f.batch&&f.output_quantity>0).map(f=>({...compile(f),batch:true}));
+export const isBatchFormProduct=(department,product)=>unique.some(f=>f.batch&&key(f.department,f.product_name)===key(department,product)&&formKey(product)!=='طعميه');
 // Taamiya is a finished intermediate; a customer sale is a single downstream piece.
 const taamiya=index.get(key('الطعميه','طعمية'));
 if(taamiya)importedFormRecipes.push(compile(taamiya,'الفلافل','طعمية (حبة)'));
-const importedIndex=new Map(importedFormRecipes.map(r=>[key(r.department,r.product_name),r]));
+export const modelRecipeCatalog=[...importedFormRecipes,...modelProductionRecipes];
+const importedIndex=new Map(modelRecipeCatalog.map(r=>[key(r.department,r.product_name),r]));
 function aliasProduct(dept,name){
  let n=formKey(name);
  if(dept==='المشكلات والملوخية'){
@@ -92,13 +96,17 @@ function aliasProduct(dept,name){
 export function importedFormRecipe(department,product){
  return importedIndex.get(key(department,aliasProduct(department,product)));
 }
+// Keep unmatched product names available for sale, but never keep their old ingredients.
+export function withoutLegacyStandard(r){
+ if(r.source_form)return r;
+ return {...r,output_quantity:1,materials:[],manufacturing_recipe_materials:[],missing_model:true};
+}
 export function mergeFormRecipes(recipes,department=''){
- const result=new Map(recipes.map(r=>[key(r.department,r.product_name),r]));
- for(const r of importedFormRecipes){
-  // Add rice to grill catalog as required for derived rice meals.
+ const result=new Map(recipes.map(r=>[key(r.department,r.product_name),withoutLegacyStandard(r)]));
+ for(const r of modelRecipeCatalog){
   if(department&&r.department!==department&&!(department==='الشوايه'&&r.department==='الرز الأبيض'))continue;
   const k=key(r.department,r.product_name);const old=result.get(k);
-  result.set(k,{...old,...r,product_name:old?.product_name||r.product_name,id:old?.id||r.id});
+  result.set(k,{...old,...r,id:old?.id||r.id,product_name:r.product_name==='شاورما عربي ابو 500'?'شاورما عربي أبو 500':r.product_name,missing_model:false});
  }
  return [...result.values()];
 }

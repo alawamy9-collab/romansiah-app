@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {manufacturingForms,importedFormRecipes,importedFormRecipe,formIncomingMaterials,canonicalFormMaterial} from '../src/manufacturing-form-catalog.js';
+import {manufacturingForms,importedFormRecipes,importedFormRecipe,formIncomingMaterials,canonicalFormMaterial,modelRecipeCatalog} from '../src/manufacturing-form-catalog.js';
 import {correctedDepartmentRecipes} from '../src/manufacturing-departments.js';
 import {calculateTaamiyaBalance} from '../src/manufacturing-standards.js';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
@@ -51,4 +51,15 @@ test('seven approved catalog units reconcile model quantities without guessing c
  assert.deepEqual(canonicalFormMaterial('شطه جلوريا دبات 4*5 لتر','دبه',1),{name:'شطه جلوريا دبات 4*5 لتر',unit:'لتر',quantity:5});
  assert.deepEqual(canonicalFormMaterial('كاتشب جالوريا دبات 4*5 كيلوا','دبه',1),{name:'كاتشب جالوريا دبات 4*5 كيلوا',unit:'جرام',quantity:5000});
  assert.deepEqual(canonicalFormMaterial('تونه الراقي فاخر كبير 160جرام','جرام',160),{name:'تونه الراقي فاخر كبير 160جرام',unit:'حبة',quantity:1});
+});
+
+test('old standards never return for products without source models; known standards are always replaced',()=>{
+ const old=[{id:'old-1',department:'المحروقات',product_name:'مثلوث',output_quantity:1,output_unit:'نفر',materials:[{material_name:'بيض',standard_quantity:99,standard_unit:'حبة'}]},{id:'old-2',department:'المشروبات الساخنة',product_name:'شاي حليب',output_quantity:1,output_unit:'كوب',manufacturing_recipe_materials:[{material_name:'سكر',standard_quantity:30,standard_unit:'جرام'}]}];
+ const catalog=correctedDepartmentRecipes(old,'',true);
+ const unsupported=catalog.find(r=>r.product_name==='مثلوث');assert.equal(unsupported.missing_model,true);assert.deepEqual(unsupported.materials,[]);assert.deepEqual(unsupported.manufacturing_recipe_materials,[]);
+ const tea=catalog.find(r=>r.product_name==='شاي حليب');assert.equal(tea.source_form,'شاي حليب.pdf');assert.equal(quantity(tea,'سكر'),5);
+ assert.ok(catalog.filter(r=>r.materials?.length&&!r.direct_sale).every(r=>r.source_form));
+ assert.equal(modelRecipeCatalog.length,75);
+ assert.equal(modelRecipeCatalog.filter(r=>r.batch).length,4);
+ assert.equal(quantity(importedFormRecipe('الشوايه','دجاج شوايه'),'الغاز'),.2);
 });

@@ -125,7 +125,8 @@ test('department actual use reconciles opening plus new issues minus closing, in
 test('falafel sold pieces convert to raw dal and chickpeas at the approved yield',()=>{
  const sale=(product_name,quantity)=>({department:'الفلافل',product_name,quantity,source_kind:'manual'});
  const sales=[sale('طعمية (حبة)',10),sale('فلافل  دبل',20),sale('فلافل ماكس',6),sale('بيض بدون فلافل',7)];
- const raw=(name)=>sales.reduce((total,row)=>total+(getFalafelStandard(row).materials.find(m=>m.material_name===name)?.standard_quantity||0)*row.quantity,0);
+ const raw=(name)=>sales.reduce((total,row)=>total+(getFalafelStandard(row)?.materials.find(m=>m.material_name===name)?.standard_quantity||0)*row.quantity,0);
+ assert.equal(getFalafelStandard(sale('بيض بدون فلافل',7)),undefined);
  const pieces=raw('دال')/3.5;
  assert.equal(pieces,140);
  assert.equal(raw('حمص'),910);
