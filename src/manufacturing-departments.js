@@ -1,4 +1,4 @@
-import {fuelHalfProductName,fuelRecipeIdentity,deriveFuelHalfRecipe} from './fuel-portions.js';
+import {fuelHalfProductName,fuelRecipeIdentity,deriveFuelHalfRecipe,applyFuelEggRule,isForbiddenFuelHalf} from './fuel-portions.js';
 import {mergeFormRecipes,formIncomingMaterials,importedFormRecipes,formKey,isBatchFormProduct,modelRecipeCatalog} from './manufacturing-form-catalog.js';
 // Stable display names and backwards-compatible stored department aliases.
 export const ADDONS_DEPARTMENT='الإضافات والنكهات';
@@ -133,12 +133,13 @@ export function correctedDepartmentRecipes(recipes=[],department='',includeManua
  const mergedForms=mergeFormRecipes([...map.values()],departmentReportName(department));map.clear();
  for(const r of mergedForms){
   const name=departmentProductName(r.department,r.product_name,r.output_unit);
+  if(r.department==='المحروقات'&&isForbiddenFuelHalf(name,r.output_unit))continue;
   const key=departmentReportName(r.department)+'¦'+catalogKey(name);
   const old=map.get(key);
-  if(!old?.source_form||r.source_form)map.set(key,name===r.product_name?r:{...r,product_name:name});
+  if(!old?.source_form||r.source_form)map.set(key,applyFuelEggRule(name===r.product_name?r:{...r,product_name:name}));
  }
  // Half portions for fuel sales must remain separate physical sale counts:
- // the egg and serving container are not multiplied by the half-portion factor.
+ // egg and serving packaging stay whole for each sold portion.
  if(!department||department==='المحروقات'){
   const fuel=[...map.values()].filter(r=>r.department==='المحروقات');
   const existing=new Map(fuel.map(r=>[fuelRecipeIdentity(r),r]));

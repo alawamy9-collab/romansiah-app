@@ -1,11 +1,13 @@
 import forms from './manufacturing-form-data.js';
+import {formKey} from './form-key.js';
+import {applyFuelEggRule} from './fuel-portions.js';
 
 // Source row tuple: printed name, printed quantity, printed unit, printed store,
 // canonical material, converted quantity, canonical unit, owner department,
 // inventory item code, review reason, row kind, printed total, printed unit price.
 export const baseManufacturingForms=forms;
 export let manufacturingForms=forms;
-export const formKey=value=>String(value??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').trim();
+export {formKey} from './form-key.js';
 const key=(department,product)=>formKey(department)+'¦'+formKey(product);
 let unique=[],index=new Map();
 let producedNames=new Set(),productionInputs=new Set(),directInputs=new Set();
@@ -72,7 +74,7 @@ function mergeMaterials(materials){
 function compile(form,department=form.department,product_name=form.product_name){
  const {materials,review}=expand(form);
  const merged=mergeMaterials(materials);
- return {id:'form-standard-'+formKey(form.department)+'-'+formKey(form.product_name),department,product_name,output_quantity:1,output_unit:form.output_unit,is_active:true,source_form:form.file,form_review:review,materials:merged,manufacturing_recipe_materials:merged};
+ return applyFuelEggRule({id:'form-standard-'+formKey(form.department)+'-'+formKey(form.product_name),department,product_name,output_quantity:1,output_unit:form.output_unit,is_active:true,source_form:form.file,form_review:review,materials:merged,manufacturing_recipe_materials:merged});
 }
 export let importedFormRecipes=[],modelProductionRecipes=[],modelRecipeCatalog=[],formReviewCount=0;
 let importedIndex=new Map(),appliedReviewSignature='';

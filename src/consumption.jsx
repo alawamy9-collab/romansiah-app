@@ -1,4 +1,4 @@
-import {findFuelSaleRecipe} from './fuel-portions.js';
+import {findFuelSaleRecipe,isForbiddenFuelHalf} from './fuel-portions.js';
 import {canonicalFormMaterial,importedFormRecipe,isFormRecipe,formKey} from './manufacturing-form-catalog.js';
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
@@ -71,7 +71,7 @@ export default function Consumption({profile}){
 
  const missingModelSales=useMemo(()=>[...new Map(sales.filter(s=>s.source_kind!=='remaining'&&Number(s.quantity)>0&&!isTaamiyaProductionProduct(departmentReportName(s.department),s.product_name)).filter(s=>{
   const d=departmentReportName(s.department);if(d==='الخبز')return false;
-  if(d==='المحروقات'&&findFuelSaleRecipe(recipes,s))return false;
+  if(d==='المحروقات')return isForbiddenFuelHalf(s.product_name,s.unit)||!findFuelSaleRecipe(recipes,s);
   return !importedFormRecipe(d,departmentProductName(d,s.product_name))&&!recipes.some(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,s.product_name))&&(isFormRecipe(r)||r.direct_sale));
  }).map(s=>[departmentReportName(s.department)+'¦'+s.product_name,{department:departmentReportName(s.department),name:s.product_name}])).values()],[sales,recipes]);
  const report=useMemo(()=>{
@@ -119,6 +119,7 @@ export default function Consumption({profile}){
    if(s.source_kind==='remaining')return;
    if(isTaamiyaProductionProduct(dept,s.product_name))return;
    if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept)||dept==='المقبلات')&&s.source_kind!=='manual')return;
+   if(dept==='المحروقات'&&isForbiddenFuelHalf(s.product_name,s.unit))return;
    const imported=findFormSale(s);if(imported){if(!imported.batch)fromModel(imported,s,'expected');return;}
    if(dept==='الخبز'&&['خبز عيش','حبة خبز عيش','حبه خبز عيش','كيس خبز عيش'].includes(departmentProductName(dept,s.product_name))){if(s.source_kind==='manual')add(dept,'خبز عيش',s.quantity,s.unit||'كيس','expected');return;}
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
@@ -135,6 +136,7 @@ export default function Consumption({profile}){
    const dept=departmentReportName(m.source_department);
    if(m.item_kind==='raw'){add(dept,m.item_name,m.quantity,m.unit,'documented');continue}
    const sale={department:dept,product_name:m.item_name,quantity:m.quantity,unit:m.unit};
+   if(dept==='المحروقات'&&isForbiddenFuelHalf(sale.product_name,sale.unit))continue;
    const imported=findFormSale(sale);if(imported&&formKey(imported.output_unit)===formKey(m.unit)){if(imported.batch)add(imported.department,imported.product_name,m.quantity,m.unit,'documented');else fromModel(imported,sale,'documented');continue;}
    const r=isFalafelDepartment(dept)?getFalafelStandard(sale):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,m.item_name)));
    if(!r||normalize(r.output_unit).replace(/ة/g,'ه')!==normalize(m.unit).replace(/ة/g,'ه'))continue;

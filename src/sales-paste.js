@@ -1,5 +1,6 @@
 import {isBatchFormProduct} from './manufacturing-form-catalog.js';
 import {salesPortion} from './sales-portion.js';
+import {isForbiddenFuelHalf} from './fuel-portions.js';
 import {departmentReportName,departmentNames,departmentStorageName,departmentProductName,chickenPortionProduct,chickenBaseProduct,correctedDepartmentRecipes,isAddonsDepartment,isColdDrinksDepartment,flavorAddonSales,coldDrinksSales} from './manufacturing-departments.js';
 import {isFalafelDepartment,falafelRecipeCatalog,falafelProductKey} from './manufacturing-standards.js';
 
@@ -156,6 +157,7 @@ export function matchSalesPaste(rows,catalog,scope='',choices={},options={}){
     if(matches.length)dept=matches[0].department;
    }
   }
+  if((dept==='المحروقات'||scope==='المحروقات'||!dept&&!scope)&&isForbiddenFuelHalf(row.name,row.unit))return {...row,candidates:[],selected:null,standardQuantity:null,sourceUnit:row.unit,portionFactor:1,error:'الشكشوكة تباع بالنفر فقط؛ لا يوجد نموذج للنصف'};
   let eligible=uniqueCandidates(catalog.filter(c=>(!scope||c.department===scope)&&(!row.department||c.department===dept)));
   const portions=new Map(eligible.map(c=>[candidateKey(c),salesPortion(row,c)]));
   eligible=eligible.filter(c=>portions.get(candidateKey(c)).compatible!==false);

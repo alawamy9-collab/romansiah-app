@@ -1,4 +1,4 @@
-import {findFuelSaleRecipe} from './fuel-portions.js';
+import {findFuelSaleRecipe,isForbiddenFuelHalf} from './fuel-portions.js';
 import {useManufacturingReviewSync,FORM_REVIEW_CHANGED} from './manufacturing-review-sync.js';
 import {canonicalFormMaterial,importedFormRecipe,isFormRecipe,formKey} from './manufacturing-form-catalog.js';
 import ManufacturingFormReview from './manufacturing-form-review.jsx';
@@ -1246,6 +1246,7 @@ function StocktakeReports({profile,isVisible=true}){
     // Internal production is not a customer sale: count raw usage from the downstream falafel sales once.
     if(isTaamiyaProductionProduct(departmentReportName(sale.department),sale.product_name))return;
     if((falafel||isHotDrinksDepartment(sale.department)||sale.department==='المقبلات')&&sale.source_kind!=='manual')return;
+    if(departmentReportName(sale.department)==='المحروقات'&&isForbiddenFuelHalf(sale.product_name,sale.unit)){if(Number(sale.quantity)>0)missingModels.set(sale.department+'¦'+sale.product_name,{department:sale.department,name:sale.product_name});return;}
     const imported=findFormSale(sale);if(imported){if(!imported.batch)addFormMaterials(imported,sale,'expected');return;}
     const d=departmentReportName(sale.department),candidate=allRecipes.find(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,sale.product_name)));
     if(!candidate?.direct_sale&&!isDirectBreadSale(sale)&&Number(sale.quantity)>0)missingModels.set(d+'¦'+sale.product_name,{department:d,name:sale.product_name});
@@ -1271,6 +1272,7 @@ function StocktakeReports({profile,isVisible=true}){
     const dept=departmentReportName(movement.source_department);
     if(movement.item_kind==='raw'){add(dept,movement.item_name,movement.quantity,movement.unit,'documented');continue}
     const sale={department:dept,product_name:movement.item_name,unit:movement.unit,quantity:movement.quantity};
+    if(dept==='المحروقات'&&isForbiddenFuelHalf(sale.product_name,sale.unit))continue;
     const imported=findFormSale(sale);if(imported&&formKey(imported.output_unit)===formKey(movement.unit)){if(imported.batch)add(imported.department,imported.product_name,movement.quantity,movement.unit,'documented');else addFormMaterials(imported,sale,'documented');continue;}
     const recipe=isFalafelDepartment(dept)?getFalafelStandard(sale):(recipeMap.get(dept+'¦'+norm(departmentProductName(dept,movement.item_name)))||departmentNames(dept).map(n=>recipeMap.get(n+'¦'+norm(departmentProductName(dept,movement.item_name)))).find(Boolean));
     if(!recipe||!recipe.output_unit||norm(recipe.output_unit).replace(/ة/g,'ه')!==norm(movement.unit).replace(/ة/g,'ه'))continue;
