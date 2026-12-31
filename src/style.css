@@ -2313,3 +2313,6 @@ tr:nth-child(even) td{background:#fbfdfb}
 
 /* Welcome notifications must be pinned to the viewport, not the app card. */
 .romansiah-greeting-top{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);height:auto;max-height:30vh;overflow:auto;display:block;text-align:center;white-space:normal;pointer-events:none;direction:rtl;background:linear-gradient(110deg,#174b35,#2a7655);color:#fff;border:1px solid #80ba94;border-radius:14px;padding:12px 18px;font-size:14px;font-weight:900;line-height:1.5;box-shadow:0 6px 24px #102d2233}
+
+/* Compact dashboard indicators; preserve values and touch targets. */
+.dashboard-kpis{gap:7px;margin-bottom:17px}.dashboard-kpi,.dashboard-kpi-stack>.dashboard-kpi{min-height:66px;padding:7px;gap:7px}.dashboard-kpi-icon{width:30px;height:30px;flex-basis:30px;border-radius:9px}.dashboard-kpi-icon svg{width:16px;height:16px}.dashboard-kpi b{font-size:clamp(15px,2.3vw,21px)}.dashboard-kpi small{font-size:10px}.dashboard-kpi-stack{padding:0 5px 5px}.dashboard-kpi-stack .pending-counter{min-height:33px;padding:5px 7px}.welcome-toast{position:fixed;top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);z-index:9999}.login-emblem img,.sidebrand .mark img{object-fit:contain}

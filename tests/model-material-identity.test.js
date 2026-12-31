@@ -30,3 +30,13 @@ test('historic alias and exact catalogue name aggregate under one model identity
  assert.equal(rice.new_quantity,10000);assert.equal(rice.issued_quantity,8000);
  assert.equal(bird.new_quantity,8);assert.equal(bird.issued_quantity,0);assert.equal(bird.unclosed,true);
 });
+test('renamed catalogue material retains historical internal identity without altering standards',async()=>{
+ const {setMaterialCatalog}=await import('../src/model-material-identity.js');
+ try{
+  setMaterialCatalog([{item_code:'1601001',name:'دجاج رسمي جديد',warehouse_aliases:['دجاج مخزن']}]);
+  assert.equal(modelMaterialName('الشوايه','دجاج'),'دجاج رسمي جديد');
+  assert.equal(modelMaterialKey('الشوايه','دجاج رسمي جديد'),'دجاج');
+  assert.equal(modelMaterialIdentity('الشوايه','دجاج مخزن').code,'1601001');
+  assert.equal(modelMaterialIdentity('المطبق','دجاج مخزن'),null);
+ }finally{setMaterialCatalog([])}
+});

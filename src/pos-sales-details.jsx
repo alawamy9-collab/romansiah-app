@@ -1,3 +1,4 @@
+import MoneyInput from "./money-input.jsx";
 import React,{useState} from 'react';
 import {Pencil,Trash2,Check,X} from 'lucide-react';
 import {supabase} from './supabase';
@@ -42,7 +43,7 @@ export default function PosSalesDetails({rows=[],canEdit=false,disabled=false,on
    <tbody>{rows.flatMap(row=>(row.details?.length?row.details:[row]).map((d,i)=>{
     const id=row.id+'-'+i,active=editing===id;
     return <tr key={id}><td>{row.sale_date}</td><td>{row.group_name}</td><td>{d.product_name||row.product_name}</td><td>{d.unit||row.unit}</td>
-     {fields.map(([k,label])=><td key={k}>{active?<input type="number" aria-label={label} min="0" step="any" style={{minWidth:90,maxWidth:130}} value={draft[k]??''} disabled={busy||disabled} onChange={e=>change(k,e.target.value)}/>:fmt(d[k])}</td>)}
+     {fields.map(([k,label])=>{const Field=['unit_price','line_total'].includes(k)?MoneyInput:'input';return <td key={k}>{active?<Field type="number" aria-label={label} min="0" step="any" style={{minWidth:90,maxWidth:130}} value={draft[k]??''} disabled={busy||disabled} onChange={e=>change(k,e.target.value)}/>:fmt(d[k])}</td>})}
      <td style={{color:row.has_standard?'#16633c':'#96610a'}}>{row.has_standard?'له معيار استهلاك':'ليس له معايير استهلاك'}</td>
      {canEdit&&<td><div className="stocktake-row-actions">{active?<><button type="button" className="soft" disabled={busy||disabled} onClick={()=>persist(row,i,false)}><Check size={16}/> حفظ</button><button type="button" className="soft" disabled={busy} onClick={()=>{Editing(null);ErrorText('')}}><X size={16}/> إلغاء</button></>:<><button type="button" className="soft" disabled={busy||disabled||!!editing} onClick={()=>{Editing(id);Draft(begin(d));ErrorText('');Message('')}}><Pencil size={16}/> تعديل</button><button type="button" className="soft" style={{color:'#a52b2b'}} disabled={busy||disabled||!!editing} onClick={()=>persist(row,i,true)}><Trash2 size={16}/> حذف</button></>}</div></td>}
     </tr>;

@@ -19,6 +19,7 @@ insert into public.branches values('${branch}');
 insert into public.profiles values('${user}','${branch}','test','owner',true);
 insert into public.inventory_items values('${item}','${branch}','رز الديوان','0001','0000123','جرام','جرام','كيلو',1000,true);`);
 await db.exec(fs.readFileSync(root+'/supabase/migrations/20261230202939_warehouse_issue_orders.sql','utf8'));
+await db.exec(fs.readFileSync(root+'/supabase/migrations/20270101010100_inventory_identity_feed.sql','utf8'));
 await db.query("update inventory_items set warehouse_issue_unit='كيلو', warehouse_links=$1 where id=$2", [JSON.stringify([{department:'المضغوط',material_name:'رز الديوان',unit:'جرام',factor:1000}]),item]);
 await db.exec(`set app.uid='${user}';set role authenticated;`);
 const line=(id,q,r)=>({id,item_id:item,unit:'كيلو',quantity:q,remaining:r,confirmed:true,read_name:'رز ديوان',unit_price:5,discount:0});

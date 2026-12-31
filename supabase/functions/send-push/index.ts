@@ -65,12 +65,13 @@ Deno.serve(async (request) => {
     const notification = payload.record || payload;
     const recipientId = notification.recipient_id;
     // Keep every operation in the in-app notification list, but send phone push alerts only for additions/creations.
-    if (notification.operation_type !== "INSERT") {
+    if (String(notification.operation_type).toUpperCase() !== "INSERT") {
       return new Response(JSON.stringify({ok:true,sent:0,skipped:"non-creation operation"}), {
         headers:{...corsHeaders,"Content-Type":"application/json"},
       });
     }
     const playSound = notification.sound_enabled === true;
+    const team = notification.section_key === "team_messages" || notification.target_table === "team_messages";
     if (!recipientId) return new Response(JSON.stringify({ok:true,skipped:"missing recipient_id"}), {headers:{...corsHeaders,"Content-Type":"application/json"}});
 
     const serviceAccountRaw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
@@ -100,8 +101,8 @@ Deno.serve(async (request) => {
             android:{
               priority:"high",
               notification:{
-                channel_id:playSound?"romansiah_operations_add_v5":"romansiah_operations_silent_v5",
-                ...(playSound?{sound:"romansiah_notification",default_sound:false}:{default_sound:false}),
+                channel_id:playSound?(team?"romansiah_team_chat_v1":"romansiah_operations_add_v5"):"romansiah_operations_silent_v5",
+                ...(playSound?{sound:team?"romansiah_team_notification":"romansiah_notification",default_sound:false}:{default_sound:false}),
               },
             },
             data:{notification_id:String(notification.id || ""),click_action:"FLUTTER_NOTIFICATION_CLICK"},

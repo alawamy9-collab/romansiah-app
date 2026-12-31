@@ -1,3 +1,4 @@
+import MoneyInput from "./money-input.jsx";
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
 import {Plus,Search,RefreshCw,Pencil,Package,Utensils,FolderPlus,X,Save} from 'lucide-react';
@@ -90,7 +91,7 @@ export default function ItemCatalog({profile}){
      <label>ملاحظات<input value={draft.notes} onChange={e=>Draft({...draft,notes:e.target.value})}/></label>
     </>:<>
      <label>وحدة البيع<input required value={draft.small_unit} onChange={e=>Draft({...draft,small_unit:e.target.value})} placeholder="حبة / نفر / قلاص"/></label>
-     <label>سعر البيع<input required type="number" min="0" step=".01" value={draft.unit_price} onChange={e=>Draft({...draft,unit_price:e.target.value})}/></label>
+     <label>سعر البيع<MoneyInput required type="number" min="0" step=".01" value={draft.unit_price} onChange={e=>Draft({...draft,unit_price:e.target.value})}/></label>
      <label>حالة الصنف<select value={draft.is_suspended?'suspended':draft.is_active?'active':'inactive'} onChange={e=>Draft({...draft,is_suspended:e.target.value==='suspended',is_active:e.target.value==='active'})}><option value="active">نشط</option><option value="suspended">موقوف</option><option value="inactive">غير نشط</option></select></label>
     </>}
    </div>

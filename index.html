@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#741329" />
   <meta name="application-name" content="الرومانسية" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=8" />
+  <link rel="icon" type="image/png" href="./official-logo.png" />
   <meta name="apple-mobile-web-app-title" content="الرومانسية" />
   <title>الرومانسية لإدارة المطاعم</title>
   <style>
@@ -39,7 +39,7 @@
       function showFailure(message,details){
         var root=document.getElementById('root');
         if(!root||!document.getElementById('startup'))return;
-        root.innerHTML='<div id="startup"><img class="mark" src="./icon.svg?v=8" alt="الرومانسية"><h2>تعذر تشغيل التطبيق</h2><p>لم يكتمل تحميل ملفات النظام. جرّب إعادة التحميل؛ لن تُحذف بياناتك أو سجلاتك.</p><button type="button" class="retry">إعادة المحاولة</button><div class="error" dir="auto"></div></div>';
+        root.innerHTML='<div id="startup"><img class="mark" src="./official-logo.png" alt="الرومانسية"><h2>تعذر تشغيل التطبيق</h2><p>لم يكتمل تحميل ملفات النظام. جرّب إعادة التحميل؛ لن تُحذف بياناتك أو سجلاتك.</p><button type="button" class="retry">إعادة المحاولة</button><div class="error" dir="auto"></div></div>';
         root.querySelector('.error').textContent=(String(message||'خطأ غير معروف')+(details?'\n'+String(details):'')).slice(0,1800);
         root.querySelector('.retry').addEventListener('click',reloadFresh);
       }
@@ -56,7 +56,7 @@
   </script>
 </head>
 <body>
-  <div id="root"><div id="startup"><img class="mark" src="./icon.svg?v=8" alt="الرومانسية"><h2>الرومانسية</h2><p>جاري تشغيل النظام…</p></div></div>
+  <div id="root"><div id="startup"><img class="mark" src="./official-logo.png" alt="الرومانسية"><h2>الرومانسية</h2><p>جاري تشغيل النظام…</p></div></div>
   <noscript><p style="text-align:center;color:#741329">يرجى تفعيل JavaScript في متصفح Google Chrome لتشغيل النظام.</p></noscript>
   <script type="module" src="./src/main.jsx"></script>
 </body>

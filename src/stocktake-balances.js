@@ -121,8 +121,8 @@ export function dailyOrderIssueTotals(issues){
 // cannot establish consumption.
 export function departmentActualUsage(issues,seeds,from,to,normalize,movements=[]){
  const byMaterial=new Map(), result=[];
- function event(department,name,unit,date){
-  const item=normalize(department,name,0,unit);
+ function event(department,name,unit,date,code){
+  const item=normalize(department,name,0,unit,code);
   if(!byMaterial.has(item.key))byMaterial.set(item.key,{item,days:new Map()});
   const group=byMaterial.get(item.key);
   if(!group.days.has(date))group.days.set(date,{gross:0,transfer:0,remaining:0,seed:null,counted:false});
@@ -135,10 +135,10 @@ export function departmentActualUsage(issues,seeds,from,to,normalize,movements=[
  }
  for(const row of issues){
   if(!row.issue_date||row.issue_date>to||row.department==='المخزون')continue;
-  const e=event(row.department,row.material_name,row.unit,row.issue_date);
-  e.gross+=normalize(row.department,row.material_name,grossQuantity(row),row.unit).amount;
+  const e=event(row.department,row.material_name,row.unit,row.issue_date,row.inventory_item_code);
+  e.gross+=normalize(row.department,row.material_name,grossQuantity(row),row.unit,row.inventory_item_code).amount;
   if(row.remaining_quantity!==null&&row.remaining_quantity!==undefined&&(!e.lastCount||countOrder(row)>=e.lastCount)){
-   e.remaining=normalize(row.department,row.material_name,Number(row.remaining_quantity),row.unit).amount;e.counted=true;e.lastCount=countOrder(row);
+   e.remaining=normalize(row.department,row.material_name,Number(row.remaining_quantity),row.unit,row.inventory_item_code).amount;e.counted=true;e.lastCount=countOrder(row);
   }
  }
  for(const m of movements){

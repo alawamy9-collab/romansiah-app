@@ -1,5 +1,6 @@
 import {useEffect,useState,useRef} from 'react';
 import {supabase} from './supabase';
+import {setMaterialCatalog} from './model-material-identity.js';
 import {applyManufacturingFormReviews} from './manufacturing-form-catalog.js';
 export const FORM_REVIEW_CHANGED='romansiah:manufacturing-forms-changed';
 export const FORM_REVIEW_SAVED='romansiah:manufacturing-review-saved';
@@ -15,15 +16,15 @@ export function useManufacturingReviewSync(profile){
  const branch=profile?.is_active?profile.branch_id:null,[state,State]=useState({branch:null,ready:false,error:''}),[retry,Retry]=useState(0),request=useRef(0);
  useEffect(()=>{
   const epoch=++request.current;let live=true,sequence=0;
-  applyManufacturingFormReviews([]);
+  setMaterialCatalog([]);applyManufacturingFormReviews([]);
   State({branch,ready:false,error:''});
   if(!branch)return ()=>{live=false;};
   async function refresh(){
    const n=++sequence;
    try{
-    const rows=await loadApprovedFormReviews(branch);
+    const [rows,items]=await Promise.all([loadApprovedFormReviews(branch),supabase.from('inventory_items').select('item_code,name,warehouse_aliases,is_active').eq('branch_id',branch).limit(5000)]);
     if(!live||epoch!==request.current||n!==sequence)return;
-    const changed=applyManufacturingFormReviews(rows);
+    const catalogChanged=!items.error&&setMaterialCatalog(items.data||[]);const changed=applyManufacturingFormReviews(rows)||catalogChanged;
     State({branch,ready:true,error:''});
     if(changed){window.dispatchEvent(new Event(FORM_REVIEW_CHANGED));window.dispatchEvent(new Event('romansiah:warehouse-changed'));}
    }catch(e){
@@ -32,10 +33,10 @@ export function useManufacturingReviewSync(profile){
   }
   const saved=e=>{if(e.detail?.branchId===branch)refresh()};
   const focus=()=>{if(document.visibilityState==='visible')refresh()};
-  refresh();window.addEventListener(FORM_REVIEW_SAVED,saved);
+  refresh();window.addEventListener(FORM_REVIEW_SAVED,saved);window.addEventListener('romansiah:catalog-changed',focus);
   document.addEventListener('visibilitychange',focus);window.addEventListener('focus',focus);
   const interval=setInterval(focus,30000);
-  return()=>{live=false;clearInterval(interval);window.removeEventListener(FORM_REVIEW_SAVED,saved);document.removeEventListener('visibilitychange',focus);window.removeEventListener('focus',focus)};
+  return()=>{live=false;clearInterval(interval);window.removeEventListener(FORM_REVIEW_SAVED,saved);window.removeEventListener('romansiah:catalog-changed',focus);document.removeEventListener('visibilitychange',focus);window.removeEventListener('focus',focus)};
  },[branch,retry]);
  return {ready:!!branch&&state.branch===branch&&state.ready,error:state.branch===branch?state.error:'',retry:()=>Retry(x=>x+1)};
 }

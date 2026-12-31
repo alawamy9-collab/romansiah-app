@@ -9,7 +9,10 @@ on:
     branches:
       - rebuild-v1
       - manufacturing-forms-review-2026-12-31
+      - feature/2027-team-and-reconciliation
     paths:
+      - 'native/**'
+      - 'scripts/**'
       - 'src/**'
       - 'public/**'
       - 'index.html'
@@ -300,7 +303,7 @@ jobs:
       - name: Apply Arabic launcher icon
         run: |
           npm install --no-save sharp
-          node --input-type=module -e "import sharp from 'sharp'; await sharp('public/icon.svg').resize(512,512).png().toFile('/tmp/romansiah-icon.png')"
+          node --input-type=module -e "import sharp from 'sharp'; await sharp('public/official-logo.png').resize(512,512).png().toFile('/tmp/romansiah-icon.png')"
           mkdir -p android/app/src/main/res/drawable-nodpi
           cp /tmp/romansiah-icon.png android/app/src/main/res/drawable-nodpi/romansiah_launcher.png
           for dir in android/app/src/main/res/mipmap-*; do
@@ -324,6 +327,9 @@ jobs:
         run: |
           mkdir -p android/app/src/main/res/raw
           cp public/romansiah_notification.mp3 android/app/src/main/res/raw/romansiah_notification.mp3
+
+      - name: Configure team message SMS, badge and notification bridge
+        run: python scripts/configure-native-team.py
 
       - name: Sync Capacitor
         run: npx cap sync android
