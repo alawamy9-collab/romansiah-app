@@ -26,7 +26,7 @@ function collectMaterials(recipes,history){
  byDept.set('الفلافل',[...(byDept.get('الفلافل')||[]),...falafelIncomingMaterials]);
  byDept.set('الخبز',[{item_name:'خبز عيش',unit:'كيس'},{item_name:'الخبز العربي',unit:'حبة'}]);
  byDept.set('الكاونتر',[...(byDept.get('الكاونتر')||[]),...['صحون سفري','علب سحاوق','علب ملوخيه','زبادي صغير'].map(item_name=>({item_name,unit:item_name.includes('علب')?'علبة':'حبة'}))]);
- return WAREHOUSE_DEPARTMENTS.flatMap(department=>correctedIncomingMaterials(department,byDept.get(department)||[]).map(m=>({department:departmentStorageName(department),material_name:m.item_name,unit:m.unit}))).filter(m=>m.material_name&&m.unit);
+ return WAREHOUSE_DEPARTMENTS.flatMap(department=>correctedIncomingMaterials(department,byDept.get(department)||[]).map(m=>({department:departmentStorageName(department),material_name:m.item_name,unit:m.unit,printed_name:m.printed_name||m.item_name}))).filter(m=>m.material_name&&m.unit);
 }
 function WarehouseItemSearch({line,index,items,chosen,suggestions,department,learned,disabled,onSelect}){
  const [open,Open]=useState(false),[query,Query]=useState(''),[active,Active]=useState(-1);
@@ -93,7 +93,7 @@ function ItemEditor({draft,setDraft,materials,items,onSave,onCancel,busy}){
 }
 export default function WarehouseManagement({profile,isVisible}){
  const formRevision=useManufacturingReviewRevision();
- const [tab,Tab]=useState('home'),[items,Items]=useState([]),[materials,Materials]=useState([]),[learned,Learned]=useState([]),[branch,Branch]=useState(''),[period,Period]=useState(()=>makeManufacturingPeriod()),[orders,Orders]=useState([]),[search,SearchText]=useState(''),[deptFilter,DeptFilter]=useState(''),[groupFilter,GroupFilter]=useState(''),[statusFilter,StatusFilter]=useState('all'),[busy,Busy]=useState(false),[notice,Notice]=useState(''),[error,ErrorText]=useState(''),[itemDraft,ItemDraft]=useState(null),[order,Order]=useState(null),[selected,Selected]=useState(new Set()),[onlySelected,OnlySelected]=useState(false),[headers,Headers]=useState(true),[showImport,ShowImport]=useState(false),[ocrBusy,OcrBusy]=useState(false),[progress,Progress]=useState(null),[rotation,Rotation]=useState(0),[showImage,ShowImage]=useState(true),[camera,CameraOpen]=useState(false),[canCreate,CanCreate]=useState(manager(profile.role));
+ const [tab,Tab]=useState('home'),[items,Items]=useState([]),[materials,Materials]=useState([]),[learned,Learned]=useState([]),[branch,Branch]=useState(''),[period,Period]=useState(()=>makeManufacturingPeriod()),[orders,Orders]=useState([]),[search,SearchText]=useState(''),[deptFilter,DeptFilter]=useState(''),[userFilter,UserFilter]=useState(''),[groupFilter,GroupFilter]=useState(''),[statusFilter,StatusFilter]=useState('all'),[busy,Busy]=useState(false),[notice,Notice]=useState(''),[error,ErrorText]=useState(''),[itemDraft,ItemDraft]=useState(null),[order,Order]=useState(null),[selected,Selected]=useState(new Set()),[onlySelected,OnlySelected]=useState(false),[headers,Headers]=useState(true),[showImport,ShowImport]=useState(false),[ocrBusy,OcrBusy]=useState(false),[progress,Progress]=useState(null),[rotation,Rotation]=useState(0),[showImage,ShowImage]=useState(true),[camera,CameraOpen]=useState(false),[canCreate,CanCreate]=useState(manager(profile.role));
  const video=useRef(null),stream=useRef(null),upload=useRef(null),capture=useRef(null),liveOrder=useRef(null),pendingLink=useRef(null);liveOrder.current=order;
  const allowed=manager(profile.role);
  const editOrder=order&&(allowed||order.created_by===profile.id)&&canCreate;
@@ -121,7 +121,7 @@ export default function WarehouseManagement({profile,isVisible}){
  const normDept=d=>departmentStorageName(departmentReportName(d));
  const groups=[...new Set(items.map(i=>i.category).filter(Boolean))].sort();
  const visibleItems=items.filter(i=>(!search||[i.name,i.item_code,i.barcode,...(i.warehouse_aliases||[])].some(v=>warehouseKey(v).includes(warehouseKey(search))))&&(!groupFilter||i.category===groupFilter)&&(!deptFilter||i.warehouse_links?.some(l=>l.department===deptFilter)));
- const visibleOrders=orders.filter(o=>(!deptFilter||normDept(o.department)===deptFilter)&&(statusFilter==='all'||o.status===statusFilter)&&(!search||[o.document_number,o.reference_number,o.creator_name,o.department,...o.lines.map(l=>l.catalog_name||l.read_name)].some(v=>warehouseKey(v).includes(warehouseKey(search)))));
+ const visibleOrders=orders.filter(o=>(allowed||o.created_by===profile.id)&&(!userFilter||o.created_by===userFilter)&&(!deptFilter||normDept(o.department)===deptFilter)&&(statusFilter==='all'||o.status===statusFilter)&&(!search||[o.document_number,o.reference_number,o.creator_name,o.department,...o.lines.map(l=>l.catalog_name||l.read_name)].some(v=>warehouseKey(v).includes(warehouseKey(search)))));
  const missing=materials.filter(m=>!items.some(i=>i.warehouse_links?.some(l=>l.department===m.department&&warehouseKey(l.material_name)===warehouseKey(m.material_name))));
  function go(t){Tab(t);SearchText('');DeptFilter('');GroupFilter('');ErrorText('');Notice('');ItemDraft(null);Order(null)}
  function beginItem(i=null,link=null){
@@ -202,10 +202,19 @@ export default function WarehouseManagement({profile,isVisible}){
  async function disableItem(i){if(!allowed||!window.confirm('إيقاف الصنف؟ لن يحذف أي سجل سابق.'))return;Busy(true);const r=await supabase.from('inventory_items').update({is_active:false}).eq('id',i.id).eq('branch_id',profile.branch_id).select('id').single();Busy(false);if(r.error)ErrorText(r.error.message);else{Notice('تم إيقاف الصنف مع حفظ حركاته');loadCatalog()}}
  async function deleteItem(i){if(!allowed||!window.confirm('حذف الصنف غير المستخدم؟ إذا كان مرتبطاً بأمر صرف سيُرفض الحذف.'))return;Busy(true);const r=await supabase.from('inventory_items').delete().eq('id',i.id).eq('branch_id',profile.branch_id).select('id').single();Busy(false);if(r.error)ErrorText(r.error.message);else{Notice('تم حذف الصنف');loadCatalog()}}
  function linkedManualLines(department){
-  return items.filter(i=>i.is_active!==false&&i.warehouse_links?.some(l=>l.department===department)).map(i=>{
-   const line=chooseWarehouseItem({...newLine(),read_name:i.name,unit:issueUnit(i)},i);
+  const linked=items.filter(i=>i.is_active!==false&&i.warehouse_links?.some(l=>l.department===department));
+  const seen=new Set();
+  const rows=materials.filter(m=>m.department===department).map(m=>{
+   const item=linked.find(i=>i.warehouse_links?.some(l=>l.department===department&&warehouseKey(l.material_name)===warehouseKey(m.material_name)));
+   if(!item)return {...newLine(),read_name:m.printed_name||m.material_name,unit:m.unit};
+   seen.add(item.id);const line=chooseWarehouseItem({...newLine(),read_name:m.printed_name||m.material_name,unit:issueUnit(item)},item);
    return {...line,confirmed:checkIssueLine(line,items,department).factor>0};
   });
+  return [...rows,...linked.filter(i=>!seen.has(i.id)).map(i=>{
+   const link=i.warehouse_links.find(l=>l.department===department);
+   const line=chooseWarehouseItem({...newLine(),read_name:link.material_name||i.name,unit:issueUnit(i)},i);
+   return {...line,confirmed:checkIssueLine(line,items,department).factor>0};
+  })];
  }
  function startOrder(source='manual'){
   if(!canCreate)return;
@@ -270,7 +279,7 @@ export default function WarehouseManagement({profile,isVisible}){
   {tab==='orders'&&!order&&<>
    {canCreate&&<div className="stocktake-actions"><button className="primary" onClick={()=>startOrder()}><Plus/> إضافة أمر صرف يدوي</button><button className="soft" onClick={()=>startOrder('camera')}><Camera/> تصوير أمر صرف</button><button className="soft" onClick={()=>startOrder('upload')}><Upload/> رفع صورة</button></div>}
    <ManufacturingPeriodFilter period={period} onChange={Period} disabled={busy}/>{filters}
-   <div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>رقم الأمر</th><th>التاريخ</th><th>الفرع</th><th>القسم</th><th>الأصناف</th><th>الإدخال</th><th>الحالة</th><th>المستخدم</th><th>الإجراءات</th></tr></thead><tbody>{visibleOrders.map(o=><tr key={o.id}><td>{o.document_number||'—'}</td><td>{o.document_date}</td><td>{branch}</td><td>{departmentReportName(o.department)}</td><td>{o.lines.length}</td><td>{o.source==='manual'?'يدوي':o.source==='camera'?'تصوير':'صورة مرفوعة'}</td><td>{o.status==='draft'?'مسودة':'معتمد'}</td><td>{o.creator_name}</td><td><div className="stocktake-row-actions"><button className="icon-button" title="عرض التفاصيل" onClick={()=>openOrder(o.id)}><Eye/></button>{canCreate&&(allowed||o.created_by===profile.id)&&<><button className="icon-button" title="تعديل أمر الصرف" onClick={()=>openOrder(o.id)}><Pencil/></button><button className="icon-button" title="حذف أمر الصرف" onClick={()=>deleteOrder(o)}><Trash2/></button></>}</div></td></tr>)}</tbody></table>{!visibleOrders.length&&<p className="auto-note">لا توجد أوامر صرف للفترة المختارة.</p>}</div>
+   {allowed&&<label>اسم المستخدم<select value={userFilter} onChange={e=>UserFilter(e.target.value)}><option value="">كل المستخدمين</option>{[...new Map(orders.map(o=>[o.created_by,o.creator_name])).entries()].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}<div className="stocktake-table-wrap"><table className="stocktake-table"><thead><tr><th>رقم الأمر</th><th>التاريخ</th><th>الفرع</th><th>القسم</th><th>الأصناف</th><th>الإدخال</th><th>الحالة</th><th>المستخدم</th><th>الإجراءات</th></tr></thead><tbody>{visibleOrders.map(o=><tr key={o.id}><td>{o.document_number||'—'}</td><td>{o.document_date}</td><td>{branch}</td><td>{departmentReportName(o.department)}</td><td>{o.lines.length}</td><td>{o.source==='manual'?'يدوي':o.source==='camera'?'تصوير':'صورة مرفوعة'}</td><td>{o.status==='draft'?'مسودة':'معتمد'}</td><td>{o.creator_name}</td><td><div className="stocktake-row-actions"><button className="icon-button" title="عرض التفاصيل" onClick={()=>openOrder(o.id)}><Eye/></button>{canCreate&&(allowed||o.created_by===profile.id)&&<><button className="icon-button" title="تعديل أمر الصرف" onClick={()=>openOrder(o.id)}><Pencil/></button><button className="icon-button" title="حذف أمر الصرف" onClick={()=>deleteOrder(o)}><Trash2/></button></>}</div></td></tr>)}</tbody></table>{!visibleOrders.length&&<p className="auto-note">لا توجد أوامر صرف للفترة المختارة.</p>}</div>
   </>}
   {order&&<>
    {itemDraft&&<ItemEditor draft={itemDraft} setDraft={ItemDraft} items={items} materials={materials} onSave={saveItem} onCancel={cancelItem} busy={busy}/>}

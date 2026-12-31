@@ -165,8 +165,8 @@ export function formIncomingMaterials(department){
   if(r[7]!==department||r[10]!=='raw'||!r[8])continue;
   const issue=effectiveFormRowReason(r);if(issue&&issue!=='كمية صفرية'&&issue!=='كمية صفرية مطبوعة')continue;
   const {name,unit}=canonicalFormMaterial(r[4],r[6],r[5]);
-  if(name==='خبز عيش'){map.set(name,{item_name:name,unit:'كيس'});continue;}
-  map.set(name,{item_name:name,unit});
+  if(name==='خبز عيش'){map.set(name,{item_name:name,unit:'كيس',printed_name:r[0]});continue;}
+  if(!map.has(name))map.set(name,{item_name:name,unit,printed_name:r[0]});
  }
  return [...map.values()];
 }
