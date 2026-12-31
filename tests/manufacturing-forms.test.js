@@ -39,3 +39,16 @@ test('documented pack conversions and incoming separation',()=>{
  assert.ok(formIncomingMaterials('الشوايه').some(x=>x.item_name==='دجاج'));
  assert.ok(!formIncomingMaterials('الشوايه').some(x=>x.item_name==='أرز الديوان 4*10كجم'));
 });
+
+test('seven approved catalog units reconcile model quantities without guessing coriander bunch weight',()=>{
+ const units={'1602010':'جرام','1604017':'حبة','1602003':'حبة','1604042':'جرام','1604041':'لتر','1602018':'حبة','1601009':'نفر'};
+ for(const f of manufacturingForms)for(const r of f.rows){
+  if(!units[r[8]]||r[9])continue;
+  assert.equal(r[6],units[r[8]],f.file+' '+r[0]);
+ }
+ assert.equal(manufacturingForms.flatMap(f=>f.rows).filter(r=>r[8]==='1602010'&&r[6]==='حبة'&&r[9].includes('وزن الحبة')).length,2);
+ assert.deepEqual(canonicalFormMaterial('كبده مخزن','جرام',200),{name:'كبده مخزن',unit:'نفر',quantity:1});
+ assert.deepEqual(canonicalFormMaterial('شطه جلوريا دبات 4*5 لتر','دبه',1),{name:'شطه جلوريا دبات 4*5 لتر',unit:'لتر',quantity:5});
+ assert.deepEqual(canonicalFormMaterial('كاتشب جالوريا دبات 4*5 كيلوا','دبه',1),{name:'كاتشب جالوريا دبات 4*5 كيلوا',unit:'جرام',quantity:5000});
+ assert.deepEqual(canonicalFormMaterial('تونه الراقي فاخر كبير 160جرام','جرام',160),{name:'تونه الراقي فاخر كبير 160جرام',unit:'حبة',quantity:1});
+});

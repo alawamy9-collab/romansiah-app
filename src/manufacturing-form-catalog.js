@@ -19,7 +19,20 @@ export function canonicalFormMaterial(name,unit,quantity){
  if(n==='تونه راقي صغير 48*100 جرام'&&u==='حبه')return {name:n,unit:'جرام',quantity:amount*100};
  if(n==='قشطة الذواق اليمني 48*155'&&u==='حبه')return {name:n,unit:'جرام',quantity:amount*155};
  if(n==='صلصه راقي شهبين 12*1000جرام'&&u==='علبه')return {name:n,unit:'جرام',quantity:amount*1000};
- if(n==='شطه جلوريا دبات 4*5 لتر'&&u==='دبه')return {name:n,unit:'جرام',quantity:amount*5000};
+ // Catalog units approved 2026-12-31. Preserve original historical quantities,
+ // convert only where the pack size or an approved serving gives a known ratio.
+ if(n==='شطه جلوريا دبات 4*5 لتر'){
+  if(u==='دبه')return {name:n,unit:'لتر',quantity:amount*5};
+  if(['جرام','غرام','جم','g'].includes(u))return {name:n,unit:'لتر',quantity:amount/1000};
+  if(['مل','مليلتر','ml'].includes(u))return {name:n,unit:'لتر',quantity:amount/1000};
+  if(['كيلو','كيلوا','كجم','كغ','kg'].includes(u))return {name:n,unit:'لتر',quantity:amount};
+ }
+ if(n==='كاتشب جالوريا دبات 4*5 كيلوا'&&u==='دبه')return {name:n,unit:'جرام',quantity:amount*5000};
+ if(n==='تونه الراقي فاخر كبير 160جرام'&&['جرام','غرام','جم','g'].includes(u))return {name:n,unit:'حبة',quantity:amount/160};
+ if(n==='كبده مخزن'){
+  if(['جرام','غرام','جم','g'].includes(u))return {name:n,unit:'نفر',quantity:amount/200};
+  if(['كيلو','كيلوا','كجم','كغ','kg'].includes(u))return {name:n,unit:'نفر',quantity:amount*5};
+ }
  return {name:n,unit:unit==='حبه'?'حبة':unit==='علبه'?'علبة':unit==='شده'?'شدة':unit,quantity:amount};
 }
 function expand(form,factor=1,ancestors=new Set()){
