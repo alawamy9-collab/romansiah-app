@@ -1,6 +1,6 @@
 import {applyServingContainerRule,servingHalfProductName} from './serving-containers.js';
 import {fuelHalfProductName,fuelRecipeIdentity,deriveFuelHalfRecipe,applyFuelEggRule,isForbiddenFuelHalf} from './fuel-portions.js';
-import {mergeFormRecipes,formIncomingMaterials,importedFormRecipes,formKey,isBatchFormProduct,modelRecipeCatalog} from './manufacturing-form-catalog.js';
+import {mergeFormRecipes,formIncomingMaterials,importedFormRecipes,canonicalFormMaterial,formKey,isBatchFormProduct,modelRecipeCatalog} from './manufacturing-form-catalog.js';
 // Stable display names and backwards-compatible stored department aliases.
 export const ADDONS_DEPARTMENT='الإضافات والنكهات';
 export const COLD_DRINKS_DEPARTMENT='المشروبات البارده';
@@ -222,6 +222,12 @@ export function correctedIncomingMaterials(department,materials=[]){
  const sourceMaterials=formIncomingMaterials(owner),owned=new Set(sourceMaterials.map(m=>formKey(m.item_name)));
  const foreign=new Set(modelRecipeCatalog.filter(r=>r.department===owner).flatMap(r=>r.materials.filter(m=>m.material_department&&m.material_department!==owner).map(m=>formKey(m.material_name))));
  for(const m of materials){
+  const mapped=canonicalFormMaterial(m.item_name,m.unit,1);
+  // Where source forms exist, use the approved material identity rather than legacy OCR/historical names.
+  // Preserve the separately agreed hot-drinks health cups and falafel takeaway containers.
+  const explicitlyAdded=(isHotDrinksDepartment(department)&&catalogKey(m.item_name)==='علب صحه')||(departmentReportName(department)==='الفلافل'&&catalogKey(m.item_name)==='صحون سفري شبس');
+  if(sourceMaterials.length&&!owned.has(formKey(mapped.name))&&!explicitlyAdded)continue;
+  if(sourceMaterials.length&&owned.has(formKey(mapped.name)))continue;
   if(foreign.has(formKey(m.item_name))&&!owned.has(formKey(m.item_name)))continue;
   if(departmentReportName(department)==='البروست'&&catalogKey(m.item_name)==='خبز عيش')continue;
   if(departmentReportName(department)==='الشاورما'&&isArabicBread(m.item_name))continue;
@@ -229,6 +235,8 @@ export function correctedIncomingMaterials(department,materials=[]){
   map.set(c.name,{item_name:c.name,unit:c.unit});
  }
  for(const m of formIncomingMaterials(departmentReportName(department)))map.set(m.item_name,m);
+ if(isHotDrinksDepartment(department))map.set('علب صحه',{item_name:'علب صحه',unit:'علبة'});
+ if(departmentReportName(department)==='الفلافل')map.set('صحون سفري شبس',{item_name:'صحون سفري شبس',unit:'حبة'});
  if(departmentReportName(department)==='الطعميه')map.set('صحون سفري شبس',{item_name:'صحون سفري شبس',unit:'حبة'});
  if(department==='المقبلات')map.set('الجبن المالح',{item_name:'الجبن المالح',unit:'جرام'});
  if(isGrillDepartment(department))map.set('دجاج',{item_name:'دجاج',unit:'حبة'});
