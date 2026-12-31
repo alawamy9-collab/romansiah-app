@@ -1,3 +1,4 @@
+import {findFuelSaleRecipe} from './fuel-portions.js';
 import {canonicalFormMaterial,importedFormRecipe,isFormRecipe,formKey} from './manufacturing-form-catalog.js';
 import React,{useEffect,useMemo,useState} from 'react';
 import {supabase} from './supabase';
@@ -70,6 +71,7 @@ export default function Consumption({profile}){
 
  const missingModelSales=useMemo(()=>[...new Map(sales.filter(s=>s.source_kind!=='remaining'&&Number(s.quantity)>0&&!isTaamiyaProductionProduct(departmentReportName(s.department),s.product_name)).filter(s=>{
   const d=departmentReportName(s.department);if(d==='الخبز')return false;
+  if(d==='المحروقات'&&findFuelSaleRecipe(recipes,s))return false;
   return !importedFormRecipe(d,departmentProductName(d,s.product_name))&&!recipes.some(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,s.product_name))&&(isFormRecipe(r)||r.direct_sale));
  }).map(s=>[departmentReportName(s.department)+'¦'+s.product_name,{department:departmentReportName(s.department),name:s.product_name}])).values()],[sales,recipes]);
  const report=useMemo(()=>{
@@ -103,7 +105,7 @@ export default function Consumption({profile}){
    return [d];
   }
   const pendingFormMaterials=[];
-  const findFormSale=s=>importedFormRecipe(departmentReportName(s.department),departmentProductName(departmentReportName(s.department),s.product_name))||recipes.find(r=>r.department===departmentReportName(s.department)&&isFormRecipe(r)&&formKey(r.product_name)===formKey(departmentProductName(r.department,s.product_name)));
+  const findFormSale=s=>departmentReportName(s.department)==='المحروقات'?findFuelSaleRecipe(recipes,s):importedFormRecipe(departmentReportName(s.department),departmentProductName(departmentReportName(s.department),s.product_name))||recipes.find(r=>r.department===departmentReportName(s.department)&&isFormRecipe(r)&&formKey(r.product_name)===formKey(departmentProductName(r.department,s.product_name)));
   const fromModel=(recipe,s,kind)=>{
    if(Number(s.quantity)>0)pendingFormMaterials.push(...(recipe.form_review||[]));
    for(const m of recipe.materials||recipe.manufacturing_recipe_materials||[]){

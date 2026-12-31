@@ -121,11 +121,13 @@ test('fuel POS item name distinguishes four independently standardized units',()
  assert.equal(rows[1].sourceUnit,'نصف علبة');
  assert.deepEqual(salesPastePayload(rows,[],profile,date).map(p=>p.quantity),[10,8,4,3]);
 });
-test('fuel unit column disambiguates generic name, unknown half recipes are not invented',()=>{
+test('fuel unit column disambiguates generic name, derives halves only from approved full standards',()=>{
  const rows=matchSalesPaste(parseSalesPaste('الصنف\tالوحدة\tالكمية الفعلية\nفاصوليا مع البيض\tنص علبه\t12\nفاصوليا مع البيض\tنفر\t2\nكبده\tنص نفر\t3\nسداسي\tنص نفر\t4'),fuelCatalog,'المحروقات');
  assert.equal(rows[0].selected.product_name,'نصف علبة فاصوليا مع البيض');
  assert.equal(rows[1].selected.product_name,'نفر فاصوليا مع البيض');
- assert.ok(rows[2].error&&rows[3].error);
+ assert.ok(rows[2].error);
+ assert.equal(rows[3].selected.product_name,'نص نفر سداسي');assert.equal(rows[3].standardQuantity,4);
+ const unsupported=matchSalesPaste(parseSalesPaste('كبده\tنص علبه\t3'),fuelCatalog,'المحروقات')[0];assert.ok(unsupported.error);
  const ambiguous=matchSalesPaste(parseSalesPaste('فاصوليا مع البيض\t5'),fuelCatalog,'المحروقات')[0];
  assert.equal(ambiguous.candidates.length,4);assert.ok(ambiguous.error);
 });

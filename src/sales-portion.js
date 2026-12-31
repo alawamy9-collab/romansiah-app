@@ -1,4 +1,5 @@
 import {chickenPortionProduct} from './manufacturing-departments.js';
+import {fuelName,fuelUnit} from './fuel-portions.js';
 // Convert POS portions into the already approved recipe unit, without editing recipes.
 const clean=s=>String(s??'').normalize('NFKC').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/⁄/g,'/').replace(/\s+/g,' ').trim();
 const aliquots=[
@@ -45,19 +46,6 @@ function portionName(value){
 }
 // Fuel-department recipes have independent standards for the four sale units.
 // A half-can recipe can use a whole egg, so never multiply its approved recipe by 0.5.
-const fuelUnitPattern='(?:(?:نصف|نص)\\s*(?:نفر|(?:ال)?علبه)|نفر|(?:ال)?علبه)';
-function fuelUnit(value){
- const u=clean(value).replace(/\s+/g,'').replace(/^نصف/,'نص').replace(/العلبه/g,'علبه');
- return {'نفر':'نفر','نصنفر':'نص نفر','علبه':'علبة','نصعلبه':'نصف علبة'}[u]||'';
-}
-function fuelName(value){
- const n=clean(value);
- const prefix=n.match(new RegExp('^('+fuelUnitPattern+')(?:[\\s:–—-]+)(.+)$'));
- if(prefix)return {name:prefix[2].trim(),unit:fuelUnit(prefix[1])};
- const suffix=n.match(new RegExp('^(.+?)(?:[\\s:–—-]+)('+fuelUnitPattern+')$'));
- if(suffix)return {name:suffix[1].trim(),unit:fuelUnit(suffix[2])};
- return {name:n,unit:''};
-}
 function fuelPortion(row,item){
  const source=fuelName(row.name),base=fuelName(item.product_name);
  // POS product name is authoritative; the copied unit column can be generic.
@@ -167,3 +155,4 @@ export function salesPortion(row,item){
  if(broast&&unit.fraction===null&&original.fraction===null&&unit.family==='chicken')error='حدد جزء البروست المباع (ربع أو نصف أو كامل)';
  return {name,product:canonical,factor:soldFraction/baseline,error};
 }
+

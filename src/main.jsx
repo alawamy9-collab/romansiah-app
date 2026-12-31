@@ -1,3 +1,4 @@
+import {findFuelSaleRecipe} from './fuel-portions.js';
 import {useManufacturingReviewSync,FORM_REVIEW_CHANGED} from './manufacturing-review-sync.js';
 import {canonicalFormMaterial,importedFormRecipe,isFormRecipe,formKey} from './manufacturing-form-catalog.js';
 import ManufacturingFormReview from './manufacturing-form-review.jsx';
@@ -1226,6 +1227,7 @@ function StocktakeReports({profile,isVisible=true}){
    const missingModels=new Map();
    const findFormSale=sale=>{
     const d=departmentReportName(sale.department);
+    if(d==='المحروقات')return findFuelSaleRecipe(allRecipes,sale);
     return importedFormRecipe(d,departmentProductName(d,sale.product_name))||allRecipes.find(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,sale.product_name))&&isFormRecipe(r));
    };
    function addFormMaterials(recipe,sale,kind){

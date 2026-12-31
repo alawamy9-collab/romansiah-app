@@ -1,3 +1,4 @@
+import {fuelHalfProductName,fuelRecipeIdentity,deriveFuelHalfRecipe} from './fuel-portions.js';
 import {mergeFormRecipes,formIncomingMaterials,importedFormRecipes,formKey,isBatchFormProduct,modelRecipeCatalog} from './manufacturing-form-catalog.js';
 // Stable display names and backwards-compatible stored department aliases.
 export const ADDONS_DEPARTMENT='الإضافات والنكهات';
@@ -93,7 +94,8 @@ export function chickenPortionProduct(department,name){
  }
  return null;
 }
-export function departmentProductName(department,name){
+export function departmentProductName(department,name,unit){
+ if(department==='المحروقات')return fuelHalfProductName(name,unit);
  const key=catalogKey(name);
  const chicken=chickenPortionProduct(department,name);if(chicken)return chicken.name;
  if(isHotDrinksDepartment(department))return hotNames.find(x=>hotKey(x)===hotKey(name))||name;
@@ -121,7 +123,7 @@ export function departmentProductUnit(department,name,unit){
 export function correctedDepartmentRecipes(recipes=[],department='',includeManualPortions=false){
  const map=new Map();
  for(const r of recipes){
-  const name=departmentProductName(r.department,r.product_name);
+  const name=departmentProductName(r.department,r.product_name,r.output_unit);
   const unit=departmentProductUnit(r.department,r.product_name,r.output_unit);
   const key=departmentReportName(r.department)+'¦'+formKey(name);
   const next={...r,department:departmentReportName(r.department),product_name:name,output_unit:unit};
@@ -129,7 +131,27 @@ export function correctedDepartmentRecipes(recipes=[],department='',includeManua
  }
  // All previously stored ingredient quantities are discarded; only PDF-derived standards are applied.
  const mergedForms=mergeFormRecipes([...map.values()],departmentReportName(department));map.clear();
- for(const r of mergedForms){map.set(departmentReportName(r.department)+'¦'+catalogKey(r.product_name),r);}
+ for(const r of mergedForms){
+  const name=departmentProductName(r.department,r.product_name,r.output_unit);
+  const key=departmentReportName(r.department)+'¦'+catalogKey(name);
+  const old=map.get(key);
+  if(!old?.source_form||r.source_form)map.set(key,name===r.product_name?r:{...r,product_name:name});
+ }
+ // Half portions for fuel sales must remain separate physical sale counts:
+ // the egg and serving container are not multiplied by the half-portion factor.
+ if(!department||department==='المحروقات'){
+  const fuel=[...map.values()].filter(r=>r.department==='المحروقات');
+  const existing=new Map(fuel.map(r=>[fuelRecipeIdentity(r),r]));
+  for(const base of fuel){
+   const half=deriveFuelHalfRecipe(base);if(!half)continue;
+   const old=existing.get(fuelRecipeIdentity(half));
+   if(old?.source_form)continue;
+   if(old)map.delete('المحروقات¦'+catalogKey(old.product_name));
+   if(old)half.id=old.id;
+   map.set('المحروقات¦'+catalogKey(half.product_name),half);
+   existing.set(fuelRecipeIdentity(half),half);
+  }
+ }
  // Resale is inventory movement of the same item, not a manufacturing standard.
  if(!department||isColdDrinksDepartment(department))for(const r of coldDrinksSales)map.set(r.department+'¦'+catalogKey(r.product_name),{...r,missing_model:false,direct_sale:true});
  if(!department||department==='الكاونتر'){
