@@ -47,6 +47,7 @@ begin
  if not romansiah_private.section_allowed('team_messages') then raise exception 'لا تملك الصلاحية';end if;
  update public.team_messages set delivered_at=coalesce(delivered_at,now()),read_at=case when p_read then coalesce(read_at,now()) else read_at end
  where recipient_id=auth.uid() and id=any(p_ids) and branch_id=(select branch_id from public.profiles where id=auth.uid() and is_active);
+if p_read then update public.user_notifications set read_at=coalesce(read_at,now()) where recipient_id=auth.uid() and target_table='team_messages' and target_id=any(p_ids);end if;
 end; $$;
 create or replace function public.team_unread_count()
 returns bigint language sql stable security definer set search_path='' as $$
@@ -67,7 +68,7 @@ begin
 end; $$;
 create or replace function public.team_contacts()
 returns table(id uuid,full_name text,phone text,connection text,last_seen timestamptz) language sql stable security definer set search_path='' as $$
- select p.id,p.full_name,p.phone::text,
+ select p.id,p.full_name,null::text,
  case when s.signed_in is false then 'signed_out' when s.checked_at>now()-interval '90 seconds' then case when s.online then 'online' else 'offline' end else 'unknown' end,s.checked_at
  from public.team_message_users() u join public.profiles p on p.id=u.id left join public.team_presence s on s.user_id=p.id;
 $$;

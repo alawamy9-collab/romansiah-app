@@ -28,7 +28,7 @@ insert into chart_of_accounts values ('${acc}','${b}',null,'AST-NET-SALES-003',t
 insert into user_section_permissions values ('${u}','${b}','cashier_reconciliation',true),('${u}','${b}','team_messages',true),('${o}','${b}','team_messages',true);
 `);
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20261231210000_cashier_team_dashboard.sql',import.meta.url),'utf8'));
-await db.exec("alter table profiles add column phone text; update profiles set phone='777000000';");
+await db.exec("alter table profiles add column phone text; alter table user_notifications add column read_at timestamptz; update profiles set phone='777000000';");
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010000_team_permissions_invoice_reconciliation.sql',import.meta.url),'utf8'));
 const auth=async x=>{await db.exec('reset role; set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[x])};
 const settle=async(cash,rev)=>db.query("select save_cashier_reconciliation($1,'abdullah','2026-12-31',1000,$2::jsonb,'[]'::jsonb,$3)",[id,JSON.stringify({cash,jeeb:200,jawali:0,flousak:0,haseb:0,onecash:0,returns:100}),rev]);
