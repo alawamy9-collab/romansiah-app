@@ -45,9 +45,9 @@ export function parseWarehouseOCR(data){
  }
  return {date,document_number:doc,department,branch,lines:extracted.slice(0,500),headerFound:headerIndex>=0,text:data.text||'',confidence:data.confidence??0};
 }
-async function rasterize(url,angle){
+async function rasterize(url,angle,enhance=false){
  const img=new Image();img.src=url;await img.decode();
- const scale=Math.min(1,2400/Math.max(img.width,img.height)),w=Math.round(img.width*scale),h=Math.round(img.height*scale),r=angle*Math.PI/180;
+ const scale=Math.min(2,2400/Math.max(img.width,img.height)),w=Math.round(img.width*scale),h=Math.round(img.height*scale),r=angle*Math.PI/180;
  const canvas=document.createElement('canvas');canvas.width=Math.ceil(Math.abs(w*Math.cos(r))+Math.abs(h*Math.sin(r)));canvas.height=Math.ceil(Math.abs(w*Math.sin(r))+Math.abs(h*Math.cos(r)));
  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(r);ctx.drawImage(img,-w/2,-h/2,w,h);
  // Remove long horizontal/vertical table rules from the OCR copy only.
@@ -57,6 +57,13 @@ async function rasterize(url,angle){
  for(let y=0;y<H;y++){let start=-1;for(let x=0;x<=W;x++){if(x<W&&dark(x,y)){if(start<0)start=x;}else if(start>=0){if(x-start>=W*.32)for(let k=start;k<x;k++)for(let a=-1;a<=1;a++)if(y+a>=0&&y+a<H)mask[(y+a)*W+k]=1;start=-1;}}}
  for(let x=0;x<W;x++){let start=-1;for(let y=0;y<=H;y++){if(y<H&&dark(x,y)){if(start<0)start=y;}else if(start>=0){if(y-start>=H*.27)for(let k=start;k<y;k++)for(let a=-1;a<=1;a++)if(x+a>=0&&x+a<W)mask[k*W+x+a]=1;start=-1;}}}
  for(let i=0;i<mask.length;i++)if(mask[i]){src[i*4]=255;src[i*4+1]=255;src[i*4+2]=255;}
+ if(enhance){
+ const histogram=new Uint32Array(256);
+ for(let i=0;i<src.length;i+=4)histogram[Math.round(.299*src[i]+.587*src[i+1]+.114*src[i+2])]++;
+ let low=0,high=255,n=0;while(low<255&&(n+=histogram[low])<W*H*.02)low++;
+ n=0;while(high>0&&(n+=histogram[high])<W*H*.02)high--;
+ if(high-low>=25)for(let i=0;i<src.length;i+=4){const g=Math.round(.299*src[i]+.587*src[i+1]+.114*src[i+2]);const v=Math.max(0,Math.min(255,Math.round((g-low)*255/(high-low))));src[i]=src[i+1]=src[i+2]=v;}
+ }
  ctx.putImageData(pixels,0,0);
  return canvas;
 }
@@ -66,12 +73,12 @@ export async function readWarehouseImage(dataUrl,onProgress=()=>{},rotation=null
  try{
   await worker.setParameters({tessedit_pageseg_mode:'6'});
   let best=null;
-  for(const angle of rotation===null?[0,180,90,270,-5,5]:[rotation]){
-   const canvas=await rasterize(dataUrl,angle);
+  for(const [angle,enhance] of (rotation===null?[0,180,90,270,-5,5,-2,2]:[rotation]).flatMap(a=>[[a,false],[a,true]])){
+   const canvas=await rasterize(dataUrl,angle,enhance);
    const {data}=await worker.recognize(canvas,{}, {text:true,blocks:true});
-   const parsed=parseWarehouseOCR(data);const score=(parsed.headerFound?50:0)+parsed.confidence+parsed.lines.filter(x=>x.quantity!=='').length*2;
+   const parsed=parseWarehouseOCR(data);const valid=parsed.lines.filter(x=>x.quantity!=='').length;const score=(parsed.headerFound?50:0)+parsed.confidence+Math.min(valid,100)*2;
    if(!best||score>best.score)best={...parsed,angle,score};
-   if(parsed.headerFound&&parsed.confidence>=72&&parsed.lines.some(x=>x.quantity!==''))break;
+   if(parsed.headerFound&&parsed.confidence>=85&&valid>=Math.max(1,Math.ceil(parsed.lines.length*.9)))break;
   }
   return best;
  }finally{await worker.terminate();}
