@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {supabase} from './supabase';
-import {Check,RefreshCw,Eye,FileText,ArrowRight,Image as ImageIcon} from 'lucide-react';
+import {adenToday,selectDailyInvoices,summarizeDailyInvoices} from './daily-invoice-summary.js';
+import {Check,RefreshCw,Eye,FileText,ArrowRight,Image as ImageIcon,Layers,CalendarDays} from 'lucide-react';
 
 const types={
  delivery:{name:'فواتير التوصيل التي لم يتم إدخالها',record:'فاتورة التوصيل',table:'invoices',date:'issue_date',child:'invoice_items',kind:'delivery',rpc:'set_operation_invoice_entered',arg:'p_invoice_id',whole:true},
@@ -56,6 +57,7 @@ function PendingDetail({parent,d,type,users,boxes,accounts,branchId,onClose}){
 export default function PendingEntries({profile,type,onChanged}){
  const d=types[type]||types.delivery,[parents,Parents]=useState([]),[users,Users]=useState({}),[boxes,Boxes]=useState({}),[accounts,Accounts]=useState({}),[error,ErrorMsg]=useState(''),[busy,Busy]=useState(false),[showEntered,ShowEntered]=useState(false),[detail,Detail]=useState(null);
  const request=useRef(0);
+ const [dailyMode,DailyMode]=useState(false),[dailyDate,DailyDate]=useState(adenToday),[dailyScope,DailyScope]=useState('pending');
  async function load(){
   if(!manager(profile.role))return;
   const token=++request.current;Busy(true);ErrorMsg('');
@@ -74,7 +76,7 @@ export default function PendingEntries({profile,type,onChanged}){
    if(token===request.current)Parents(all);
   }catch(e){if(token===request.current)ErrorMsg(e.message)}finally{if(token===request.current)Busy(false)}
  }
- useEffect(()=>{Parents([]);Detail(null);ShowEntered(false);load();return()=>{request.current++}},[type,profile.id,profile.branch_id]);
+ useEffect(()=>{Parents([]);Detail(null);ShowEntered(false);DailyMode(false);DailyDate(adenToday());DailyScope('pending');load();return()=>{request.current++}},[type,profile.id,profile.branch_id]);
  useEffect(()=>{
   if(!manager(profile.role))return;
   let live=true;
@@ -90,15 +92,26 @@ export default function PendingEntries({profile,type,onChanged}){
   try{const r=await supabase.rpc(d.rpc,{[d.arg]:row.id,p_entered:!row.entered});if(r.error)throw r.error;await load();onChanged?.()}catch(e){ErrorMsg(e.message);Busy(false)}
  }
  const matching=r=>type==='requested'?remaining(r)>0:showEntered?!!r.entered:!r.entered;
- const groups=parents.map(p=>({parent:p,lines:(d.whole?[p]:p[d.child]||[]).filter(matching)})).filter(g=>g.lines.length);
+ const dailyInvoices=d.whole&&dailyMode?selectDailyInvoices(parents,dailyDate,dailyScope):[];
+ const summary=dailyMode&&d.whole?summarizeDailyInvoices(dailyInvoices):null;
+ const groups=dailyMode&&d.whole?dailyInvoices.map(parent=>({parent,lines:[parent]})):parents.map(p=>({parent:p,lines:(d.whole?[p]:p[d.child]||[]).filter(matching)})).filter(g=>g.lines.length);
  const selected=parents.find(p=>p.id===detail);
  if(!manager(profile.role))return null;
  return <div className="team-cashier">
-  <div className="page-title"><div><h1>{d.name}</h1><p>جميع الأيام — {d.voucher?groups.length:groups.reduce((n,g)=>n+g.lines.length,0)} {d.voucher?'سند':d.whole?'فاتورة':'بند'}</p></div><button className="soft" disabled={busy} onClick={load}><RefreshCw/> تحديث</button></div>
+  <div className="page-title"><div><h1>{d.name}</h1><p>{dailyMode&&d.whole?dailyDate:'جميع الأيام'} — {d.voucher?groups.length:groups.reduce((n,g)=>n+g.lines.length,0)} {d.voucher?'سند':d.whole?'فاتورة':'بند'}</p></div><button className="soft" disabled={busy} onClick={load}><RefreshCw/> تحديث</button></div>
   {error&&<div className="alert">{error}</div>}
-  {d.rpc&&<label className="inline-check"><input type="checkbox" checked={showEntered} onChange={e=>{ShowEntered(e.target.checked);Detail(null)}}/> عرض ما تم إدخاله (إلغاء العلامة)</label>}
+  {d.whole&&<section className="records daily-invoice-controls"><div className="team-actions" role="group" aria-label="طريقة عرض الفواتير"><button type="button" className={dailyMode?'soft':'primary'} aria-pressed={!dailyMode} onClick={()=>{DailyMode(false);Detail(null)}}><FileText size={18}/> الفواتير منفردة</button><button type="button" className={dailyMode?'primary':'soft'} aria-pressed={dailyMode} onClick={()=>{DailyMode(true);DailyScope(showEntered?'entered':'pending');Detail(null)}}><Layers size={18}/> فاتورة اليوم المجمعة</button></div>
+   {dailyMode&&<div className="report-filters"><label>التاريخ<input aria-label="تاريخ الفاتورة المجمعة" type="date" value={dailyDate} onChange={e=>{DailyDate(e.target.value||adenToday());Detail(null)}}/></label><label>الفواتير<select aria-label="نطاق الفواتير المجمعة" value={dailyScope} onChange={e=>{DailyScope(e.target.value);Detail(null)}}><option value="pending">غير المدخلة فقط</option><option value="all">كل فواتير اليوم المعتمدة</option><option value="entered">المدخلة فقط</option></select></label></div>}
+  </section>}
+  {d.rpc&&!(d.whole&&dailyMode)&&<label className="inline-check"><input type="checkbox" checked={showEntered} onChange={e=>{ShowEntered(e.target.checked);Detail(null)}}/> عرض ما تم إدخاله (إلغاء العلامة)</label>}
+  {summary&&<section className="records daily-invoice-summary" aria-label="الفاتورة المجمعة"><div className="records-head"><div><h3><CalendarDays size={19}/> {type==='delivery'?'فاتورة التوصيل المجمعة':'فاتورة التغذية المجمعة'}</h3><small>{dailyDate} · {summary.invoiceCount} فاتورة · {dailyScope==='all'?'جميع المعتمدة':dailyScope==='entered'?'المدخلة':'غير المدخلة'}</small></div><strong className="daily-invoice-total">{money(summary.total)}</strong></div>
+    <div className="stocktake-table-wrap"><table className="stocktake-table daily-invoice-table"><thead><tr><th>الكمية</th><th>الصنف</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>{summary.rows.map(row=><tr key={row.key}><td>{money(row.quantity)}</td><td><b>{row.name}</b>{row.unit&&<small className="daily-invoice-unit">{row.unit}</small>}</td><td>{money(row.unitPrice)}</td><td>{money(row.total)}</td></tr>)}</tbody><tfoot><tr><td colSpan={3}><b>إجمالي الأصناف</b></td><td><b>{money(summary.total)}</b></td></tr>{Math.abs(summary.total-summary.invoiceTotal)>0.005&&<tr><td colSpan={3}>إجمالي الفواتير الأصلية</td><td>{money(summary.invoiceTotal)}</td></tr>}</tfoot></table></div>
+    {!summary.rows.length&&!busy&&<p className="report-empty">لا توجد أصناف في الفواتير المحددة.</p>}
+    <p className="daily-invoice-note">تُجمع كميات الصنف ذي الوحدة والسعر نفسيهما. ويظهر الصنف بسطر مستقل عند اختلاف السعر أو الوحدة. لا يغيّر العرض حالة الإدخال أو الفواتير الأصلية.</p>
+   </section>}
   {selected&&<PendingDetail key={selected.id} parent={selected} d={d} type={type} users={users} boxes={boxes} accounts={accounts} branchId={profile.branch_id} onClose={()=>Detail(null)}/>}
   <section className="pending-groups">
+   {summary&&groups.length>0&&<h4 className="daily-source-title">الفواتير الأصلية ({groups.length})</h4>}
    {groups.map(({parent,lines})=><article className="records pending-group" key={parent.id}><div className="records-head"><div><b>{d.record} {numberOf(parent)}</b><small>{parent[d.date]} · {users[parent.created_by]||'—'}</small></div><button type="button" className="soft" aria-expanded={detail===parent.id} onClick={()=>{Detail(detail===parent.id?null:parent.id);if(detail!==parent.id)requestAnimationFrame(()=>document.querySelector('.pending-detail')?.scrollIntoView({block:'start',behavior:'smooth'}))}}><Eye size={16}/> عرض التفاصيل</button></div>
     {lines.map(r=><div className="record" key={r.id}><div><b>{nameOf(r)}</b><small>{r.description||r.notes||''}</small><small>{type==='requested'?'المتبقي: '+money(remaining(r))+' '+(r.unit||''):r.quantity!=null?money(r.quantity)+' '+(r.unit||''):money(r.total??r.amount??r.line_total)}</small></div>{d.rpc&&<button type="button" disabled={busy} className={r.entered?'soft':'primary'} onClick={()=>toggle(r)}><Check size={16}/>{r.entered?'إلغاء الإدخال':'تم الإدخال'}</button>}</div>)}
    </article>)}
