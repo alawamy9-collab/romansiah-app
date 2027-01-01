@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {cashierPeriodBounds,filterCashierRows,fetchCashierPeriodRows,fetchCashierPeriodVouchers} from '../src/cashier-period.js';
+const today='2027-01-02';
+test('day, month, until today and inclusive range, future bounds and invalid range',()=>{
+ assert.deepEqual(cashierPeriodBounds({mode:'day',day:'2027-01-01'},today),{valid:true,from:'2027-01-01',to:'2027-01-01'});
+ assert.deepEqual(cashierPeriodBounds({mode:'month',month:'2026-12'},today),{valid:true,from:'2026-12-01',to:'2026-12-31'});
+ assert.deepEqual(cashierPeriodBounds({mode:'month',month:'2027-01'},today),{valid:true,from:'2027-01-01',to:today});
+ assert.deepEqual(cashierPeriodBounds({mode:'all'},today),{valid:true,from:null,to:today});
+ assert.deepEqual(cashierPeriodBounds({mode:'range',from:'2026-12-31',to:'2027-01-01'},today),{valid:true,from:'2026-12-31',to:'2027-01-01'});
+ assert.equal(cashierPeriodBounds({mode:'range',from:'2027-01-02',to:'2027-01-01'},today).valid,false);assert.equal(cashierPeriodBounds({mode:'day',day:'2027-01-03'},today).valid,false);
+});
+test('cashier and user filters combine with inclusive dates',()=>{const rows=[{id:1,reconciliation_date:'2026-12-31',cashier_key:'a',created_by:'u'},{id:2,reconciliation_date:'2027-01-01',cashier_key:'a',created_by:'u'},{id:3,reconciliation_date:'2027-01-02',cashier_key:'b',created_by:'v'},{id:4,reconciliation_date:'2027-01-03',cashier_key:'a',created_by:'u'}];const b=cashierPeriodBounds({mode:'range',from:'2026-12-31',to:'2027-01-02'},today);assert.deepEqual(filterCashierRows(rows,b,'a','u').map(x=>x.id),[1,2]);assert.deepEqual(filterCashierRows(rows,b).map(x=>x.id),[1,2,3]);assert.deepEqual(filterCashierRows(rows,{valid:false}),[])});
+test('database queries inclusive dates, stable pagination beyond previous 1000 limit, and voucher IDs',async()=>{const calls=[];const rows=Array.from({length:1103},(_,i)=>({id:String(i)}));const client={from(table){const q={};for(const name of ['select','eq','lte','gte','order','in','neq'])q[name]=(...args)=>{calls.push([table,name,...args]);return q};q.range=async(a,b)=>({data:rows.slice(a,b+1)});q.then=resolve=>resolve({data:[]});return q}};const b=cashierPeriodBounds({mode:'month',month:'2026-12'},today);const result=await fetchCashierPeriodRows(client,'branch',b);assert.equal(result.data.length,1103);assert.ok(calls.some(c=>c[1]==='gte'&&c[3]==='2026-12-01'));assert.ok(calls.some(c=>c[1]==='lte'&&c[3]==='2026-12-31'));await fetchCashierPeriodVouchers(client,'branch',result.data);assert.equal(calls.filter(c=>c[0]==='financial_vouchers'&&c[1]==='in').length,12)});

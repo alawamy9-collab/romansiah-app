@@ -38,3 +38,4 @@
 .cashier-posting-status.cancelled{background:#f1f2f1;color:#606960}
 .cashier-posting-status.unverified{background:#fff3dc;color:#9a5b13}
 @media(max-width:600px){.cashier-credit-fields{grid-template-columns:1fr 1fr;gap:8px}.cashier-credit-field{padding:9px;gap:7px}.cashier-credit-label{gap:6px;min-height:43px;font-size:12px;line-height:1.4}.cashier-field-picture{width:39px;height:39px;border-radius:9px}.cashier-field-picture svg{width:25px;height:25px}.cashier-field-picture .cashier-return-arrow{width:13px;height:13px}.cashier-credit-field input{width:100%;font-size:17px}.cashier-history-field{font-size:12px}}
+.cashier-period-label{margin:8px 0 12px;color:var(--muted,#68776e);font-size:13px;font-weight:600}
