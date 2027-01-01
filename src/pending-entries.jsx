@@ -1,3 +1,4 @@
+import {enteredLocked,enteredLockMessage} from './entered-lock.js';
 import React,{useState,useEffect,useRef} from 'react';
 import {supabase} from './supabase';
 import {adenToday,selectDailyInvoices,summarizeDailyInvoices} from './daily-invoice-summary.js';
@@ -87,7 +88,7 @@ export default function PendingEntries({profile,type,onChanged}){
   return()=>{live=false};
  },[profile.id,profile.branch_id]);
  async function toggle(row){
-  if(!d.rpc||!manager(profile.role)||busy)return;
+  if(!d.rpc||!manager(profile.role)||busy||enteredLocked(profile.role,row))return;
   Busy(true);ErrorMsg('');
   try{const r=await supabase.rpc(d.rpc,{[d.arg]:row.id,p_entered:!row.entered});if(r.error)throw r.error;await load();onChanged?.()}catch(e){ErrorMsg(e.message);Busy(false)}
  }
@@ -113,7 +114,7 @@ export default function PendingEntries({profile,type,onChanged}){
   <section className="pending-groups">
    {summary&&groups.length>0&&<h4 className="daily-source-title">الفواتير الأصلية ({groups.length})</h4>}
    {groups.map(({parent,lines})=><article className="records pending-group" key={parent.id}><div className="records-head"><div><b>{d.record} {numberOf(parent)}</b><small>{parent[d.date]} · {users[parent.created_by]||'—'}</small></div><button type="button" className="soft" aria-expanded={detail===parent.id} onClick={()=>{Detail(detail===parent.id?null:parent.id);if(detail!==parent.id)requestAnimationFrame(()=>document.querySelector('.pending-detail')?.scrollIntoView({block:'start',behavior:'smooth'}))}}><Eye size={16}/> عرض التفاصيل</button></div>
-    {lines.map(r=><div className="record" key={r.id}><div><b>{nameOf(r)}</b><small>{r.description||r.notes||''}</small><small>{type==='requested'?'المتبقي: '+money(remaining(r))+' '+(r.unit||''):r.quantity!=null?money(r.quantity)+' '+(r.unit||''):money(r.total??r.amount??r.line_total)}</small></div>{d.rpc&&<button type="button" disabled={busy} className={r.entered?'soft':'primary'} onClick={()=>toggle(r)}><Check size={16}/>{r.entered?'إلغاء الإدخال':'تم الإدخال'}</button>}</div>)}
+    {lines.map(r=><div className="record" key={r.id}><div><b>{nameOf(r)}</b><small>{r.description||r.notes||''}</small><small>{type==='requested'?'المتبقي: '+money(remaining(r))+' '+(r.unit||''):r.quantity!=null?money(r.quantity)+' '+(r.unit||''):money(r.total??r.amount??r.line_total)}</small></div>{d.rpc&&<button type="button" disabled={busy||enteredLocked(profile.role,r)} title={enteredLocked(profile.role,r)?enteredLockMessage:undefined} className={r.entered?'soft':'primary'} onClick={()=>toggle(r)}><Check size={16}/>{r.entered?'إلغاء الإدخال':'تم الإدخال'}</button>}</div>)}
    </article>)}
    {!busy&&!groups.length&&<p className="report-empty">لا توجد بيانات.</p>}{busy&&<p role="status">جارٍ تحديث البيانات…</p>}
   </section>
