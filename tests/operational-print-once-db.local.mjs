@@ -55,4 +55,28 @@ await db.query('select mark_operational_invoice_printed($1)',[legacyDraft]);asse
 await state(uncertain,true);await claim(uncertain,'main',token5);await finish(uncertain,'main',token5,'uncertain');await assert.rejects(claim(uncertain,'main',token6),/مكررة/);assert.equal((await state(uncertain)).tickets[0].state,'uncertain');
 assert.deepEqual((await db.query("select * from operational_incomplete_print_ids('nutrition')")).rows,[{id:uncertain}]);
 console.log('Print-once: historical lock, first print, per-ticket claims, retry only before send, partial approval, uncertain lock, idempotent confirmation, permissions, legacy compatibility and line freeze passed');
+await db.exec(`reset role;alter table profiles add column full_name text;
+alter table invoices add column customer_name text,add column nutrition_employee text,add column nutrition_meal text,add column delivery_phone text,add column delivery_address text,add column notes text,add column total numeric;
+create table branch_receipt_settings(branch_id uuid,restaurant_name text,restaurant_address text,restaurant_phone text,paper_width text);`);
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270102011600_manager_report_draft_print.sql',import.meta.url),'utf8'));
+const reportDraft=id(21),reportPartial=id(22),reportToken=id(23),reportToken2=id(24);
+await db.query(`insert into invoices(id,branch_id,invoice_number,invoice_type,status,issue_date,created_by,updated_at,total) values ($1,$2,'155','nutrition','draft','2027-01-01',$3,now(),200),($4,$2,'156','delivery','draft','2027-01-01',$3,now(),200)`,[reportDraft,b,u,reportPartial]);
+await db.query(`insert into invoice_items(invoice_id,item_name) values ($1,'ربع بروست'),($1,'شاورما'),($2,'شاورما')`,[reportDraft,reportPartial]);
+const managerClaim=async(i,t)=>(await db.query('select manager_claim_draft_print($1,$2) s',[i,t])).rows[0].s;
+const managerFinish=async(i,t,keys)=>(await db.query('select manager_finish_draft_print($1,$2,$3::text[]) s',[i,t,keys])).rows[0].s;
+await auth(u);await assert.rejects(managerClaim(reportDraft,reportToken),/للمدير العام فقط/);
+await auth(outsider);await assert.rejects(managerClaim(reportDraft,reportToken),/ليست مسودة/);
+await auth(m);await assert.rejects(managerClaim(legacy,reportToken),/ليست مسودة/);
+let batch=await managerClaim(reportDraft,reportToken);assert.deepEqual(batch.tickets,['main','department:البروست','department:الشاورما']);assert.equal(batch.items.length,2);
+await assert.rejects(managerClaim(reportDraft,reportToken2),/إرسال جار/);
+await auth(u);await assert.rejects(claim(reportDraft,'main',token1),/مكررة/);await assert.rejects(managerFinish(reportDraft,reportToken,['main']),/للمدير العام فقط/);
+await auth(m);await assert.rejects(managerFinish(reportDraft,reportToken,['forged']),/غير صالح/);
+assert.equal((await managerFinish(reportDraft,reportToken,['main','department:البروست'])).status,'printed');
+assert.equal((await managerFinish(reportDraft,reportToken,['main','department:البروست'])).status,'printed');
+await assert.rejects(managerFinish(reportDraft,reportToken,['main']),/سابقاً/);assert.equal((await state(reportDraft)).tickets.find(t=>t.key==='department:الشاورما').state,'uncertain');
+await auth(u);await state(reportPartial,true);await claim(reportPartial,'main',token1);await finish(reportPartial,'main',token1,'printed');
+await auth(m);batch=await managerClaim(reportPartial,reportToken2);assert.deepEqual(batch.tickets,['department:الشاورما']);assert.equal((await managerFinish(reportPartial,reportToken2,['department:الشاورما'])).status,'printed');
+await db.exec('reset role');assert.equal((await db.query('select * from activity_logs where entity_id=$1',[reportDraft])).rows.length,1);
+console.log('Manager report print: owner only, branch scope, existing print lock, original creator preserved, confirmed/uncertain state, partial resume passed');
+
 }finally{await db.close()}
