@@ -31,13 +31,15 @@ await db.exec(await fs.readFile(new URL('../supabase/migrations/20261231210000_c
 await db.exec("alter table profiles add column phone text; alter table user_notifications add column read_at timestamptz; update profiles set phone='777000000';");
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010000_team_permissions_invoice_reconciliation.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010200_team_message_reactions.sql',import.meta.url),'utf8'));
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010300_cashier_reconciliation_serial.sql',import.meta.url),'utf8'));
 const auth=async x=>{await db.exec('reset role; set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[x])};
 const settle=async(cash,rev)=>db.query("select save_cashier_reconciliation($1,'abdullah','2026-12-31',1000,$2::jsonb,'[]'::jsonb,$3)",[id,JSON.stringify({cash,jeeb:200,jawali:0,flousak:0,haseb:0,onecash:0,returns:100}),rev]);
 await auth(u);await settle(350,0);await settle(350,0);
+assert.equal(Number((await db.query('select reconciliation_number from cashier_reconciliations')).rows[0].reconciliation_number),1);
 let r=(await db.query('select amount,cash_box_id from financial_vouchers')).rows;assert.equal(r.length,1);assert.equal(Number(r[0].amount),350);assert.equal(r[0].cash_box_id,box);
 assert.equal(Number((await db.query('select difference from cashier_reconciliations')).rows[0].difference),-350);
 await assert.rejects(db.query('update financial_vouchers set amount=999'),/مطابقة صندوق الكاشير/);
-await settle(400,1);assert.equal(Number((await db.query('select amount from financial_vouchers')).rows[0].amount),400);
+await settle(400,1);assert.equal(Number((await db.query('select reconciliation_number from cashier_reconciliations')).rows[0].reconciliation_number),1);assert.equal(Number((await db.query('select amount from financial_vouchers')).rows[0].amount),400);
 await db.query("select send_team_message(array[$1::uuid],'Subject','Private body','عادية','normal',null)",[m]);
 assert.equal((await db.query('select * from team_messages')).rows.length,1);
 await auth(o);assert.equal((await db.query('select * from cashier_reconciliations')).rows.length,0);assert.equal((await db.query('select * from team_messages')).rows.length,0);
@@ -46,6 +48,8 @@ await auth(m);assert.equal((await db.query('select * from team_messages')).rows.
 await db.query("select update_team_message_state(id,true,null) from team_messages");assert.ok((await db.query('select read_at from team_messages')).rows[0].read_at);
 await db.query("select cancel_cashier_reconciliation($1,2)",[id]);assert.equal((await db.query('select * from financial_vouchers')).rows.length,0);assert.equal((await db.query('select status from cashier_reconciliations')).rows[0].status,'cancelled');
 await db.query("select delete_cancelled_cashier_reconciliation($1,3)",[id]);assert.equal((await db.query('select * from cashier_reconciliations')).rows.length,0);
+await auth(u);const id2='50000000-0000-0000-0000-000000000099';await db.query("select save_cashier_reconciliation($1,'abdullah','2026-12-31',0,$2::jsonb,'[]'::jsonb,0)",[id2,JSON.stringify({cash:0,jeeb:0,jawali:0,flousak:0,haseb:0,onecash:0,returns:0})]);assert.equal(Number((await db.query('select reconciliation_number from cashier_reconciliations where id=$1',[id2])).rows[0].reconciliation_number),2);
+console.log('Cashier numbers: starts at 1, survives edit and retry, never reuses deleted number');
 const msg='50000000-0000-0000-0000-000000000010';
 await auth(u);await db.query("select send_team_chat($1,$2,'hello',null,$3::jsonb)",[msg,m,JSON.stringify([{name:'example.txt',mime:'text/plain',data:'aGVsbG8='}])]);
 assert.equal((await db.query("select * from team_message_attachments")).rows.length,1);
