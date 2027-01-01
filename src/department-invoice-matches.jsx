@@ -4,12 +4,14 @@ import {supabase} from './supabase';
 import {departmentNames} from './manufacturing-departments';
 import {compareInvoices,parseSystemInvoiceNumbers,normalizeInvoiceNumber,validInvoiceNumber,countInvoiceResult} from './department-invoice-core';
 import './department-invoice-matches.css';
+import DepartmentInvoiceReport from './department-invoice-report.jsx';
 const now=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const fallback=['الشوايه','المضغوط','البروست','الفلافل','الخبز','الطعمية','المشروبات الساخنة','المشروبات البارده','الشاورما','الإضافات والنكهات','المقبلات','الملوخيه/المشكلات','المطبق','المحروقات'];
 const numbersText=rows=>[...new Set((rows||[]).map(r=>normalizeInvoiceNumber(r.number)))].join('\n');
 const formatCount=n=>n==null?'—':Number(n).toLocaleString('en-US');
 const statusLabel=r=>r?.status==='approved'?(r.verification_mode!=='legacy'&&r.physical_count!==new Set((r.expected||[]).map(x=>x.number)).size?'معتمدة بفروقات':'معتمدة'):r?.status==='cancelled'?'ملغاة':r?'مسودة':'بانتظار المطابقة';
 export default function DepartmentInvoiceMatches({profile}){
+ const [showReport,ShowReport]=useState(false);
  const [day,Day]=useState(now),[dept,Dept]=useState(''),[records,Records]=useState([]),[expected,Expected]=useState(''),[physical,Physical]=useState(''),[checked,Checked]=useState([]),[search,SearchNumber]=useState(''),[notes,Notes]=useState(''),[manager,Manager]=useState(''),[record,Record]=useState(null),[error,ErrorMsg]=useState(''),[notice,Notice]=useState(''),[busy,Busy]=useState(false),[filter,Filter]=useState('all'),[numberFilter,NumberFilter]=useState('unchecked');
  const report=useRef(null),searchInput=useRef(null),loadGeneration=useRef(0);
  const departments=[...new Set([...fallback,...(Array.isArray(departmentNames)?departmentNames:[])])];
@@ -59,7 +61,9 @@ export default function DepartmentInvoiceMatches({profile}){
   const data=[['القسم',dept],['التاريخ',day],['عدد النظام',legacyLocked?legacyResult.expected:result.expected],['العدد الفعلي',legacyLocked?legacyResult.actual:physicalCount],['طريقة المطابقة',legacyLocked?'الطريقة السابقة':result.mode==='count'?'بالعدد فقط':'فحص الأرقام'],[],['رقم الفاتورة','الحالة'],...details].map(r=>r.map(escape).join(',')).join('\n');
   const url=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='مطابقة-'+dept+'-'+day+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
+ if(showReport)return <DepartmentInvoiceReport profile={profile} initialDay={day} onBack={()=>ShowReport(false)}/>;
  return <div dir="rtl" className="team-cashier dim-page"><div className="page-title"><div><h1>مطابقة فواتير الأقسام</h1><p>عدّ الفواتير اليومية، وفحص أرقامها عند وجود فرق.</p></div><button className="soft" onClick={load}>تحديث</button></div>{error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="auto-note">{notice}</div>}
+ <div className="section-report-link"><button className="soft section-report-button" onClick={()=>ShowReport(true)}>تقارير مطابقة فواتير الأقسام</button></div>
  <section className="records operation-form"><label>التاريخ<input type="date" value={day} max={now()} disabled={busy} onChange={e=>Day(e.target.value)}/></label><div className="cashier-summary"><div>الأقسام<b>{departments.length}</b></div><div>المعتمدة<b>{records.filter(r=>r.status==='approved').length}</b></div><div>قيد المطابقة<b>{departments.length-records.filter(r=>r.status==='approved').length}</b></div></div><label>الحالة<select value={filter} onChange={e=>Filter(e.target.value)}><option value="all">الكل</option><option value="approved">معتمدة</option><option value="pending">بانتظار المطابقة</option></select></label><div className="dim-departments">{departments.filter(d=>filter==='all'||(filter==='approved')===(records.find(r=>r.department===d)?.status==='approved')).map(d=>{const r=records.find(x=>x.department===d);return <button className={dept===d?'primary':'soft'} key={d} disabled={busy} onClick={()=>select(d)}>{d}<small>{statusLabel(r)}</small>{r?.physical_count!=null&&<small>{formatCount(new Set((r.expected||[]).map(x=>x.number)).size)} نظام · {formatCount(r.physical_count)} فعلي</small>}</button>})}</div></section>
  {dept&&<section className="records operation-form" ref={report}><h2>{dept} — {day}</h2><label>مسؤول القسم<input disabled={locked||busy} value={manager} onChange={e=>Manager(e.target.value)}/></label>
  {legacyLocked?<><div className="cashier-summary"><div>المسجلة<b>{legacyResult.expected}</b></div><div>الفعلية<b>{legacyResult.actual}</b></div></div><p>مطابقة محفوظة بالطريقة السابقة</p><div className="dim-table"><table><thead><tr><th>رقم الفاتورة</th><th>الحالة</th></tr></thead><tbody>{legacyResult.rows.map(r=><tr key={r.number}><td>{r.number}</td><td>{r.status}</td></tr>)}</tbody></table></div></>:<>

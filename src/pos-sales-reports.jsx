@@ -12,13 +12,13 @@ import {departmentNames} from './manufacturing-departments';
 import {salesPasteKey} from './sales-paste';
 const fmt=value=>value===null||value===undefined?'—':Number(value).toLocaleString('en-US',{maximumFractionDigits:4});
 const status=row=>row.has_standard?'له معيار استهلاك':'ليس له معايير استهلاك';
-export default function PosSalesReports({profile,isVisible}){
+export default function PosSalesReports({profile,isVisible,reportOnly=false}){
  const [tab,Tab]=useState('reports'),[period,Period]=useState(()=>makeManufacturingPeriod()),[date,DateValue]=useState(manufacturingToday),[group,Group]=useState(''),[search,Search]=useState(''),[standard,Standard]=useState('all'),[rows,Rows]=useState([]),[catalog,Catalog]=useState([]),[busy,Busy]=useState(false),[saving,Saving]=useState(false),[error,ErrorText]=useState(''),[canCreate,CanCreate]=useState(false),[refresh,Refresh]=useState(0);
  useEffect(()=>{if(!isVisible)return;let live=true;async function load(){
   Busy(true);ErrorText('');
   try{
    const result=await supabase.rpc('has_item_permission',{p_section_key:'stocktake_reports',p_item_key:'create_report',p_action_key:'create',p_owner_user_id:profile.id});
-   if(live)CanCreate(result.data===true);
+   if(live)CanCreate(!reportOnly&&result.data===true);
    const all=[];
    for(let offset=0;;offset+=500){
     const c=await supabase.from('pos_sales_catalog').select('id,group_name,product_name,unit,has_standard,last_seen').eq('branch_id',profile.branch_id).order('id').range(offset,offset+499);
@@ -30,7 +30,7 @@ export default function PosSalesReports({profile,isVisible}){
    if(r.error)throw r.error;if(live)Rows(r.data||[]);
   }catch(e){if(live){Rows([]);ErrorText(e.message||'تعذر تحميل تقارير المبيعات');}}
   finally{if(live)Busy(false);}
- }load();return()=>{live=false};},[isVisible,profile.branch_id,profile.id,period,refresh]);
+ }load();return()=>{live=false};},[isVisible,profile.branch_id,profile.id,period,refresh,reportOnly]);
  const groups=useMemo(()=>[...new Set([...catalog,...rows].map(r=>r.group_name))].sort((a,b)=>a.localeCompare(b,'ar')),[catalog,rows]);
  const knownGroupKeys=new Set(SALE_DEPARTMENTS.flatMap(departmentNames).map(salesPasteKey));
  const importGroups=[...SALE_DEPARTMENTS,...groups.filter(g=>!knownGroupKeys.has(salesPasteKey(g)))];

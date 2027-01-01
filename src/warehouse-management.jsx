@@ -93,9 +93,9 @@ function ItemEditor({draft,setDraft,materials,items,onSave,onCancel,busy}){
   <div className="stocktake-actions"><button className="soft" type="button" onClick={onCancel}>إلغاء</button><button className="primary" disabled={busy}><Save/> حفظ الصنف</button></div>
  </form>;
 }
-export default function WarehouseManagement({profile,isVisible}){
+export default function WarehouseManagement({profile,isVisible,reportOnly=false}){
  const formRevision=useManufacturingReviewRevision();
- const [tab,Tab]=useState('home'),[items,Items]=useState([]),[materials,Materials]=useState([]),[learned,Learned]=useState([]),[branch,Branch]=useState(''),[period,Period]=useState(()=>makeManufacturingPeriod()),[orders,Orders]=useState([]),[search,SearchText]=useState(''),[deptFilter,DeptFilter]=useState(''),[userFilter,UserFilter]=useState(''),[groupFilter,GroupFilter]=useState(''),[statusFilter,StatusFilter]=useState('all'),[busy,Busy]=useState(false),[notice,Notice]=useState(''),[error,ErrorText]=useState(''),[itemDraft,ItemDraft]=useState(null),[order,Order]=useState(null),[selected,Selected]=useState(new Set()),[onlySelected,OnlySelected]=useState(false),[headers,Headers]=useState(true),[showImport,ShowImport]=useState(false),[ocrBusy,OcrBusy]=useState(false),[progress,Progress]=useState(null),[rotation,Rotation]=useState(0),[showImage,ShowImage]=useState(true),[camera,CameraOpen]=useState(false),[canCreate,CanCreate]=useState(manager(profile.role));
+ const [tab,Tab]=useState(reportOnly?'reports':'home'),[items,Items]=useState([]),[materials,Materials]=useState([]),[learned,Learned]=useState([]),[branch,Branch]=useState(''),[period,Period]=useState(()=>makeManufacturingPeriod()),[orders,Orders]=useState([]),[search,SearchText]=useState(''),[deptFilter,DeptFilter]=useState(''),[userFilter,UserFilter]=useState(''),[groupFilter,GroupFilter]=useState(''),[statusFilter,StatusFilter]=useState('all'),[busy,Busy]=useState(false),[notice,Notice]=useState(''),[error,ErrorText]=useState(''),[itemDraft,ItemDraft]=useState(null),[order,Order]=useState(null),[selected,Selected]=useState(new Set()),[onlySelected,OnlySelected]=useState(false),[headers,Headers]=useState(true),[showImport,ShowImport]=useState(false),[ocrBusy,OcrBusy]=useState(false),[progress,Progress]=useState(null),[rotation,Rotation]=useState(0),[showImage,ShowImage]=useState(true),[camera,CameraOpen]=useState(false),[canCreate,CanCreate]=useState(manager(profile.role));
  const video=useRef(null),stream=useRef(null),upload=useRef(null),capture=useRef(null),liveOrder=useRef(null),pendingLink=useRef(null);liveOrder.current=order;
  const allowed=manager(profile.role);
  const editOrder=tab!=='reports'&&order&&(allowed||order.created_by===profile.id)&&canCreate;
@@ -118,7 +118,7 @@ export default function WarehouseManagement({profile,isVisible}){
  }
  useEffect(()=>{if(isVisible){loadCatalog();loadOrders()}},[isVisible,profile.branch_id,formRevision]);
  useEffect(()=>{if(isVisible)loadOrders()},[period]);
- useEffect(()=>{if(!isVisible)return;const back=()=>{if(camera){stopCamera();return}if(itemDraft){cancelItem();return}if(order){Order(null);return}if(tab!=='home'){Tab('home');return}window.dispatchEvent(new Event('romansiah:back-root'))};window.addEventListener('romansiah:back-inner',back);return()=>window.removeEventListener('romansiah:back-inner',back)},[isVisible,tab,itemDraft,order,camera]);
+ useEffect(()=>{if(!isVisible)return;const back=()=>{if(camera){stopCamera();return}if(itemDraft){cancelItem();return}if(order){Order(null);return}if(tab!=='home'&&!reportOnly){Tab('home');return}window.dispatchEvent(new Event('romansiah:back-root'))};window.addEventListener('romansiah:back-inner',back);return()=>window.removeEventListener('romansiah:back-inner',back)},[isVisible,tab,itemDraft,order,camera]);
  useEffect(()=>()=>{stream.current?.getTracks().forEach(t=>t.stop())},[]);
  const normDept=d=>departmentStorageName(departmentReportName(d));
  const groups=[...new Set(items.map(i=>i.category).filter(Boolean))].sort();
