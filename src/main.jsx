@@ -664,18 +664,18 @@ function CashboxBalances({profile,isVisible=true}){
 }
 function ReportCenter({profile,initialSection='all',locked=false,onBack,canAccess,isVisible=true,manufacturingReady=true}){
  const options=accessibleReports(canAccess);
- const [activeReport,ActiveReport]=useState(initialSection);
+ const [activeReport,ActiveReport]=useState(initialSection),[editingDepartmentMatch,EditingDepartmentMatch]=useState(null),[departmentReportDay,DepartmentReportDay]=useState(null);
  useEffect(()=>ActiveReport(initialSection),[initialSection,locked]);
  const section=options.some(x=>x.id===activeReport)?activeReport:'all';
  const special=SPECIAL_REPORTS.has(section);
- const switchReport=id=>{ActiveReport(id);window.scrollTo?.(0,0)};
+ const switchReport=id=>{EditingDepartmentMatch(null);ActiveReport(id);window.scrollTo?.(0,0)};
  const back=()=>{if(locked)onBack?.();else ActiveReport('all')};
  const needsManufacturing=['sales','manufacturing','warehouse_management'].includes(section);
  return <div className="report-center" dir="rtl">
   {!locked&&<section className="records report-filters"><label className="report-section-select">القسم المطلوب<select aria-label="القسم المطلوب" value={section} onChange={e=>switchReport(e.target.value)}>{options.map(o=><option value={o.id} key={o.id}>{o.label}</option>)}</select></label></section>}
   {locked&&special&&<button className="soft" onClick={back}>العودة إلى القسم</button>}
   {special?(isVisible&&(needsManufacturing&&!manufacturingReady?<p className="auto-note">جارٍ تجهيز بيانات التصنيع والمخزون…</p>:
-   section==='department_invoice_matches'?<DepartmentInvoiceReport profile={profile}/>:
+   section==='department_invoice_matches'?(editingDepartmentMatch?<DepartmentInvoiceMatches profile={profile} initialRecord={editingDepartmentMatch} onBack={date=>{DepartmentReportDay(date);EditingDepartmentMatch(null)}}/>:<DepartmentInvoiceReport profile={profile} initialDay={departmentReportDay} onEdit={EditingDepartmentMatch}/>):
    section==='cashier_reconciliation'?<CashierReconciliation profile={profile} reportOnly/>:
    section==='sales'?<PosSalesReports profile={profile} isVisible={isVisible} reportOnly/>:
    section==='manufacturing'?<StocktakeReports profile={profile} isVisible={isVisible} reportOnly/>:

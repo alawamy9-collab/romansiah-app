@@ -1,30 +1,38 @@
 import React,{useEffect,useMemo,useState,useRef} from 'react';
-import {Search,CheckCircle2,AlertCircle,Check,Undo2} from 'lucide-react';
+import {Search,CheckCircle2,AlertCircle,Check,Undo2,Pencil,Trash2,ArrowRight} from 'lucide-react';
 import {supabase} from './supabase';
 import {departmentNames} from './manufacturing-departments';
 import {compareInvoices,parseSystemInvoiceNumbers,normalizeInvoiceNumber,validInvoiceNumber,countInvoiceResult} from './department-invoice-core';
 import './department-invoice-matches.css';
 import DepartmentInvoiceReport from './department-invoice-report.jsx';
+import {useDepartmentMatchAccess,deleteDepartmentMatch} from './department-match-access.jsx';
+import {isProtectedMatch} from './department-match-access.js';
 const now=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const fallback=['الشوايه','المضغوط','البروست','الفلافل','الخبز','الطعمية','المشروبات الساخنة','المشروبات البارده','الشاورما','الإضافات والنكهات','المقبلات','الملوخيه/المشكلات','المطبق','المحروقات'];
 const numbersText=rows=>[...new Set((rows||[]).map(r=>normalizeInvoiceNumber(r.number)))].join('\n');
 const formatCount=n=>n==null?'—':Number(n).toLocaleString('en-US');
 const statusLabel=r=>r?.status==='approved'?(r.verification_mode!=='legacy'&&r.physical_count!==new Set((r.expected||[]).map(x=>x.number)).size?'معتمدة بفروقات':'معتمدة'):r?.status==='cancelled'?'ملغاة':r?'مسودة':'بانتظار المطابقة';
-export default function DepartmentInvoiceMatches({profile}){
+export default function DepartmentInvoiceMatches({profile,initialRecord=null,onBack=null}){
+ const {canEdit,canDelete}=useDepartmentMatchAccess(profile);
+ const [editing,Editing]=useState(false),[editDept,EditDept]=useState(''),[editDate,EditDate]=useState('');
+ const pendingOpen=useRef(initialRecord);
  const [showReport,ShowReport]=useState(false);
- const [day,Day]=useState(now),[dept,Dept]=useState(''),[records,Records]=useState([]),[expected,Expected]=useState(''),[physical,Physical]=useState(''),[checked,Checked]=useState([]),[search,SearchNumber]=useState(''),[notes,Notes]=useState(''),[manager,Manager]=useState(''),[record,Record]=useState(null),[error,ErrorMsg]=useState(''),[notice,Notice]=useState(''),[busy,Busy]=useState(false),[filter,Filter]=useState('all'),[numberFilter,NumberFilter]=useState('unchecked');
+ const [day,Day]=useState(()=>initialRecord?.match_date||now()),[dept,Dept]=useState(''),[records,Records]=useState([]),[expected,Expected]=useState(''),[physical,Physical]=useState(''),[checked,Checked]=useState([]),[search,SearchNumber]=useState(''),[notes,Notes]=useState(''),[manager,Manager]=useState(''),[record,Record]=useState(null),[error,ErrorMsg]=useState(''),[notice,Notice]=useState(''),[busy,Busy]=useState(false),[filter,Filter]=useState('all'),[numberFilter,NumberFilter]=useState('unchecked');
  const report=useRef(null),searchInput=useRef(null),loadGeneration=useRef(0);
  const departments=[...new Set([...fallback,...(Array.isArray(departmentNames)?departmentNames:[])])];
- async function load(){const generation=++loadGeneration.current;const r=await supabase.from('department_invoice_matches').select('*').eq('branch_id',profile.branch_id).eq('match_date',day).order('department');if(generation!==loadGeneration.current)return;if(r.error)ErrorMsg(r.error.message);else Records(r.data||[])}
- useEffect(()=>{Dept('');Record(null);Records([]);load()},[day,profile.branch_id]);
- function select(d){const r=records.find(x=>x.department===d);Dept(d);Record(r||null);Expected(numbersText(r?.expected));Physical(r?.physical_count==null?'':String(r.physical_count));Checked([...new Set((r?.actual||[]).map(x=>normalizeInvoiceNumber(x.number)))]);SearchNumber('');NumberFilter('unchecked');Notes(r?.notes||'');Manager(r?.manager_name||'');ErrorMsg('');Notice('')}
+ async function load(){const generation=++loadGeneration.current;const r=await supabase.from('department_invoice_matches').select('*').eq('branch_id',profile.branch_id).eq('match_date',day).order('department');if(generation!==loadGeneration.current)return;if(r.error){ErrorMsg(r.error.message);return}const list=r.data||[];Records(list);if(pendingOpen.current?.match_date===day){const target=list.find(x=>x.id===pendingOpen.current.id);pendingOpen.current=null;if(target)selectRecord(target.department,target,true);else ErrorMsg('المطابقة غير موجودة أو لا تملك صلاحية عرضها')}}
+ useEffect(()=>{Dept('');Record(null);Editing(false);Records([]);load()},[day,profile.branch_id]);
+ function selectRecord(d,r,edit=false){Dept(d);Record(r||null);Editing(!r||edit);EditDept(d);EditDate(r?.match_date||day);Expected(numbersText(r?.expected));Physical(r?.physical_count==null?'':String(r.physical_count));Checked([...new Set((r?.actual||[]).map(x=>normalizeInvoiceNumber(x.number)))]);SearchNumber('');NumberFilter('unchecked');Notes(r?.notes||'');Manager(r?.manager_name||'');ErrorMsg('');Notice('');requestAnimationFrame(()=>report.current?.scrollIntoView({block:'start',behavior:'smooth'}))}
+ function select(d){selectRecord(d,records.find(x=>x.department===d)||null)}
+ function beginEdit(row){if(!row||!canEdit(row))return;if(isProtectedMatch(row)&&!confirm('تعديل مطابقة '+row.department+' المعتمدة أو الملغاة؟ ستُراجع النتيجة وتحفظ من جديد.'))return;Editing(true);EditDept(row.department);EditDate(row.match_date)}
+ function openFromReport(row){pendingOpen.current=row;ShowReport(false);if(day===row.match_date)load();else Day(row.match_date)}
  const parsed=useMemo(()=>{try{return {rows:parseSystemInvoiceNumbers(expected),error:''}}catch(e){return {rows:[],error:e.message}}},[expected]);
  const physicalCount=physical===''?null:/^\d+$/.test(physical)&&Number.isSafeInteger(Number(physical))&&Number(physical)<=2147483647?Number(physical):null;
  const actual=useMemo(()=>checked.map(number=>({number,item:'',quantity:null})),[checked]);
  const result=useMemo(()=>countInvoiceResult(parsed.rows,actual,physicalCount),[parsed.rows,actual,physicalCount]);
- const legacyLocked=record?.verification_mode==='legacy'&&record.status!=='draft';
+ const locked=!!(record&&(!editing||!canEdit(record)));
+ const legacyLocked=record?.verification_mode==='legacy'&&locked;
  const legacyResult=legacyLocked?compareInvoices(record.expected||[],record.actual||[]):null;
- const locked=!!(record&&record.status!=='draft');
  const searchValue=normalizeInvoiceNumber(search);
  const numberRows=useMemo(()=>{
   const map=new Map(parsed.rows.map(r=>[r.number,checked.includes(r.number)?'matched':'unchecked']));
@@ -38,8 +46,11 @@ export default function DepartmentInvoiceMatches({profile}){
  function unmark(number){if(locked)return;Checked(old=>old.filter(n=>n!==number));ErrorMsg('')}
  async function save(status){
   if(!dept||busy)return;ErrorMsg('');Notice('');
+  if(record&&status!=='cancelled'&&!canEdit(record))return ErrorMsg('لا تملك صلاحية التعديل');
+  if(record&&status==='cancelled'&&!canDelete(record))return ErrorMsg('لا تملك صلاحية إلغاء المطابقة');
   try{
    if(status!=='cancelled'){
+    if(!editDept||!editDate||editDate>now())throw Error('حدد القسم والتاريخ الصحيحين');
     if(parsed.error)throw Error(parsed.error);
     if(physical!==''&&physicalCount===null)throw Error('أدخل عدداً فعلياً صحيحاً.');
     if(result.mode==='numbers'&&physicalCount!==null&&checked.length>physicalCount)throw Error('عدد الفواتير المحددة أكبر من العدد الفعلي.');
@@ -47,13 +58,22 @@ export default function DepartmentInvoiceMatches({profile}){
    }
    if(status!=='draft'&&!confirm(status==='approved'?(result.mode==='count'?'اعتماد مطابقة '+dept+' بالعدد؟':'اعتماد نتيجة الفحص بالفروقات الموضحة؟'):'إلغاء المطابقة المعتمدة؟'))return;
    Busy(true);
-   const base={p_department:dept,p_date:day,p_notes:notes,p_manager:manager,p_status:status,p_updated_at:record?.updated_at||null};
-   const r=legacyLocked?await supabase.rpc('save_department_invoice_match',{...base,p_expected:record.expected,p_actual:record.actual}):await supabase.rpc('save_department_invoice_count_match',{...base,p_expected:parsed.rows,p_actual:result.mode==='count'?[]:actual,p_physical_count:physicalCount,p_mode:result.mode});
+   const base={p_department:status==='cancelled'?dept:editDept,p_date:status==='cancelled'?day:editDate,p_notes:notes,p_manager:manager,p_status:status,p_updated_at:record?.updated_at||null};
+   const payload={...base,p_expected:parsed.rows,p_actual:result.mode==='count'?[]:actual,p_physical_count:physicalCount,p_mode:result.mode};
+   const r=record&&status!=='cancelled'?await supabase.rpc('edit_department_invoice_match',{...payload,p_id:record.id}):
+     legacyLocked?await supabase.rpc('save_department_invoice_match',{...base,p_expected:record.expected,p_actual:record.actual}):await supabase.rpc('save_department_invoice_count_match',payload);
    if(r.error)throw r.error;
-   Dept('');Record(null);Notice(status==='approved'?'تم اعتماد المطابقة':status==='cancelled'?'تم إلغاء المطابقة':'تم حفظ المسودة');await load();
+   if(onBack&&status!=='cancelled'){onBack(editDate);return}
+   Dept('');Record(null);Editing(false);Notice(status==='approved'?'تم اعتماد المطابقة':status==='cancelled'?'تم إلغاء المطابقة':'تم حفظ المسودة');
+   if(status!=='cancelled'&&editDate!==day)Day(editDate);else await load();
   }catch(e){ErrorMsg(e.message)}finally{Busy(false)}
  }
- async function remove(){if(!confirm('حذف المطابقة الملغاة نهائياً؟'))return;Busy(true);const r=await supabase.rpc('delete_cancelled_department_match',{p_id:record.id});if(r.error)ErrorMsg(r.error.message);else{Dept('');Record(null);await load()}Busy(false)}
+ async function remove(row=record){
+  if(!row||!canDelete(row)||busy)return;
+  if(!confirm('حذف مطابقة '+row.department+' بتاريخ '+row.match_date+' نهائياً؟'))return;
+  Busy(true);ErrorMsg('');Notice('');
+  try{await deleteDepartmentMatch(row);if(onBack){onBack(row.match_date);return}if(record?.id===row.id){Dept('');Record(null);Editing(false)}Notice('تم حذف المطابقة');await load()}catch(e){ErrorMsg(e.message)}finally{Busy(false)}
+ }
  function csv(){
   if(parsed.error&&!legacyLocked)return;
   const escape=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -61,11 +81,11 @@ export default function DepartmentInvoiceMatches({profile}){
   const data=[['القسم',dept],['التاريخ',day],['عدد النظام',legacyLocked?legacyResult.expected:result.expected],['العدد الفعلي',legacyLocked?legacyResult.actual:physicalCount],['طريقة المطابقة',legacyLocked?'الطريقة السابقة':result.mode==='count'?'بالعدد فقط':'فحص الأرقام'],[],['رقم الفاتورة','الحالة'],...details].map(r=>r.map(escape).join(',')).join('\n');
   const url=URL.createObjectURL(new Blob(['\ufeff'+data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='مطابقة-'+dept+'-'+day+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- if(showReport)return <DepartmentInvoiceReport profile={profile} initialDay={day} onBack={()=>ShowReport(false)}/>;
- return <div dir="rtl" className="team-cashier dim-page"><div className="page-title"><div><h1>مطابقة فواتير الأقسام</h1><p>عدّ الفواتير اليومية، وفحص أرقامها عند وجود فرق.</p></div><button className="soft" onClick={load}>تحديث</button></div>{error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="auto-note">{notice}</div>}
+ if(showReport)return <DepartmentInvoiceReport profile={profile} initialDay={day} onBack={()=>{ShowReport(false);load()}} onEdit={openFromReport}/>;
+ return <div dir="rtl" className="team-cashier dim-page"><div className="page-title"><div><h1>مطابقة فواتير الأقسام</h1><p>عدّ الفواتير اليومية، وفحص أرقامها عند وجود فرق.</p></div><div className="team-actions">{onBack&&<button className="soft" onClick={()=>onBack(day)}><ArrowRight size={16}/> العودة للتقرير</button>}<button className="soft" disabled={busy} onClick={load}>تحديث</button></div></div>{error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="auto-note">{notice}</div>}
  <div className="section-report-link"><button className="soft section-report-button" onClick={()=>ShowReport(true)}>تقارير مطابقة فواتير الأقسام</button></div>
  <section className="records operation-form"><label>التاريخ<input type="date" value={day} max={now()} disabled={busy} onChange={e=>Day(e.target.value)}/></label><div className="cashier-summary"><div>الأقسام<b>{departments.length}</b></div><div>المعتمدة<b>{records.filter(r=>r.status==='approved').length}</b></div><div>قيد المطابقة<b>{departments.length-records.filter(r=>r.status==='approved').length}</b></div></div><label>الحالة<select value={filter} onChange={e=>Filter(e.target.value)}><option value="all">الكل</option><option value="approved">معتمدة</option><option value="pending">بانتظار المطابقة</option></select></label><div className="dim-departments">{departments.filter(d=>filter==='all'||(filter==='approved')===(records.find(r=>r.department===d)?.status==='approved')).map(d=>{const r=records.find(x=>x.department===d);return <button className={dept===d?'primary':'soft'} key={d} disabled={busy} onClick={()=>select(d)}>{d}<small>{statusLabel(r)}</small>{r?.physical_count!=null&&<small>{formatCount(new Set((r.expected||[]).map(x=>x.number)).size)} نظام · {formatCount(r.physical_count)} فعلي</small>}</button>})}</div></section>
- {dept&&<section className="records operation-form" ref={report}><h2>{dept} — {day}</h2><label>مسؤول القسم<input disabled={locked||busy} value={manager} onChange={e=>Manager(e.target.value)}/></label>
+ {dept&&<section className="records operation-form" ref={report}><h2>{dept} — {day}</h2>{record&&<div className="team-actions">{canEdit(record)&&!editing&&<button className="soft" disabled={busy} onClick={()=>beginEdit(record)}><Pencil size={16}/> تعديل المطابقة</button>}{canDelete(record)&&!editing&&<button className="soft danger-soft" disabled={busy} onClick={()=>remove(record)}><Trash2 size={16}/> حذف المطابقة</button>}{editing&&<button className="soft" disabled={busy} onClick={()=>selectRecord(record.department,record,false)}>إلغاء التعديل</button>}{isProtectedMatch(record)&&!canEdit(record)&&<small>المطابقة مقفلة — التعديل والحذف للمدير العام فقط.</small>}</div>}{record&&editing&&!locked&&<div className="cashier-field-grid"><label>القسم<select value={editDept} disabled={busy} onChange={e=>EditDept(e.target.value)}>{[...new Set([...departments,record.department])].map(d=><option key={d}>{d}</option>)}</select></label><label>تاريخ المطابقة<input type="date" value={editDate} max={now()} disabled={busy} onChange={e=>EditDate(e.target.value)}/></label></div>}{record?.verification_mode==='legacy'&&editing&&!locked&&<p className="auto-note">سيُحفظ التعديل بطريقة المطابقة الجديدة. أدخل العدد الفعلي قبل إعادة الاعتماد.</p>}<label>مسؤول القسم<input disabled={locked||busy} value={manager} onChange={e=>Manager(e.target.value)}/></label>
  {legacyLocked?<><div className="cashier-summary"><div>المسجلة<b>{legacyResult.expected}</b></div><div>الفعلية<b>{legacyResult.actual}</b></div></div><p>مطابقة محفوظة بالطريقة السابقة</p><div className="dim-table"><table><thead><tr><th>رقم الفاتورة</th><th>الحالة</th></tr></thead><tbody>{legacyResult.rows.map(r=><tr key={r.number}><td>{r.number}</td><td>{r.status}</td></tr>)}</tbody></table></div></>:<>
  <label>أرقام فواتير النظام<textarea disabled={locked||busy} rows={5} value={expected} onChange={e=>Expected(e.target.value)} placeholder={'الصق أرقام الفواتير هنا، كل رقم في سطر\n1001\n1002\n1003'}/></label>
  {parsed.error&&<div className="alert">{parsed.error}</div>}
@@ -80,5 +100,5 @@ export default function DepartmentInvoiceMatches({profile}){
  <div className="dim-table"><table><thead><tr><th>رقم الفاتورة</th><th>الحالة</th>{!locked&&<th>الإجراء</th>}</tr></thead><tbody>{visibleNumbers.map(r=><tr key={r.number}><td dir="ltr">{r.number}</td><td className={r.state==='matched'?'balanced':result.complete||r.state==='extra'?'deficit':''}>{r.state==='matched'?'مطابقة':r.state==='extra'?'زائدة':result.complete?'مفقودة':'لم تُراجع'}</td>{!locked&&<td>{r.state==='unchecked'?<button className="soft dim-mark" disabled={!canCheck} onClick={()=>mark(r.number)}><Check size={16}/> مطابق</button>:<button className="soft" onClick={()=>unmark(r.number)}><Undo2 size={16}/> تراجع</button>}</td>}</tr>)}</tbody></table>{!visibleNumbers.length&&<p className="dim-empty">لا توجد فواتير في هذا العرض.</p>}</div>
  </>)}
  </>}
- <label>الملاحظات<textarea disabled={locked||busy} value={notes} onChange={e=>Notes(e.target.value)}/></label><div className="team-actions">{!locked&&<><button className="soft" disabled={busy||!!parsed.error} onClick={()=>save('draft')}>حفظ مسودة</button><button className="primary" disabled={busy||!!parsed.error||!result.complete} onClick={()=>save('approved')}>{result.mode==='numbers'&&result.complete?'اعتماد نتيجة الفحص':'اعتماد المطابقة'}</button></>}{record?.status==='approved'&&<button className="soft" disabled={busy} onClick={()=>save('cancelled')}>إلغاء الاعتماد</button>}{record?.status==='cancelled'&&<button className="soft" disabled={busy} onClick={remove}>حذف الملغاة</button>}<button className="soft" onClick={csv}>تصدير CSV (Excel)</button><button className="soft" onClick={()=>window.print()}>طباعة / PDF</button></div></section>}</div>
+ <label>الملاحظات<textarea disabled={locked||busy} value={notes} onChange={e=>Notes(e.target.value)}/></label><div className="team-actions">{!locked&&<><button className="soft" disabled={busy||!!parsed.error} onClick={()=>save('draft')}>{record?'حفظ التعديل كمسودة':'حفظ مسودة'}</button><button className="primary" disabled={busy||!!parsed.error||!result.complete} onClick={()=>save('approved')}>{result.mode==='numbers'&&result.complete?'اعتماد نتيجة الفحص':'اعتماد المطابقة'}</button></>}{record?.status==='approved'&&!editing&&canDelete(record)&&<button className="soft" disabled={busy} onClick={()=>save('cancelled')}>إلغاء الاعتماد</button>}<button className="soft" onClick={csv}>تصدير CSV (Excel)</button><button className="soft" onClick={()=>window.print()}>طباعة / PDF</button></div></section>}</div>
 }
