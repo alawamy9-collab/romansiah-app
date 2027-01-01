@@ -7,6 +7,7 @@ import {deviceId,isAndroidPhone,updateBadge} from "./device-access.js";
 import MoneyInput from "./money-input.jsx";
 import CashierReconciliation from './cashier-reconciliation';
 import TeamMessages from './team-messages';
+import {shouldMuteTeamNotification} from './team-conversation-presence.js';
 import {useTeamCall,TeamCallOverlay} from './team-calls';
 import PendingEntries from './pending-entries';
 import {MessageCircle,Calculator} from 'lucide-react';
@@ -1749,7 +1750,7 @@ async function loadProfile(id){if(loadedProfileId.current!==id)L(true);const{dat
 async function auth(e){e.preventDefault();B(true);X('');try{const raw=username.trim();const phone=raw.replace(/[^0-9]/g,'');const clean=/^\d{7,15}$/.test(phone)?phone:raw.toLowerCase();if(!/^\d{7,15}$/.test(clean)&&!/^[a-z0-9._-]{3,32}$/.test(clean))throw new Error('أدخل رقم الهاتف الصحيح.');localStorage.setItem('romansiah_last_username',raw);const{error}=await supabase.auth.signInWithPassword({email:clean+'@romansiah.app',password});if(error)throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة.')}catch(e){X(e.message)}finally{B(false)}}
 useEffect(()=>{if(!profile?.id)return;let alive=true;const update=async()=>{if(!navigator.onLine)return;await supabase.rpc('team_presence_ping',{p_online:true,p_signed_in:true});await supabase.rpc('ack_team_group_messages',{p_ids:null,p_read:false});const pending=await supabase.from('team_messages').select('id').eq('recipient_id',profile.id).is('delivered_at',null).limit(100);if(!pending.error&&pending.data?.length)await supabase.rpc('ack_team_messages',{p_ids:pending.data.map(x=>x.id),p_read:false});const r=await supabase.rpc('team_unread_count');if(alive&&!r.error){updateBadge(r.data);DashboardStats(old=>({...old,unreadMessages:Number(r.data)||0}))}};update();const timer=setInterval(update,25000);window.addEventListener('online',update);return()=>{alive=false;clearInterval(timer);window.removeEventListener('online',update);updateBadge(0)}},[profile?.id]);
 async function logout(){if(teamCall.view)await teamCall.end();if(profile?.id)await supabase.rpc('team_presence_ping',{p_online:false,p_signed_in:false});await updateBadge(0);const savedPushToken=localStorage.getItem('romansiah_push_token');if(savedPushToken&&profile?.id){await supabase.from('user_push_tokens').delete().eq('user_id',profile.id).eq('token',savedPushToken);localStorage.removeItem('romansiah_push_token')}await supabase.auth.signOut();T('home');A(null);localStorage.removeItem('romansiah_page');localStorage.removeItem('romansiah_active');['delivery','nutrition'].forEach(k=>{localStorage.removeItem('romansiah_draft_'+k);localStorage.removeItem('romansiah_current_invoice_'+k)})}
-async function loadNotifications(){if(!profile?.id)return;const {data,error}=await supabase.from('user_notifications').select('id,title,body,created_at,read_at,sound_enabled,operation_type,target_table,target_id,section_key').eq('recipient_id',profile.id).order('created_at',{ascending:false}).limit(30);if(!error)Notifications(data||[])}
+async function loadNotifications(){if(!profile?.id)return;const {data,error}=await supabase.from('user_notifications').select('id,title,body,created_at,read_at,sound_enabled,operation_type,target_table,target_id,section_key,conversation_key').eq('recipient_id',profile.id).order('created_at',{ascending:false}).limit(30);if(!error)Notifications(data||[])}
 function openPending(type){PendingType(type);A(null);T('pending')}
 function openReport(section,locked=false){reportOriginRef.current=locked?{page,active}:null;ReportSection(section);ReportLocked(locked);A(null);T('reports')}
 function returnFromReport(){const origin=reportOriginRef.current;reportOriginRef.current=null;T(origin?.page||'home');A(origin?.active||null)}
@@ -1818,6 +1819,7 @@ useEffect(()=>{
  let active=true,channel=null,pollTimer=null,initialized=false,pushRegistrationListener=null,pushErrorListener=null;
  const seenIds=new Set();
  const deliverNotification=async n=>{
+  if(shouldMuteTeamNotification(n,profile.id))return;
   // Sound is reserved strictly for newly created records; edits and deletions stay silent.
   const team=n.section_key==='team_messages'||n.target_table==='team_messages';const playSound=String(n.operation_type).toUpperCase()==='INSERT'&&n.sound_enabled===true;if(team&&playSound&&!window.Capacitor?.isNativePlatform?.()){new Audio('./romansiah_team_notification.mp3').play().catch(()=>{});}
   n={...n,sound_enabled:playSound};
@@ -1827,7 +1829,7 @@ useEffect(()=>{
   try{
    if(window.Capacitor?.isNativePlatform?.()){
     const permission=await LocalNotifications.checkPermissions();
-    if(permission.display==='granted'){
+    if(permission.display==='granted'&&!shouldMuteTeamNotification(n,profile.id)){
      await LocalNotifications.schedule({notifications:[{
       id:Math.floor(Date.now()%2147483000),
       title:n.title||'الرومانسية',
@@ -1844,7 +1846,7 @@ useEffect(()=>{
  };
  const syncNotifications=async()=>{
   const {data,error}=await supabase.from('user_notifications')
-   .select('id,title,body,created_at,read_at,sound_enabled,operation_type,target_table,target_id,section_key')
+   .select('id,title,body,created_at,read_at,sound_enabled,operation_type,target_table,target_id,section_key,conversation_key')
    .eq('recipient_id',profile.id)
    .order('created_at',{ascending:false}).limit(30);
   if(!active)return;

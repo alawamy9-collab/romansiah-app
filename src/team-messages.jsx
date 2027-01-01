@@ -7,6 +7,7 @@ import './team-chat.css';
 import {VoicePlayer,RecordingBar,useVoiceRecorder} from './team-voice.jsx';
 import {safeAudio,isVoice,REACTIONS,COMPOSER_EMOJI} from './team-voice.js';
 import {TEAM_GROUP_ID,teamPeer,normalizeGroupMessage,isInbound} from './team-group.js';
+import {useTeamConversationPresence} from './team-conversation-presence.jsx';
 const date=x=>new Date(x).toLocaleDateString('ar-YE');
 const time=x=>new Date(x).toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit'});
 const connection={online:'متصل بالإنترنت',offline:'غير متصل بالإنترنت',unknown:'حالة الاتصال غير معروفة',signed_out:'سجّل الخروج'};
@@ -17,6 +18,7 @@ function Avatar({person}){if(person?.id===TEAM_GROUP_ID)return <span className="
 export default function TeamMessages({profile,targetId,onChanged,onCall,callActive}){
  const [rows,Rows]=useState([]),[users,Users]=useState([]),[files,Files]=useState([]),[active,Active]=useState(null),[query,Query]=useState(''),[message,Message]=useState(''),[attachments,Attachments]=useState([]),[reply,ReplyTo]=useState(null),[error,ErrorMsg]=useState(''),[busy,Busy]=useState(false),[pinned,Pinned]=useState(()=>{try{return JSON.parse(localStorage.getItem('team-pins:'+profile.id)||'[]')}catch{return[]}}),[archived,Archived]=useState(false);
  const [showMembers,ShowMembers]=useState(false);
+ const viewing=useTeamConversationPresence(profile,active&&!archived&&!callActive?active:null);
  const [reactions,Reactions]=useState([]),[reactionMenu,ReactionMenu]=useState(null),[emojiOpen,EmojiOpen]=useState(false),[actionsMenu,ActionsMenu]=useState(null);
  const voice=useVoiceRecorder(ErrorMsg),reactionBusy=useRef(new Set()),textInput=useRef(null);
  const scroller=useRef(null),fileInput=useRef(null),cameraInput=useRef(null),loadRef=useRef(0),sending=useRef(false),targetSeen=useRef(null);
@@ -60,7 +62,7 @@ export default function TeamMessages({profile,targetId,onChanged,onCall,callActi
  function beginCall(kind){if(!person||person.is_group||callActive)return;voice.cancel();closeMenus();onCall?.(person,kind)}
  useEffect(()=>{closeMenus();voice.cancel()},[active,archived]);
  useEffect(()=>{if(callActive){voice.cancel();closeMenus()}},[callActive]);
- useEffect(()=>{if(!active||!inbound.length||document.visibilityState!=='visible')return;supabase.rpc(active===TEAM_GROUP_ID?'ack_team_group_messages':'ack_team_messages',{p_ids:inbound,p_read:true}).then(r=>{if(r.error){ErrorMsg(r.error.message);return}Rows(old=>old.map(m=>inbound.includes(m.id)?{...m,read_at:new Date().toISOString()}:m));onChanged?.()})},[active,inbound.join(',')]);
+ useEffect(()=>{if(!active||!inbound.length||(!viewing&&!archived)||document.visibilityState!=='visible')return;supabase.rpc(active===TEAM_GROUP_ID?'ack_team_group_messages':'ack_team_messages',{p_ids:inbound,p_read:true}).then(r=>{if(r.error){ErrorMsg(r.error.message);return}Rows(old=>old.map(m=>inbound.includes(m.id)?{...m,read_at:new Date().toISOString()}:m));onChanged?.()})},[active,viewing,inbound.join(',')]);
  useEffect(()=>{Files([]);if(!ids)return;let disposed=false;Promise.all(Array.from({length:Math.ceil(ids.split(',').length/80)},(_,i)=>supabase.from(active===TEAM_GROUP_ID?'team_group_attachments':'team_message_attachments').select('*').in('message_id',ids.split(',').slice(i*80,(i+1)*80)))).then(results=>({data:results.flatMap(r=>r.data||[]),error:results.find(r=>r.error)?.error})).then(r=>{if(!disposed){if(r.error)ErrorMsg(r.error.message);else Files(r.data||[])}});return()=>{disposed=true}},[ids,active]);
  useEffect(()=>{if(scroller.current)scroller.current.scrollTop=scroller.current.scrollHeight},[active,ids]);
  function choose(id){if(sending.current)return;ShowMembers(false);voice.cancel();Active(id);ReplyTo(null);Attachments([]);Message('');Query('');Archived(false);closeMenus()}
