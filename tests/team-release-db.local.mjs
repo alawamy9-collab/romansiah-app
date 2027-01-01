@@ -138,4 +138,27 @@ await auth(newMember);assert.equal((await db.query("select * from team_group_mes
 await db.query("select send_team_group_chat(gen_random_uuid(),'عضو جديد',null,'[]')");
 assert.equal((await db.query("select * from team_group_messages")).rows.length,3);
 console.log('Team group chat: branch isolation, permission enforcement, shared replies/attachments/reactions, unique notifications, individual reads and automatic new members passed');
+await db.exec('reset role');
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010900_department_invoice_count_match.sql',import.meta.url),'utf8'));
+await auth(m);
+const system=JSON.stringify(['1001','1002','1003'].map(number=>({number,item:'',quantity:null})));
+const found=JSON.stringify([{number:'1001',item:'',quantity:null}]);
+const countSave=async(dept,physical,mode,actual,status='approved',version=null)=>db.query("select save_department_invoice_count_match($1,'2026-12-31',$2::jsonb,$3::jsonb,$4,$5,'','',$6,$7) as id",[dept,system,actual,physical,mode,status,version]);
+await countSave('العد المتساوي',3,'count','[]');
+let countRow=(await db.query("select * from department_invoice_matches where department='العد المتساوي'")).rows[0];
+assert.equal(countRow.physical_count,3);assert.equal(countRow.verification_mode,'count');assert.equal(countRow.actual.length,0);
+await assert.rejects(countSave('فرق غير مكتمل',2,'numbers',found),/أكمل فحص/);
+await assert.rejects(countSave('مطابقة مزيفة',2,'count','[]'),/تساوي العددين/);
+await assert.rejects(countSave('أرقام مكررة',2,'numbers',JSON.stringify([{number:'1001'},{number:'1001'}])),/تكرار/);
+await countSave('فرق مكتمل',2,'numbers',JSON.stringify([{number:'1001'},{number:'9999'}]));
+countRow=(await db.query("select * from department_invoice_matches where department='فرق مكتمل'")).rows[0];
+assert.equal(countRow.physical_count,2);assert.equal(countRow.actual.length,2);
+await countSave('مسودة العد',2,'numbers',found,'draft');
+countRow=(await db.query("select * from department_invoice_matches where department='مسودة العد'")).rows[0];
+await assert.rejects(db.query("select save_department_invoice_match('مسودة العد','2026-12-31','[]','[]','','','draft',$1)",[countRow.updated_at]),/حدّث التطبيق/);
+await countSave('مسودة العد',2,'numbers',JSON.stringify([{number:'1001'},{number:'1002'}]),'approved',countRow.updated_at);
+countRow=(await db.query("select * from department_invoice_matches where department='مسودة العد'")).rows[0];
+await countSave('مسودة العد',2,'numbers','[]','cancelled',countRow.updated_at);
+assert.equal((await db.query("select actual from department_invoice_matches where department='مسودة العد'")).rows[0].actual.length,2);
+console.log('Department invoice counting: exact count without invented IDs, discrepancy verification, duplicates, draft progress, old client guard and cancellation passed');
 }finally{await db.close()}

@@ -14,3 +14,31 @@ export function compareInvoices(expected,actual){
  return {expected:a.size,actual:b.size,rows:keys.map(number=>{const x=a.get(number)||[],y=b.get(number)||[];const dup=rows=>new Set(rows.map(r=>JSON.stringify([r.item,r.quantity]))).size!==rows.length;
  return {number,status:!x.length?'زيادة':!y.length?'ناقصة':dup(x)||dup(y)?'مكررة':fingerprint(x)!==fingerprint(y)?'اختلاف الأصناف أو الكميات':'مطابقة',expected:x,actual:y}})};
 }
+
+// The counting workflow intentionally compares invoice IDs, not product quantities.
+export const normalizeInvoiceNumber=value=>String(value??'').trim().replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));
+export const validInvoiceNumber=value=>/^[\p{L}0-9][\p{L}0-9._/-]{0,99}$/u.test(value)&&/[0-9]/.test(value);
+export function parseSystemInvoiceNumbers(text){
+ const numbers=new Set();
+ for(const [i,line] of String(text||'').split(/\r?\n/).entries()){
+  const first=line.trim().split(/\t|\|/)[0].trim();
+  if(!first||/^(?:رقم\s*(?:الفاتورة|الفاتوره|الفواتير)|الفاتورة|الفاتوره|invoice(?:\s*(?:no\.?|number|#))?|bill\s*(?:no\.?|number)|#)$/i.test(first))continue;
+  const number=normalizeInvoiceNumber(first.replace(/^"|"$/g,''));
+  if(!validInvoiceNumber(number))throw Error('رقم فاتورة غير صالح في الصف '+(i+1));
+  numbers.add(number);
+ }
+ return [...numbers].map(number=>({number,item:'',quantity:null}));
+}
+export function countInvoiceResult(expected,checked,physicalCount){
+ const system=new Set(expected.map(r=>normalizeInvoiceNumber(r.number)));
+ const actual=new Set(checked.map(r=>normalizeInvoiceNumber(r.number)));
+ const hasCount=Number.isSafeInteger(physicalCount)&&physicalCount>=0;
+ const difference=hasCount?physicalCount-system.size:null;
+ const mode=hasCount&&difference===0?'count':'numbers';
+ const checkedCount=actual.size;
+ const complete=hasCount&&(mode==='count'||checkedCount===physicalCount);
+ return {expected:system.size,physicalCount:hasCount?physicalCount:null,difference,mode,checkedCount,complete,
+  matched:[...system].filter(n=>actual.has(n)).length,
+  missing:[...system].filter(n=>!actual.has(n)),
+  extra:[...actual].filter(n=>!system.has(n))};
+}
