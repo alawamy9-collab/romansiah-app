@@ -186,7 +186,7 @@ jobs:
               @PermissionCallback
               private void pairedPermissionCallback(PluginCall call) {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getPermissionState("bluetooth") != PermissionState.GRANTED) {
-                      call.reject("يلزم السماح للتطبيق بالوصول إلى أجهزة Bluetooth المقترنة.");
+                      call.reject("يلزم السماح للتطبيق بالوصول إلى أجهزة Bluetooth المقترنة.", "NOT_SENT");
                       return;
                   }
                   listPaired(call);
@@ -229,7 +229,7 @@ jobs:
               @PermissionCallback
               private void printPermissionCallback(PluginCall call) {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getPermissionState("bluetooth") != PermissionState.GRANTED) {
-                      call.reject("يلزم السماح للتطبيق بالوصول إلى أجهزة Bluetooth المقترنة.");
+                      call.reject("يلزم السماح للتطبيق بالوصول إلى أجهزة Bluetooth المقترنة.", "NOT_SENT");
                       return;
                   }
                   sendToPrinter(call);
@@ -238,12 +238,13 @@ jobs:
               private void sendToPrinter(PluginCall call) {
                   final String wantedName = call.getString("deviceName");
                   final String encoded = call.getString("dataBase64");
-                  if (wantedName == null || encoded == null) { call.reject("بيانات الطباعة غير مكتملة."); return; }
+                  if (wantedName == null || encoded == null) { call.reject("بيانات الطباعة غير مكتملة.", "NOT_SENT"); return; }
                   new Thread(() -> {
                       BluetoothSocket socket = null;
+                      boolean writeStarted = false;
                       try {
                           BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                          if (adapter == null || !adapter.isEnabled()) { call.reject("Bluetooth غير مفعّل."); return; }
+                          if (adapter == null || !adapter.isEnabled()) { call.reject("Bluetooth غير مفعّل.", "NOT_SENT"); return; }
                           BluetoothDevice target = null;
                           Set<BluetoothDevice> bonded = adapter.getBondedDevices();
                           if (bonded != null) {
@@ -252,11 +253,12 @@ jobs:
                                   if (name != null && name.equals(wantedName)) { target = device; break; }
                               }
                           }
-                          if (target == null) { call.reject("الطابعة لم تعد ضمن الأجهزة المقترنة. أعد ربطها من إعدادات Bluetooth."); return; }
+                          if (target == null) { call.reject("الطابعة لم تعد ضمن الأجهزة المقترنة. أعد ربطها من إعدادات Bluetooth.", "NOT_SENT"); return; }
                           socket = target.createRfcommSocketToServiceRecord(SPP_UUID);
                           socket.connect();
                           byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
                           OutputStream output = socket.getOutputStream();
+                          writeStarted = true;
                           output.write(bytes);
                           output.flush();
                           Thread.sleep(350);
@@ -266,9 +268,9 @@ jobs:
                           result.put("bytesSent", bytes.length);
                           call.resolve(result);
                       } catch (SecurityException e) {
-                          call.reject("رفض Android الوصول إلى Bluetooth. تحقق من صلاحية الأجهزة القريبة.", e);
+                          call.reject("رفض Android الوصول إلى Bluetooth. تحقق من صلاحية الأجهزة القريبة.", writeStarted ? "UNCERTAIN" : "NOT_SENT", e);
                       } catch (Exception e) {
-                          call.reject("تعذر الاتصال بالطابعة أو إرسال الفاتورة: " + e.getMessage(), e);
+                          call.reject("تعذر الاتصال بالطابعة أو إرسال الفاتورة: " + e.getMessage(), writeStarted ? "UNCERTAIN" : "NOT_SENT", e);
                       } finally {
                           if (socket != null) {
                               try { socket.close(); } catch (Exception ignored) {}
