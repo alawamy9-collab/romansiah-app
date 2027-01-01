@@ -19,3 +19,16 @@ test('shortage only complete after checking every physical invoice; extra invoic
  assert.equal(countInvoiceResult(expected,[],0).complete,true);
  assert.equal(countInvoiceResult(expected,[],null).complete,false);
 });
+
+import {canonicalTicketDepartment,manualSystemRows,appSystemRows,mergeSystemInvoiceSources,systemSourceKey} from '../src/department-invoice-core.js';
+test('app tickets merge into each real printing department without duplicate numbers',()=>{
+ const feed=[{department:'البروست',number:'151'},{department:'الشاورما',number:'151'},{department:'البروست',number:'152'},{department:'البروست',number:'152'}];
+ const broast=mergeSystemInvoiceSources(parseSystemInvoiceNumbers('١٥١\n900'),appSystemRows(feed,'البروست'));
+ assert.deepEqual(broast.map(r=>[r.number,r.source]),[['151','both'],['900','manual'],['152','app']]);
+ assert.equal(countInvoiceResult(broast,[],3).complete,true);
+ assert.equal(mergeSystemInvoiceSources([],appSystemRows(feed,'الشاورما')).length,1);
+ assert.deepEqual(mergeSystemInvoiceSources(manualSystemRows(broast),[]).map(r=>r.number),['151','900']);
+ assert.equal(canonicalTicketDepartment('المشويات'),'الشوايه');
+ assert.equal(canonicalTicketDepartment('العصائر الرئيسية'),'المشروبات البارده');
+ assert.equal(systemSourceKey(appSystemRows(feed,'البروست')),'151\n152');
+});

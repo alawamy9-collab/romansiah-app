@@ -42,3 +42,28 @@ export function countInvoiceResult(expected,checked,physicalCount){
   missing:[...system].filter(n=>!actual.has(n)),
   extra:[...actual].filter(n=>!system.has(n))};
 }
+
+// Keep source identity in the saved snapshot so refreshed app invoice numbers
+// can be replaced independently without erasing the numbers pasted by staff.
+export function canonicalTicketDepartment(value){
+ const d=String(value||'').trim();
+ if(['المشويات','الشوايه','الشواية'].includes(d))return 'الشوايه';
+ if(['البورست','البروست'].includes(d))return 'البروست';
+ if(['الشوارما','الشاورما'].includes(d))return 'الشاورما';
+ if(['المشكلات','الملوخيه','الملوخية','الملوخيه/المشكلات','الملوخية/المشكلات'].includes(d))return 'الملوخيه/المشكلات';
+ if(['النكهات والإضافات','النكهات والاضافات','الإضافات والنكهات','الاضافات والنكهات'].includes(d))return 'الإضافات والنكهات';
+ if(['المشروبات الباردة','المشروبات البارده','المشروبات البراده','المشروبات البرادة'].includes(d)||d.startsWith('العصائر'))return 'المشروبات البارده';
+ if(['المشروبات الساخنه','المشروبات الساخنة'].includes(d))return 'المشروبات الساخنة';
+ if(['الطعميه','الطعمية','إنتاج الطعمية'].includes(d))return 'الطعمية';
+ if(['الأرز','الرز','الأرز الأبيض','الرز الأبيض'].includes(d))return 'الأرز';
+ return d||'قسم غير محدد';
+}
+export const manualSystemRows=rows=>(rows||[]).filter(r=>r.source!=='app');
+export const appSystemRows=(rows,department)=>(rows||[]).filter(r=>canonicalTicketDepartment(r.department)===canonicalTicketDepartment(department));
+export function mergeSystemInvoiceSources(manual,automatic){
+ const rows=new Map();
+ for(const r of manual||[]){const number=normalizeInvoiceNumber(r.number);if(!validInvoiceNumber(number))throw Error('رقم فاتورة غير صالح: '+number);rows.set(number,{number,item:'',quantity:null,source:'manual'})}
+ for(const r of automatic||[]){const number=normalizeInvoiceNumber(r.number);if(!validInvoiceNumber(number))throw Error('رقم فاتورة التطبيق غير صالح: '+number);rows.set(number,{number,item:'',quantity:null,source:rows.has(number)&&rows.get(number).source!=='app'?'both':'app'})}
+ return [...rows.values()];
+}
+export const systemSourceKey=rows=>[...new Set((rows||[]).map(r=>normalizeInvoiceNumber(r.number)))].sort().join('\n');
