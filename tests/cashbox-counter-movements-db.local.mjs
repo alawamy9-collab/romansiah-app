@@ -50,4 +50,24 @@ await auth(salman);assert.equal((await movements()).length,1);
 await db.exec('reset role');await db.query("delete from financial_voucher_lines where id=$1",[pairedLine]);
 await auth(salman);assert.equal((await movements()).length,0);
 console.log('Cashbox beneficiary: only own line, parent hidden, branch isolation, manager visibility, inactive/anonymous denied, cancellation, edits, deletion, paired-transfer duplication prevention passed');
+await db.exec(`reset role;alter table chart_of_accounts add column account_name text;update chart_of_accounts set account_name='صندوق المستفيد';
+create table journal_entries(id uuid primary key,entry_number bigint,branch_id uuid,entry_date date,created_at timestamptz,description text,created_by uuid,source_voucher_line_id uuid);
+create table journal_entry_lines(id uuid primary key default gen_random_uuid(),journal_entry_id uuid,account_id uuid,entry_side text,amount numeric);`);
+const sourceAccount=uid(21),expense=uid(22),manual=uid(23),transfer=uid(24),linked=uid(25);
+await db.query(`insert into chart_of_accounts values ($1,$2,$3,'صندوق أيهم'),($4,$2,null,'مصروفات ومشتريات متنوعة')`,[sourceAccount,branch,source,expense]);
+await db.query(`insert into journal_entries values ($1,109,$2,'2027-01-02',now(),'قيد يدوي',$3,null),($4,110,$2,'2027-01-02',now(),'تحويل',$3,null),($5,111,$2,'2027-01-02',now(),'قيد آلي',$3,$6)`,[manual,branch,ayham,transfer,linked,line]);
+await db.query(`insert into journal_entry_lines(journal_entry_id,account_id,entry_side,amount) values ($1,$2,'debit',5000),($1,$3,'credit',5000),($4,$2,'credit',700),($4,$5,'debit',700),($6,$2,'credit',90000),($6,$3,'debit',90000)`,[manual,sourceAccount,expense,transfer,account,linked]);
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270102011700_journal_account_movements.sql',import.meta.url),'utf8'));
+const journals=async (box=null,end='2027-01-02')=>(await db.query('select * from cashbox_journal_movements($1,$2)',[end,box])).rows;
+const statement=async id=>(await db.query('select * from journal_account_movements($1,$2)',[id,'2027-01-02'])).rows;
+await auth(ayham);let j=(await journals()).sort((a,b)=>a.voucher_number.localeCompare(b.voucher_number));assert.deepEqual(j.map(x=>[x.voucher_number,x.voucher_type,Number(x.amount)]),[['109','receipt',5000],['110','payment',700]]);assert.equal(j[0].source_cash_box_name,'مصروفات ومشتريات متنوعة');assert.equal((await statement(expense)).length,0);assert.equal((await journals(target)).length,0);
+await auth(salman);assert.deepEqual((await journals()).map(x=>[x.voucher_number,x.voucher_type,Number(x.amount)]),[['110','receipt',700]]);
+await auth(manager);assert.equal((await journals()).length,3);assert.equal((await journals(null,'2027-01-01')).length,0);assert.deepEqual((await statement(expense)).map(x=>[x.entry_number,x.entry_side,Number(x.amount)]),[['109','credit',5000]]);
+await db.exec('reset role');await db.query("update financial_vouchers set status='pending' where id=$1",[voucher]);await auth(manager);assert.equal((await statement(expense)).length,2);assert.equal((await journals()).length,3);
+await auth(outsider);assert.equal((await journals()).length,0);assert.equal((await statement(expense)).length,0);
+await auth(inactive);assert.equal((await journals()).length,0);
+await db.exec('reset role;set role anon');await assert.rejects(journals(),/permission denied/);
+await db.exec('reset role');await db.query("update journal_entry_lines set amount=5100 where journal_entry_id=$1",[manual]);await auth(ayham);assert.equal(Number((await journals()).find(x=>x.voucher_number==='109').amount),5100);
+console.log('Journal movements: both sides, manual vs linked, cancellation, date, branch/ownership and updates passed');
+
 }finally{await db.close()}
