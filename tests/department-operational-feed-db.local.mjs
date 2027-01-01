@@ -22,6 +22,7 @@ insert into invoices values ('${inv}','${b}','151','delivery','printed','2027-01
 insert into invoice_items(invoice_id,item_name) values ('${inv}','ربع بروست'),('${inv}','ربع بروست'),('${inv}','شاورما'),('${inv}','عصير'),('${inv}','عصير قارورة'),('${draft}','ربع بروست'),('${draft}','شواية'),('${foreign}','ربع بروست');
 `);
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101011300_department_operational_invoice_feed.sql',import.meta.url),'utf8'));
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101011400_department_invoice_period_feed.sql',import.meta.url),'utf8'));
 const auth=async uid=>{await db.exec('reset role; set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid])};
 const feed=async(day='2027-01-01')=>(await db.query('select * from department_system_invoice_numbers($1)',[day])).rows;
 await auth(u);let rows=await feed();
@@ -29,8 +30,11 @@ assert.deepEqual(rows.filter(r=>r.department==='البروست').map(r=>r.number
 assert.deepEqual(rows.filter(r=>r.department==='الشاورما').map(r=>r.number),['151']);
 assert.deepEqual(rows.filter(r=>r.department==='المشروبات البارده').map(r=>r.number),['151']);
 assert.equal(rows.length,3);assert.equal((await feed('2026-12-31')).length,0);
-await auth(other);assert.ok((await feed()).every(r=>r.number!=='151'));
-await auth(denied);assert.equal((await feed()).length,0);
+const periodFeed=async (from,to)=>(await db.query('select * from department_system_invoice_period($1,$2)',[from,to])).rows;
+const windowRows=await periodFeed('2027-01-01','2027-01-01');assert.equal(windowRows.length,3);assert.deepEqual(windowRows.find(r=>r.department==='البروست').numbers,['151']);
+assert.equal((await periodFeed(null,'2027-01-01')).length,3);assert.equal((await periodFeed('2026-12-01','2026-12-31')).length,0);
+await auth(other);assert.ok((await feed()).every(r=>r.number!=='151'));assert.ok((await periodFeed(null,'2027-01-01')).every(r=>!r.numbers.includes('151')));
+await auth(denied);assert.equal((await feed()).length,0);assert.equal((await periodFeed(null,'2027-01-01')).length,0);
 await db.exec('reset role;set role anon');await assert.rejects(feed(),/permission denied/);
 await db.exec('reset role');await db.query("update invoices set status='printed' where id=$1",[draft]);
 await auth(u);rows=await feed();assert.equal(rows.filter(r=>r.department==='البروست').length,2);assert.ok(rows.some(r=>r.department==='الشوايه'&&r.number==='152'));

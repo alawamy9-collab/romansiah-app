@@ -11,9 +11,9 @@ import {isProtectedMatch} from './department-match-access.js';
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-US');
 const escape=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const datePeriod=day=>day?{...makeManufacturingPeriod(),mode:'day',day}:makeManufacturingPeriod();
-export default function DepartmentInvoiceReport({profile,initialDay,onBack,onOpen,onEdit}){
+export default function DepartmentInvoiceReport({profile,initialDay,initialPeriod,onBack,onOpen,onEdit}){
  const {canEdit,canDelete}=useDepartmentMatchAccess(profile);
- const [period,Period]=useState(()=>datePeriod(initialDay)),[rows,Rows]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[department,Department]=useState(''),[status,Status]=useState('all'),[selected,Selected]=useState(null),[revision,Revision]=useState(0);
+ const [period,Period]=useState(()=>initialPeriod||datePeriod(initialDay)),[rows,Rows]=useState([]),[busy,Busy]=useState(false),[error,ErrorMsg]=useState(''),[department,Department]=useState(''),[status,Status]=useState('all'),[selected,Selected]=useState(null),[revision,Revision]=useState(0);
  const reportRef=useRef(null);
  useEffect(()=>{let live=true;Rows([]);Selected(null);ErrorMsg('');if(!manufacturingPeriodBounds(period).valid){Busy(false);return}Busy(true);
   fetchManufacturingPeriodRows(()=>supabase.from('department_invoice_matches').select('*').eq('branch_id',profile.branch_id),'match_date',period).then(r=>{if(!live)return;if(r.error)ErrorMsg(r.error.message);else Rows((r.data||[]).map(departmentMatchReportRow).sort((a,b)=>b.match_date.localeCompare(a.match_date)||a.department.localeCompare(b.department,'ar')))}).catch(e=>{if(live)ErrorMsg(e.message)}).finally(()=>{if(live)Busy(false)});return()=>{live=false};
