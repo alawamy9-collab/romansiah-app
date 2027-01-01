@@ -32,6 +32,8 @@ await db.exec("alter table profiles add column phone text; alter table user_noti
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010000_team_permissions_invoice_reconciliation.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010200_team_message_reactions.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010300_cashier_reconciliation_serial.sql',import.meta.url),'utf8'));
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010400_team_calls.sql',import.meta.url),'utf8'));
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010500_team_call_heartbeat.sql',import.meta.url),'utf8'));
 const auth=async x=>{await db.exec('reset role; set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[x])};
 const settle=async(cash,rev)=>db.query("select save_cashier_reconciliation($1,'abdullah','2026-12-31',1000,$2::jsonb,'[]'::jsonb,$3)",[id,JSON.stringify({cash,jeeb:200,jawali:0,flousak:0,haseb:0,onecash:0,returns:100}),rev]);
 await auth(u);await settle(350,0);await settle(350,0);
@@ -70,6 +72,17 @@ await auth(o);assert.equal((await db.query("select * from team_message_reactions
 await auth(m);assert.equal((await db.query("select mime from team_message_attachments where message_id=$1",[voiceMsg])).rows[0].mime,'audio/webm;codecs=opus');await db.query("select set_team_reaction($1,'😂')",[voiceMsg]);assert.equal((await db.query("select * from team_message_reactions where message_id=$1",[voiceMsg])).rows.length,2);
 await db.query("select set_team_reaction($1,null)",[voiceMsg]);assert.equal((await db.query("select * from team_message_reactions where message_id=$1",[voiceMsg])).rows.length,1);await assert.rejects(db.query("select set_team_reaction($1,'invalid')",[voiceMsg]),/غير صالح/);
 console.log('Voice attachment and reaction privacy, updates, removal and invalid reaction checks passed');
+const call1='50000000-0000-0000-0000-000000000080',call2='50000000-0000-0000-0000-000000000081',offer='v=0\nmock offer',answer='v=0\nmock answer';
+await auth(u);let started=await db.query("select start_team_call($1,$2,'video',$3) as call",[call1,m,offer]);assert.equal(started.rows[0].call.status,'ringing');assert.equal(started.rows[0].call.kind,'video');
+await assert.rejects(db.query("select start_team_call($1,$2,'audio',$3)",[call2,o,offer]),/مشغول/);
+await assert.rejects(db.query("select answer_team_call($1,$2)",[call1,answer]),/موجهة/);
+await auth(o);assert.equal((await db.query("select poll_team_call($1) as call",[call1])).rows[0].call,null);
+await assert.rejects(db.query("select finish_team_call($1,'ended')",[call1]),/غير متاحة/);await assert.rejects(db.query("select * from team_calls"),/permission denied/);
+await auth(m);let incoming=(await db.query("select poll_team_call(null) as call")).rows[0].call;assert.equal(incoming.id,call1);assert.equal(incoming.offer,offer);await db.query("select answer_team_call($1,$2)",[call1,answer]);
+await auth(u);let accepted=(await db.query("select poll_team_call($1) as call",[call1])).rows[0].call;assert.equal(accepted.status,'accepted');assert.equal(accepted.answer,answer);
+await db.query("select finish_team_call($1,'ended')",[call1]);let ended=(await db.query("select poll_team_call($1) as call",[call1])).rows[0].call;assert.equal(ended.status,'ended');assert.equal(ended.offer,null);assert.equal(ended.answer,null);
+await db.query("select start_team_call($1,$2,'audio',$3)",[call2,m,offer]);await auth(m);await db.query("select finish_team_call($1,'ended')",[call2]);assert.equal((await db.query("select poll_team_call($1) as call",[call2])).rows[0].call.status,'declined');
+console.log('Calls: audio/video invitation, accept, decline, busy lock, participant privacy and SDP cleanup passed');
 await auth(m);const match=await db.query("select save_department_invoice_match('البروست','2026-12-31','[]','[]','','','draft',null) as id");assert.ok(match.rows[0].id);
 await auth(o);assert.equal((await db.query("select * from department_invoice_matches")).rows.length,0);
 console.log('NEW: attachment privacy, receipt read confirmation, mobile access and department match permissions passed');

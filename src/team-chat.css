@@ -18,3 +18,6 @@
 
 .rc-audio-content input[type=range]{position:static;opacity:1;direction:ltr;height:24px;background:transparent;cursor:pointer;accent-color:var(--rc-accent)}
 .rc-audio-content input[type=range]:disabled{cursor:default;opacity:.5}
+
+.rc-thread-head .rc-call-btn{color:var(--rc-accent);background:#b8757d12;flex-shrink:0}.rc-thread-head .rc-call-btn:disabled{opacity:.45}.rc-thread-head>div{min-width:0}.rc-thread-head>div b,.rc-thread-head>div small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:480px){.rc-thread-head{gap:5px}.rc-thread-head .rc-avatar{width:36px;height:36px;flex-basis:36px}.rc-thread-head button{width:29px;flex-shrink:0}.rc-thread-head>div b{font-size:14px}.rc-thread-head>div small{font-size:10px}.rc-thread-head .rc-thread-extra{width:25px}.rc-thread-head .rc-thread-extra svg{width:16px}}
