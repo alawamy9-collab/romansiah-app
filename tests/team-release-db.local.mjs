@@ -34,6 +34,9 @@ await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010200_t
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010300_cashier_reconciliation_serial.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010400_team_calls.sql',import.meta.url),'utf8'));
 await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010500_team_call_heartbeat.sql',import.meta.url),'utf8'));
+await db.exec(await fs.readFile(new URL('../supabase/migrations/20270101010600_cashier_sms_owner_only.sql',import.meta.url),'utf8'));
+const owner='20000000-0000-0000-0000-000000000004';
+await db.query("insert into profiles(id,branch_id,full_name,role,is_active) values ($1,$2,'General manager','owner',true)",[owner,b]);
 const auth=async x=>{await db.exec('reset role; set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[x])};
 const settle=async(cash,rev)=>db.query("select save_cashier_reconciliation($1,'abdullah','2026-12-31',1000,$2::jsonb,'[]'::jsonb,$3)",[id,JSON.stringify({cash,jeeb:200,jawali:0,flousak:0,haseb:0,onecash:0,returns:100}),rev]);
 await auth(u);await settle(350,0);await settle(350,0);
@@ -52,6 +55,19 @@ await db.query("select cancel_cashier_reconciliation($1,2)",[id]);assert.equal((
 await db.query("select delete_cancelled_cashier_reconciliation($1,3)",[id]);assert.equal((await db.query('select * from cashier_reconciliations')).rows.length,0);
 await auth(u);const id2='50000000-0000-0000-0000-000000000099';await db.query("select save_cashier_reconciliation($1,'abdullah','2026-12-31',0,$2::jsonb,'[]'::jsonb,0)",[id2,JSON.stringify({cash:0,jeeb:0,jawali:0,flousak:0,haseb:0,onecash:0,returns:0})]);assert.equal(Number((await db.query('select reconciliation_number from cashier_reconciliations where id=$1',[id2])).rows[0].reconciliation_number),2);
 console.log('Cashier numbers: starts at 1, survives edit and retry, never reuses deleted number');
+await auth(u);
+await assert.rejects(db.query("select cashier_sms_phone($1)",[id2]),/المدير العام فقط/);
+await assert.rejects(db.query("select record_cashier_sms($1,true)",[id2]),/المدير العام فقط/);
+await auth(m);
+await assert.rejects(db.query("select cashier_sms_phone($1)",[id2]),/المدير العام فقط/);
+await assert.rejects(db.query("select record_cashier_sms($1,true)",[id2]),/المدير العام فقط/);
+await auth(owner);
+await db.query("select save_cashier_phone('abdullah','عبدالله','777111222')");
+assert.equal((await db.query("select cashier_sms_phone($1) as phone",[id2])).rows[0].phone,'777111222');
+await db.query("select record_cashier_sms($1,true)",[id2]);
+assert.equal((await db.query("select sent_by from cashier_sms_log where reconciliation_id=$1",[id2])).rows[0].sent_by,owner);
+console.log('Cashier SMS: owner allowed, ordinary manager and employee denied even on their own reconciliation');
+
 const msg='50000000-0000-0000-0000-000000000010';
 await auth(u);await db.query("select send_team_chat($1,$2,'hello',null,$3::jsonb)",[msg,m,JSON.stringify([{name:'example.txt',mime:'text/plain',data:'aGVsbG8='}])]);
 assert.equal((await db.query("select * from team_message_attachments")).rows.length,1);
