@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Mic,Square,Trash2,Play,Pause} from 'lucide-react';
-import {MAX_VOICE_SECONDS,MAX_VOICE_BYTES,voiceFormat,voiceTime,safeAudio} from './team-voice.js';
+import {MAX_VOICE_SECONDS,MAX_VOICE_BYTES,voiceFormat,voiceTime,safeAudio,decodeVoicePayload} from './team-voice.js';
+import {isAndroidPhone,startNativeVoice,stopNativeVoice,cancelNativeVoice} from './device-access.js';
 
 export function VoicePlayer({file,blob,label='رسالة صوتية'}){
  const [url,Url]=useState(''),[playing,Playing]=useState(false),[position,Position]=useState(0),[duration,Duration]=useState(0),[failed,Failed]=useState(false);
@@ -23,30 +24,46 @@ export function useVoiceRecorder(onError){
  const current=useRef(null),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;cancel()}},[]);
  function release(s){clearInterval(s.timer);s.stream?.getTracks().forEach(t=>t.stop())}
- function cancel(){const s=current.current;current.current=null;if(s){s.cancelled=true;try{if(s.recorder?.state!=='inactive')s.recorder?.stop()}catch{}release(s)}if(mounted.current){Phase('idle');Draft(null);Elapsed(0)}}
+ function cancel(){const s=current.current;current.current=null;if(s){s.cancelled=true;if(s.native)cancelNativeVoice(s.token).catch(()=>{});try{if(s.recorder?.state!=='inactive')s.recorder?.stop()}catch{}release(s)}if(mounted.current){Phase('idle');Draft(null);Elapsed(0)}}
  async function start(){
   if(current.current||draft)return;
-  if(!navigator.mediaDevices?.getUserMedia||!globalThis.MediaRecorder){onError('التسجيل الصوتي يحتاج متصفحاً أو نسخة تطبيق تدعم الميكروفون.');return}
-  const s={cancelled:false};current.current=s;Phase('requesting');Elapsed(0);
+  const s={cancelled:false,native:isAndroidPhone(),token:'voice-'+Date.now()+'-'+Math.random().toString(36).slice(2)};current.current=s;Phase('requesting');Elapsed(0);
+  if(s.native){
+   try{
+    await startNativeVoice(s.token);
+    if(s.cancelled||!mounted.current||current.current!==s){await cancelNativeVoice(s.token);return}
+    s.started=Date.now();Phase('recording');
+    s.timer=setInterval(()=>{const seconds=Math.floor((Date.now()-s.started)/1000);Elapsed(Math.min(seconds,MAX_VOICE_SECONDS));if(seconds>=MAX_VOICE_SECONDS)stop()},200);
+    return;
+   }catch(e){
+    if(current.current!==s||s.cancelled)return;
+    // A previously installed bridge may not implement voice yet. Only fall
+    // back in that case, never bypass an explicit microphone permission denial.
+    if(!/not implemented|unimplemented|not available|does not have an implementation/i.test(String(e.message||e))){cancel();onError(e.message||'تعذر فتح ميكروفون الهاتف');return}
+    s.native=false;
+   }
+  }
+  if(!navigator.mediaDevices?.getUserMedia||!globalThis.MediaRecorder){cancel();onError('التسجيل الصوتي يحتاج متصفحاً أو نسخة تطبيق تدعم الميكروفون.');return}
   try{
    const stream=await navigator.mediaDevices.getUserMedia({audio:true});s.stream=stream;
    if(s.cancelled||!mounted.current||current.current!==s){release(s);return}
    const [mime]=voiceFormat();const options={audioBitsPerSecond:32000,...(mime?{mimeType:mime}:{})};
-   const recorder=new MediaRecorder(stream,options);s.recorder=recorder;const parts=[];let size=0;
+   let recorder;try{recorder=new MediaRecorder(stream,options)}catch{recorder=new MediaRecorder(stream)}s.recorder=recorder;const parts=[];let size=0;
    recorder.ondataavailable=e=>{if(e.data?.size){parts.push(e.data);size+=e.data.size;if(size>MAX_VOICE_BYTES){s.tooLarge=true;if(recorder.state!=='inactive')recorder.stop()}}};
    recorder.onerror=()=>{if(current.current===s){cancel();onError('تعذر تسجيل الصوت. حاول مرة أخرى.')}};
    recorder.onstop=()=>{release(s);if(s.cancelled||!mounted.current||current.current!==s)return;current.current=null;
-    const type=recorder.mimeType||parts[0]?.type||mime;const blob=new Blob(parts,{type});const seconds=Math.max(1,Math.round((Date.now()-s.started)/1000));
+    const type=[parts[0]?.type,recorder.mimeType,mime].find(t=>safeAudio(t))||'';const blob=new Blob(parts,{type});const seconds=Math.max(1,Math.round((Date.now()-s.started)/1000));
     if(s.tooLarge||blob.size>MAX_VOICE_BYTES||!blob.size||!safeAudio(type)){Phase('idle');Elapsed(0);onError('تعذر حفظ التسجيل أو تجاوز حجمه 2 ميجابايت.');return}
     const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
-    const file=new File([blob],'رسالة صوتية_'+seconds+'s.'+ext,{type});
-    Draft({file,blob,seconds});Phase('preview');
+    const name='رسالة صوتية_'+seconds+'s.'+ext;
+    Draft({name,blob,seconds});Phase('preview');
    };
    s.started=Date.now();recorder.start(250);Phase('recording');
    s.timer=setInterval(()=>{const seconds=Math.floor((Date.now()-s.started)/1000);Elapsed(Math.min(seconds,MAX_VOICE_SECONDS));if(seconds>=MAX_VOICE_SECONDS&&recorder.state!=='inactive')recorder.stop()},200);
   }catch(e){if(current.current===s){cancel();onError(e.name==='NotAllowedError'?'اسمح للتطبيق باستخدام الميكروفون أولاً.':'تعذر فتح الميكروفون: '+(e.message||'خطأ غير معروف'))}else release(s)}
  }
- function stop(){const s=current.current;if(s?.recorder?.state==='recording'){Phase('finishing');s.recorder.stop()}}
+ async function stop(){const s=current.current;if(!s||s.stopping)return;if(s.native){s.stopping=true;Phase('finishing');clearInterval(s.timer);try{const result=await stopNativeVoice(s.token);if(s.cancelled||current.current!==s||!mounted.current)return;const draft=decodeVoicePayload(result);current.current=null;Draft(draft);Phase('preview')}catch(e){if(current.current===s){cancel();onError(e.message||'تعذر حفظ التسجيل الصوتي')}}return}if(s.recorder?.state==='recording'){s.stopping=true;Phase('finishing');s.recorder.stop()}}
+
  return {phase,elapsed,draft,start,stop,cancel};
 }
 export function RecordingBar({voice}){

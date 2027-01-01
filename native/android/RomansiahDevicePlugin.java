@@ -9,6 +9,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.media.MediaRecorder;
+import android.util.Base64;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
 import android.provider.Settings;
 import android.telephony.SmsManager;
 import com.getcapacitor.JSObject;
@@ -24,8 +32,81 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-@CapacitorPlugin(name="RomansiahDevice", permissions={@Permission(alias="sms",strings={Manifest.permission.SEND_SMS})})
+@CapacitorPlugin(name="RomansiahDevice", permissions={@Permission(alias="sms",strings={Manifest.permission.SEND_SMS}),@Permission(alias="microphone",strings={Manifest.permission.RECORD_AUDIO})})
 public class RomansiahDevicePlugin extends Plugin {
+ private static final int VOICE_MAX_BYTES=2097152;
+ private final Handler voiceHandler=new Handler(Looper.getMainLooper());
+ private MediaRecorder voiceRecorder;
+ private File voiceFile;
+ private String voiceToken;
+ private long voiceStarted;
+ private int voiceSeconds;
+ private boolean voiceReady;
+ private final Runnable voiceTimeout=()->{synchronized(this){if(voiceRecorder!=null)finishVoice();}};
+
+ @PluginMethod public synchronized void startVoice(PluginCall call){
+  String token=call.getString("token");
+  if(token==null||token.length()>100||token.isEmpty()){call.reject("طلب تسجيل غير صالح");return;}
+  if(voiceToken!=null){call.reject("يوجد تسجيل قيد التنفيذ");return;}
+  voiceToken=token;
+  if(getPermissionState("microphone")!=PermissionState.GRANTED){requestPermissionForAlias("microphone",call,"voicePermission");return;}
+  beginVoice(call);
+ }
+ @PermissionCallback private synchronized void voicePermission(PluginCall call){
+  if(!ownsVoice(call)){call.reject("تم إلغاء التسجيل");return;}
+  if(getPermissionState("microphone")!=PermissionState.GRANTED){clearVoice();call.reject("اسمح للتطبيق باستخدام الميكروفون أولاً");return;}
+  beginVoice(call);
+ }
+ private boolean ownsVoice(PluginCall call){return voiceToken!=null&&voiceToken.equals(call.getString("token"));}
+ private void beginVoice(PluginCall call){
+  try{
+   voiceFile=File.createTempFile("romansiah_voice_",".m4a",getContext().getCacheDir());
+   voiceRecorder=new MediaRecorder();
+   voiceRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+   voiceRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+   voiceRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+   voiceRecorder.setAudioChannels(1);
+   voiceRecorder.setAudioSamplingRate(44100);
+   voiceRecorder.setAudioEncodingBitRate(48000);
+   voiceRecorder.setOutputFile(voiceFile.getAbsolutePath());
+   voiceRecorder.prepare();
+   voiceRecorder.start();
+   voiceStarted=SystemClock.elapsedRealtime();
+   voiceHandler.postDelayed(voiceTimeout,120000);
+   call.resolve();
+  }catch(Exception e){clearVoice();call.reject("تعذر تسجيل الصوت من ميكروفون الهاتف",e);}
+ }
+ private void finishVoice(){
+  voiceHandler.removeCallbacks(voiceTimeout);
+  if(voiceRecorder==null)return;
+  try{
+   voiceRecorder.stop();
+   voiceSeconds=Math.min(120,Math.max(1,(int)Math.round((SystemClock.elapsedRealtime()-voiceStarted)/1000.0)));
+   voiceReady=voiceFile!=null&&voiceFile.length()>0&&voiceFile.length()<=VOICE_MAX_BYTES;
+  }catch(Exception ignored){voiceReady=false;}
+  finally{try{voiceRecorder.release();}catch(Exception ignored){}voiceRecorder=null;}
+ }
+ @PluginMethod public synchronized void stopVoice(PluginCall call){
+  if(!ownsVoice(call)){call.reject("التسجيل غير متاح");return;}
+  finishVoice();
+  try{
+   if(!voiceReady||voiceFile==null||voiceFile.length()>VOICE_MAX_BYTES)throw new IllegalStateException("التسجيل فارغ أو أكبر من الحد المسموح");
+   try(FileInputStream in=new FileInputStream(voiceFile);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+    byte[] buffer=new byte[8192];int count;
+    while((count=in.read(buffer))!=-1){out.write(buffer,0,count);if(out.size()>VOICE_MAX_BYTES)throw new IllegalStateException("حجم التسجيل كبير");}
+    JSObject result=new JSObject();result.put("data",Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP));result.put("mime","audio/mp4");result.put("seconds",voiceSeconds);
+    clearVoice();call.resolve(result);
+   }
+  }catch(Exception e){clearVoice();call.reject("تعذر تجهيز التسجيل. أعد التسجيل وحاول مجدداً",e);}
+ }
+ @PluginMethod public synchronized void cancelVoice(PluginCall call){if(ownsVoice(call))clearVoice();call.resolve();}
+ private void clearVoice(){
+  voiceHandler.removeCallbacks(voiceTimeout);
+  if(voiceRecorder!=null){try{voiceRecorder.stop();}catch(Exception ignored){}try{voiceRecorder.release();}catch(Exception ignored){}voiceRecorder=null;}
+  if(voiceFile!=null){voiceFile.delete();voiceFile=null;}
+  voiceReady=false;voiceToken=null;voiceSeconds=0;
+ }
+ @Override protected synchronized void handleOnDestroy(){clearVoice();super.handleOnDestroy();}
  @PluginMethod public void identify(PluginCall call){
   String id=Settings.Secure.getString(getContext().getContentResolver(),Settings.Secure.ANDROID_ID);
   if(id==null||id.length()<16){call.reject("تعذر التعرف على الهاتف");return;}
