@@ -122,7 +122,7 @@ export function applyManufacturingFormReviews(records=[]){
  const current=forms.map(f=>{
   const r=byFile.get(f.file);byFile.delete(f.file);
   // PDF identity and source text always stay available in baseManufacturingForms.
-  return r&&!f.duplicate?{...f,output_quantity:Number(r.output_quantity),output_unit:r.output_unit,rows:r.rows}:f;
+  return r&&!f.duplicate?{...f,product_name:f.file==='فلافل أبو 100.pdf'&&formKey(r.product_name)==='فلافل ابو 150'?r.product_name:f.product_name,output_quantity:Number(r.output_quantity),output_unit:r.output_unit,rows:r.rows}:f;
  });
  for(const [file,r] of byFile)if(file.startsWith('review:')&&!current.some(f=>!f.duplicate&&key(f.department,f.product_name)===key(r.department,r.product_name)))current.push({...r,duplicate:false});
  manufacturingForms=current;appliedReviewSignature=signature;rebuildCatalog();return true;
@@ -135,6 +135,7 @@ function aliasProduct(dept,name){
   if(n==='مشكل فرن مع الملوخيه')return 'مشكل فرن مع ملوخية';
   if(n==='مشكل عادي مع الملوخيه')return 'مشكل عادي مع ملوخية';
  }
+ if(dept==='الفلافل'&&['فلافل ابو 100','فلافل ابو 150'].includes(n))return importedIndex.has(key(dept,'فلافل أبو 150'))?'فلافل أبو 150':'فلافل أبو 100';
  if(dept==='الفلافل'&&['طعمية','طعميه','طعميه (حبه)','الطعميه','طعميه (حبه )'].includes(n))return 'طعمية (حبة)';
  if(dept==='الشاورما'&&n==='صحن شاورما')return 'شاورما';
  if(dept==='المحروقات'){
