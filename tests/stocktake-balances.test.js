@@ -36,14 +36,14 @@ test('seed at end of 23, next day opening and skip across unrecorded days',()=>{
   {issue_date:'2026-12-26',department:'المقبلات',material_name:'الجبن المالح',unit:'جرام',issued_quantity:50}
  ];
  const day=warehouseHistory([],issues,seeds,'2026-12-24','2026-12-24')[0];
- assert.deepEqual(day.items.map(x=>[x.opening,x.closing]),[[100,90],[20000,19000],[3000,3000]]);
+ assert.deepEqual(day.items.map(x=>[x.opening,x.closing]),[[100,90],[20000,19000],[3000,3000],[null,null]]);
  const gap=warehouseHistory([],issues,seeds,'2026-12-29','2026-12-29')[0];
- assert.deepEqual(gap.items.map(x=>x.opening),[90,19000,2950]);
+ assert.deepEqual(gap.items.map(x=>x.opening),[90,19000,2950,null]);
 });
 test('legacy manual checkpoint affects only chicken and preserves cheese/breasts carry',()=>{
  const saved=[{report_date:'2026-12-29',remaining_from_yesterday:175.5,purchases_today:40,chicken_opening_manual:true,breasts_opening:null,cheese_opening:null}];
  const [day]=warehouseHistory(saved,[],seeds,'2026-12-29','2026-12-29');
- assert.deepEqual(day.items.map(x=>x.closing),[215.5,20000,3000]);
+ assert.deepEqual(day.items.map(x=>x.closing),[215.5,20000,3000,null]);
  const [auto]=warehouseHistory([{...saved[0],chicken_opening_manual:false}],[],seeds,'2026-12-30','2026-12-30');
  assert.equal(auto.items[0].opening,140);
 });
@@ -161,3 +161,21 @@ test('raw transfer reduces source available stock, increases destination, does n
  assert.equal(rows.reduce((n,r)=>n+r.new_quantity,0),0);
 });
 
+
+test('bread purchases are automatically counted in bags, without overriding the closing count',()=>{
+ const stock=[{balance_date:'2027-01-01',department:'المخزون',material_name:'الخبز العيش',quantity:47,unit:'كيس'}];
+ const purchases=[{purchase_date:'2027-01-01',quantity:220},{purchase_date:'2027-01-02',quantity:15},{purchase_date:'2027-01-03',quantity:20}];
+ const issues=[{issue_date:'2027-01-02',department:'الخبز',material_name:'خبز عيش',entered_gross_quantity:10,remaining_quantity:3,unit:'كيس',inventory_item_code:'1604095'}];
+ const saved=[{report_date:'2027-01-02',bread_purchases:999}];
+ const rows=warehouseHistory(saved,issues,stock,'2027-01-01','2027-01-03',purchases);
+ const get=d=>rows.find(r=>r.date===d).items.find(x=>x.key==='bread');
+ assert.equal(get('2027-01-01').purchases,220);
+ assert.equal(get('2027-01-01').closing,47);
+ assert.equal(get('2027-01-02').opening,47);
+ assert.equal(get('2027-01-02').purchases,15);
+ assert.equal(get('2027-01-02').issued,10);
+ assert.equal(get('2027-01-02').closing,52);
+ assert.equal(get('2027-01-03').closing,72);
+ assert.equal(warehouseMaterial('خبز عربي','حبة',10),null);
+ assert.equal(warehouseMaterial('خبز عيش','حبة',10),null);
+});
