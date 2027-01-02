@@ -7,6 +7,7 @@ import {isFalafelDepartment,falafelRecipeCatalog,falafelProductKey} from './manu
 
 const digits=s=>String(s??'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
 export const salesPasteKey=s=>digits(s).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640\u200e\u200f]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
+export const isServiceSalesGroup=value=>['طباخه','الطباخه','خدمه العصر للزبون','خدمات العصر','خدمه العصر','خدمات العصر للزبون'].includes(salesPasteKey(value));
 function nameKey(dept,name){
  return salesPasteKey(isFalafelDepartment(dept)?falafelProductKey(name):departmentProductName(dept,name));
 }
@@ -142,6 +143,11 @@ function groupKey(value){
 }
 export function matchSalesPaste(rows,catalog,scope='',choices={},options={}){
  return rows.map(row=>{
+  const serviceGroup=row.department||scope;
+  if(options.allowNew&&isServiceSalesGroup(serviceGroup)){
+   const outside=scope&&row.department&&salesPasteKey(scope)!==salesPasteKey(row.department);
+   return {...row,candidates:[],selected:null,newItem:!row.error&&!outside,isService:true,matchType:'service',standardQuantity:null,sourceUnit:row.unit,portionFactor:1,error:row.error||(outside?'المجموعة خارج القسم المختار؛ اختر كل الأقسام':'')};
+  }
   let dept=row.department&&catalog.find(c=>departmentNames(c.department).some(d=>groupKey(d)===groupKey(row.department)))?.department;
   // If the copied group is unknown, a clearly named chicken or rice product can identify its own section.
   // Never infer from generic 'دجاج' alone or override a recognized, different department.
