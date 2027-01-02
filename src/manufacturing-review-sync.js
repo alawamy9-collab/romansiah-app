@@ -22,7 +22,7 @@ export function useManufacturingReviewSync(profile){
   async function refresh(){
    const n=++sequence;
    try{
-    const [rows,items]=await Promise.all([loadApprovedFormReviews(branch),supabase.from('inventory_items').select('item_code,name,warehouse_aliases,is_active').eq('branch_id',branch).limit(5000)]);
+    const [rows,items]=await Promise.all([loadApprovedFormReviews(branch),supabase.from('inventory_items').select('item_code,name,warehouse_aliases,warehouse_links,is_active').eq('branch_id',branch).limit(5000)]);
     if(!live||epoch!==request.current||n!==sequence)return;
     const catalogChanged=!items.error&&setMaterialCatalog(items.data||[]);const changed=applyManufacturingFormReviews(rows)||catalogChanged;
     State({branch,ready:true,error:''});
