@@ -16,6 +16,7 @@ export function buildPackagingSalesIndex(rows=[]){
 // number of portions from the exact mapped POS rows when available.
 export function physicalServingCount(sale,index=new Map()){
  const q=Number(sale.quantity)||0;
+ if(sale.source_kind==='invoice'&&Number.isFinite(Number(sale.physical_quantity))&&sale.physical_quantity!=null)return Number(sale.physical_quantity);
  const pos=index.get(posKey(sale.sale_date,sale.department,sale.product_name));
  return sale.source_kind==='manual'&&pos&&Math.abs(pos.mapped-q)<0.00001?pos.actual:Math.ceil(Math.max(0,q)-1e-9);
 }
