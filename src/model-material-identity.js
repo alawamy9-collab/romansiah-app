@@ -13,20 +13,38 @@ for(const [code,department,name,internal,unit,old] of references){
  for(const n of [name,internal])insert(exact,scope(department,nameKey(n)),ref);
  for(const n of old)insert(aliases,scope(department,nameKey(n)),ref);
 }
-let currentCatalog=new Map(),catalogAliases=new Map(),catalogSignature='';
+let currentCatalog=new Map(),catalogAliases=new Map(),catalogScoped=new Map(),catalogCodeIndex=new Map(),catalogSignature='';
 export function setMaterialCatalog(rows=[]){
- const next=new Map(),names=new Map();
+ const next=new Map(),names=new Map(),linked=new Map(),byCode=new Map();
  for(const row of rows){const code=String(row.item_code||'').trim();if(!code||!row.name||row.is_active===false)continue;if(next.has(code))next.set(code,null);else next.set(code,row);}
- for(const [code,row] of next){if(!row)continue;for(const ref of references.filter(r=>r[0]===code)){for(const n of [row.name,...(row.warehouse_aliases||[])]){const k=scope(ref[1],nameKey(n));if(!names.has(k))names.set(k,code);else if(names.get(k)!==code)names.set(k,null)}}}
- const sig=JSON.stringify([...next].map(([k,v])=>[k,v?.name,v?.warehouse_aliases]).sort());
- const changed=sig!==catalogSignature;currentCatalog=next;catalogAliases=names;catalogSignature=sig;return changed;
+ for(const [code,row] of next){
+  if(!row)continue;
+  const refs=new Map();
+  for(const [c,department] of references)if(c===code)refs.set(scope(department,code),scoped.get(scope(department,code)));
+  // New warehouse links may be established after the original PDF catalogue.
+  // Use the same scoped identity for older name-only counts and coded issues.
+  for(const link of Array.isArray(row.warehouse_links)?row.warehouse_links:[]){
+   if(!link?.department||!link?.material_name||!link?.unit)continue;
+   const k=scope(link.department,code);
+   if(!refs.has(k)){
+    const ref={code,department:link.department,name:row.name,internal:link.material_name,unit:link.unit};
+    refs.set(k,ref);insert(linked,k,ref);insert(byCode,code,ref);
+   }
+   insert(names,scope(link.department,nameKey(link.material_name)),refs.get(k));
+  }
+  for(const ref of refs.values()){
+   for(const n of [row.name,ref.internal,...(row.warehouse_aliases||[])])if(n)insert(names,scope(ref.department,nameKey(n)),ref);
+  }
+ }
+ const sig=JSON.stringify([...next].map(([k,v])=>[k,v?.name,v?.warehouse_aliases,v?.warehouse_links]).sort());
+ const changed=sig!==catalogSignature;currentCatalog=next;catalogAliases=names;catalogScoped=linked;catalogCodeIndex=byCode;catalogSignature=sig;return changed;
 }
 function namedReference(ref){const row=currentCatalog.get(ref?.code);return row?{...ref,name:row.name}:ref}
 export function modelMaterialIdentity(department,name,code){
  const c=String(code||'');
- if(c){const match=scoped.get(scope(department,c))||codeIndex.get(c);if(match)return namedReference(match);}
+ if(c){const match=scoped.get(scope(department,c))||catalogScoped.get(scope(department,c))||codeIndex.get(c)||catalogCodeIndex.get(c);if(match)return namedReference(match);}
  const key=scope(department,nameKey(name));
- const direct=exact.get(key)||aliases.get(key);if(direct)return namedReference(direct);const dynamic=catalogAliases.get(key);return dynamic?namedReference(scoped.get(scope(department,dynamic))||null):null;
+ const direct=exact.get(key)||aliases.get(key);if(direct)return namedReference(direct);const dynamic=catalogAliases.get(key);return dynamic?namedReference(dynamic):null;
 }
 export const modelMaterialName=(department,name,code)=>modelMaterialIdentity(department,name,code)?.name||name;
 export const modelMaterialKey=(department,name,code)=>modelMaterialIdentity(department,name,code)?.internal||name;
