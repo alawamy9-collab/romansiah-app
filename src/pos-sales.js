@@ -1,7 +1,9 @@
-import {salesPasteKey} from './sales-paste.js';
+import {salesPasteKey,isServiceSalesGroup} from './sales-paste.js';
 import {departmentNames,departmentStorageName,departmentProductName} from './manufacturing-departments.js';
 import {isFalafelDepartment,falafelProductKey} from './manufacturing-standards.js';
 
+export const isServiceSale=row=>row.is_service===true||isServiceSalesGroup(row.group_key||row.group_name);
+export const posSalesStatus=row=>isServiceSale(row)?'سلعة خدمية — لا تتطلب معياراً':row.has_standard?'له معيار استهلاك':'ليس له معايير استهلاك';
 export const SALE_DEPARTMENTS=['المضغوط','الرز الأبيض','المشكلات والملوخية','الطعميه','الفلافل','المطبق','الشوايه','الشاورما','المشروبات الساخنه','الكاونتر','المقبلات','العصائر','المشروبات البارده','البروست','المحروقات','الإضافات والنكهات','الخبز'];
 const nameKey=(department,name)=>salesPasteKey(isFalafelDepartment(department)?falafelProductKey(name):departmentProductName(department,name));
 const sumKnown=(a,b)=>a===null||b===null?null:a+b;
@@ -10,7 +12,7 @@ export function buildPosImport(matched,existing,scope,date){
  const grouped=new Map();
  for(const r of matched){
   if(r.error||(!r.selected&&!r.newItem))throw Error('راجع جميع الأسطر قبل الحفظ');
-  const item=r.selected,group=r.department||item?.department||scope;
+  const group=r.department||r.selected?.department||scope,item=isServiceSalesGroup(group)?null:r.selected;
   if(!group||!r.name||!date)throw Error('حدد مجموعة الصنف والتاريخ');
   const unit=r.sourceUnit||r.unit||item?.unit||'غير محدد';
   const groupKey=salesPasteKey(group),itemKey=salesPasteKey(r.name),unitKey=salesPasteKey(unit);
@@ -33,7 +35,7 @@ export function buildPosImport(matched,existing,scope,date){
  return [...grouped.values()];
 }
 export const summarizePos=rows=>{
- const totals={actual:0,revenue:0,unknownPrice:0,missingStandard:0,groups:new Map()};
+ const totals={actual:0,revenue:0,unknownPrice:0,missingStandard:0,serviceCount:0,groups:new Map()};
  for(const row of rows){
   const q=Number(row.actual_quantity)||0;
   const details=row.details?.length?row.details:[row],priced=details.filter(d=>d.line_total!==null&&d.line_total!==undefined);
@@ -41,7 +43,7 @@ export const summarizePos=rows=>{
   const group=totals.groups.get(row.group_name)||{name:row.group_name,quantity:0,revenue:0,unknownPrice:0,count:0};
   totals.actual+=q;group.quantity+=q;group.count++;
   if(incomplete){totals.unknownPrice++;group.unknownPrice++;}totals.revenue+=amount;group.revenue+=amount;
-  if(!row.has_standard)totals.missingStandard++;
+  if(isServiceSale(row))totals.serviceCount++;else if(!row.has_standard)totals.missingStandard++;
   totals.groups.set(row.group_name,group);
  }
  return {...totals,groups:[...totals.groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'ar'))};
