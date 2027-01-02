@@ -18,10 +18,12 @@ const clean=v=>String(v||'').trim().replace(/[\u0640\u064B-\u065F]/g,'').replace
 export const warehouseItems=[
  {key:'chicken',name:'الدجاج',unit:'حبة',opening:'remaining_from_yesterday',purchases:'purchases_today'},
  {key:'breasts',name:'صدور الدجاج',unit:'جرام',opening:'breasts_opening',purchases:'breasts_purchases_today'},
- {key:'cheese',name:'الجبن المالح',unit:'جرام',opening:'cheese_opening',purchases:'cheese_purchases_today'}
+ {key:'cheese',name:'الجبن المالح',unit:'جرام',opening:'cheese_opening',purchases:'cheese_purchases_today'},
+ {key:'bread',name:'الخبز العيش',unit:'كيس',automaticPurchases:true}
 ];
-export function warehouseMaterial(name,unit,quantity){
+export function warehouseMaterial(name,unit,quantity,code){
  const n=clean(name),u=clean(unit).toLowerCase(),q=Number(quantity)||0;
+ if(['كيس','اكياس','أكياس'].includes(u)&&(String(code||'')==='1604095'||['الخبز العيش','خبز عيش','خبز العيش','الخبز عيش'].includes(n)))return {key:'bread',quantity:q};
  const isPiece=['حبه','حبات','عدد','قطعه'].includes(u);
  const kilos=['كيلو','كيلوجرام','كجم','كغ','kg'].includes(u),grams=['جرام','غرام','جم','غ','g'].includes(u);
  if(['دجاج','الدجاج','حبه دجاج','دجاج حبه','دجاج حجم 1100 جرام'].includes(n)&&isPiece)return {key:'chicken',quantity:q};
@@ -31,17 +33,18 @@ export function warehouseMaterial(name,unit,quantity){
  if(['جبن مالح','الجبن المالح','جبنه مالحه','الجبنه المالحه','جبنه مالح'].includes(n))return {key:'cheese',quantity:q*factor};
  return null;
 }
-export function warehouseHistory(saved,issues,openingBalances,from,to){
+export function warehouseHistory(saved,issues,openingBalances,from,to,breadPurchases=[]){
  // Recompute inherited opening balances from the nearest preceding checkpoint,
  // including movements on intervening days; manual saved balances override only
  // their own item and date. An opening inventory is an end-of-day checkpoint.
  const dates=new Set([to]);if(from)dates.add(from);
  const savedMap=new Map(saved.map(r=>[r.report_date,r]));
- const issueMap=new Map(),seedMap=new Map();
+ const issueMap=new Map(),seedMap=new Map(),breadByDate=new Map();
+ for(const row of breadPurchases){const date=row.purchase_date;if(!date||date>to)continue;const quantity=Number(row.quantity);if(!Number.isFinite(quantity)||quantity<0)continue;dates.add(date);breadByDate.set(date,(breadByDate.get(date)||0)+quantity);}
  for(const row of saved){if(row.report_date<=to)dates.add(row.report_date)}
  for(const row of issues){
   if(row.department==='المخزون'||row.opening_balance)continue;
-  const m=warehouseMaterial(row.material_name,row.unit,grossQuantity(row));
+  const m=warehouseMaterial(row.material_name,row.unit,grossQuantity(row),row.inventory_item_code);
   if(!m||row.issue_date>to)continue;
   dates.add(row.issue_date);
   const key=row.issue_date+'|'+m.key;
@@ -56,16 +59,16 @@ export function warehouseHistory(saved,issues,openingBalances,from,to){
   if(!m)continue;
   dates.add(row.balance_date);seedMap.set(row.balance_date+'|'+m.key,m.quantity);
  }
- const current={chicken:null,breasts:null,cheese:null};
+ const current=Object.fromEntries(warehouseItems.map(item=>[item.key,null]));
  const result=[];
  for(const date of [...dates].filter(Boolean).sort()){
   const record=savedMap.get(date);
   const items=warehouseItems.map(item=>{
    const prior=current[item.key];
-   const raw=record?.[item.opening];
+   const raw=item.automaticPurchases?null:record?.[item.opening];
    const manual=raw!=null&&(item.key!=='chicken'||record.chicken_opening_manual!==false);
    const opening=manual?Number(raw):prior;
-   const purchases=Number(record?.[item.purchases]||0);
+   const purchases=item.automaticPurchases?(breadByDate.get(date)||0):Number(record?.[item.purchases]||0);
    const outgoing=issueMap.get(date+'|'+item.key)||{};
    const issued=Object.values(outgoing).reduce((n,q)=>n+q,0);
    const seed=seedMap.get(date+'|'+item.key);
