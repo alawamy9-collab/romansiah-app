@@ -40,3 +40,29 @@ test('renamed catalogue material retains historical internal identity without al
   assert.equal(modelMaterialIdentity('المطبق','دجاج مخزن'),null);
  }finally{setMaterialCatalog([])}
 });
+
+test('new warehouse department links unify opening balances and approved issues by item code',async()=>{
+ const {setMaterialCatalog}=await import('../src/model-material-identity.js');
+ const dept='المضغوط',name='قرفه مواصير',date='2027-01-01';
+ try{
+  const row={item_code:'1610006',name,warehouse_aliases:['قرفة مواصير'],warehouse_links:[{department:dept,material_name:name,unit:'جرام',factor:1}]};
+  assert.equal(setMaterialCatalog([row]),true);
+  assert.equal(modelMaterialIdentity(dept,name).code,'1610006');
+  assert.equal(modelMaterialIdentity(dept,'قرفة مواصير','1610006').department,dept);
+  assert.equal(modelMaterialIdentity('المطبق',name),null);
+  const normalize=(d,n,q,u,code)=>{
+   const internal=modelMaterialKey(d,n,code),ref=modelMaterialIdentity(d,internal,code);
+   return {key:d+'|'+(ref?.code||internal)+'|'+u,department:d,name:internal,unit:u,amount:Number(q)};
+  };
+  const rows=departmentActualUsage([{department:dept,issue_date:date,material_name:name,inventory_item_code:'1610006',unit:'جرام',entered_gross_quantity:100,remaining_quantity:80}],
+   [{department:dept,balance_date:'2026-12-31',material_name:name,unit:'جرام',quantity:50}],date,date,normalize);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].opening_quantity,50);
+  assert.equal(rows[0].new_quantity,100);
+  assert.equal(rows[0].remaining_quantity,80);
+  assert.equal(rows[0].issued_quantity,70);
+  assert.equal(normalize(dept,rows[0].material_name,0,'جرام').key,normalize(dept,name,0,'جرام','1610006').key);
+  assert.equal(setMaterialCatalog([{...row,warehouse_links:[]}]),true);
+  assert.equal(modelMaterialIdentity(dept,name),null);
+ }finally{setMaterialCatalog([])}
+});
