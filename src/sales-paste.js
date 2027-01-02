@@ -165,6 +165,15 @@ export function matchSalesPaste(rows,catalog,scope='',choices={},options={}){
   eligible=eligible.filter(c=>portions.get(candidateKey(c)).compatible!==false);
   let candidates=eligible.filter(c=>nameKey(c.department,c.product_name)===nameKey(c.department,row.name));
   let matchType='exact';
+  // POS add-on labels omit the serving word; distinguish it using the copied unit, not price.
+  if(!candidates.length&&(isAddonsDepartment(dept)||isAddonsDepartment(scope))){
+   const n=salesPasteKey(row.name),u=salesPasteKey(row.unit);
+   const portion=u==='نفر'?'نفر':u==='نص نفر'||u==='نصف نفر'?'نص نفر':u==='علبه'?'علبه':'';
+   let alias='';
+   if(portion&&['ثوم','الثوم','صوص','الصوص'].includes(n))alias=portion+' '+n.replace(/^ال/,'');
+   if(u==='نفر'&&/^ش(?:ي)?بس ابو\s*(200|300|500)$/.test(n)){const size=n.match(/(200|300|500)$/)[1];alias=({'200':'نفر شبس ابو 200','300':'نفر شيبس ابو 300','500':'نفر شبس ابو500'})[size];}
+   if(alias){candidates=eligible.filter(c=>isAddonsDepartment(c.department)&&salesPasteKey(c.product_name)===salesPasteKey(alias));if(candidates.length)matchType='alias';}
+  }
   if(!candidates.length&&row.name&&!row.error){
    candidates=eligible.filter(c=>{const p=portions.get(candidateKey(c));return nameKey(c.department,p.name)===nameKey(c.department,p.product)});
    if(candidates.length)matchType='portion';
