@@ -1,3 +1,4 @@
+import {fetchOperationalInvoiceSales,operationalInvoiceSales,isRecordedSale} from './operational-invoice-sales.js';
 import {buildPackagingSalesIndex,modelMaterialConsumption} from './sales-packaging.js';
 import {findFuelSaleRecipe,isForbiddenFuelHalf} from './fuel-portions.js';
 import {canonicalFormMaterial,importedFormRecipe,isFormRecipe,formKey} from './manufacturing-form-catalog.js';
@@ -71,6 +72,7 @@ export default function Consumption({profile}){
  const visibleSales=useMemo(()=>reportDepartment==='all'?sales:sales.filter(x=>departmentReportName(x.department)===reportDepartment),[sales,reportDepartment]);
 
  const missingModelSales=useMemo(()=>[...new Map(sales.filter(s=>s.source_kind!=='remaining'&&Number(s.quantity)>0&&!isTaamiyaProductionProduct(departmentReportName(s.department),s.product_name)).filter(s=>{
+  if(s.is_service)return false;if(s.invoice_unmatched)return true;
   const d=departmentReportName(s.department);if(d==='الخبز')return false;
   if(d==='المحروقات')return isForbiddenFuelHalf(s.product_name,s.unit)||!findFuelSaleRecipe(recipes,s);
   return !importedFormRecipe(d,departmentProductName(d,s.product_name,s.unit))&&!recipes.some(r=>r.department===d&&formKey(r.product_name)===formKey(departmentProductName(d,s.product_name,s.unit))&&(isFormRecipe(r)||r.direct_sale));
@@ -112,21 +114,21 @@ export default function Consumption({profile}){
    if(Number(s.quantity)>0)pendingFormMaterials.push(...(recipe.form_review||[]));
    for(const m of recipe.materials||recipe.manufacturing_recipe_materials||[]){
     const d=m.material_department||recipe.department;
-    if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&kind==='expected'&&s.source_kind!=='manual')continue;
+    if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&kind==='expected'&&!isRecordedSale(s))continue;
     add(d,m.material_name,modelMaterialConsumption(recipe,m,s,kind==='expected'?packagingSalesIndex:undefined),m.standard_unit,kind);
    }
   };
   sales.forEach(s=>{
    const dept=departmentReportName(s.department),falafel=isFalafelDepartment(dept);
-   if(s.source_kind==='remaining')return;
+   if(s.source_kind==='remaining'||s.is_service||s.invoice_unmatched)return;
    if(isTaamiyaProductionProduct(dept,s.product_name))return;
-   if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept)||dept==='المقبلات')&&s.source_kind!=='manual')return;
+   if((falafel||isAddonsDepartment(dept)||isHotDrinksDepartment(dept)||dept==='المقبلات')&&!isRecordedSale(s))return;
    if(dept==='المحروقات'&&isForbiddenFuelHalf(s.product_name,s.unit))return;
    const imported=findFormSale(s);if(imported){if(!imported.batch)fromModel(imported,s,'expected');return;}
-   if(dept==='الخبز'&&['خبز عيش','حبة خبز عيش','حبه خبز عيش','كيس خبز عيش'].includes(departmentProductName(dept,s.product_name))){if(s.source_kind==='manual')add(dept,'خبز عيش',s.quantity,s.unit||'كيس','expected');return;}
+   if(dept==='الخبز'&&['خبز عيش','حبة خبز عيش','حبه خبز عيش','كيس خبز عيش'].includes(departmentProductName(dept,s.product_name))){if(isRecordedSale(s))add(dept,'خبز عيش',s.quantity,s.unit||'كيس','expected');return;}
    const r=falafel?getFalafelStandard(s):recipeMap.get(dept+'¦'+normalize(departmentProductName(dept,s.product_name)));if(!r)return;
    (r.materials||[]).forEach(m=>{
-    if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&s.source_kind!=='manual')return;
+    if((isArabicBread(m.material_name)||normalize(m.material_name)==='خبز عيش')&&!isRecordedSale(s))return;
     const qty=Number(s.quantity)*Number(m.standard_quantity)/Number(r.output_quantity||1);
     if(falafel&&isFalafelMaterial(m.material_name)){add('الطعميه','طعمية',qty,m.standard_unit,'expected');return}
     materialDestinations(m.material_department||dept,m.material_name,m.standard_unit).forEach(d=>add(d,m.material_name,qty,m.standard_unit,'expected'));
@@ -175,19 +177,20 @@ export default function Consumption({profile}){
   try{
    const bounds=manufacturingPeriodBounds(period);if(!bounds.valid)throw new Error('حدد فترة صحيحة');
    const history={mode:'range',from:'1900-01-01',to:bounds.to};
-   const [rr,ss,ii,oo,mm,pp]=await Promise.all([
+   const [rr,ss,ii,oo,mm,pp,invoiceResult]=await Promise.all([
     supabase.from('manufacturing_recipes').select('id,department,product_name,output_quantity,output_unit,manufacturing_recipe_materials(material_name,standard_quantity,standard_unit)').eq('branch_id',profile.branch_id).eq('is_active',true).order('department').order('product_name'),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_daily_sales').select('id,sale_date,department,product_name,quantity,unit,source_kind').eq('branch_id',profile.branch_id),'sale_date',period),
     fetchManufacturingPeriodRows(()=>supabase.from('consumption_issue_feed').select('id,issue_date,department,material_name,issued_quantity,remaining_quantity,gross_issued_quantity,entered_gross_quantity,unit,notes,source_order_id,source_document,source_ordinal,recorded_at').eq('branch_id',profile.branch_id),'issue_date',history),
     fetchManufacturingPeriodRows(()=>supabase.from('stocktake_opening_balances').select('balance_date,department,material_name,quantity,unit').eq('branch_id',profile.branch_id), 'balance_date',history,'material_name'),
     fetchManufacturingPeriodRows(()=>supabase.from('manufacturing_movements').select('*').eq('branch_id',profile.branch_id),'movement_date',history,'id'),
-    fetchManufacturingPeriodRows(()=>supabase.from('pos_sales_daily').select('id,sale_date,mapped_department,mapped_product,mapped_quantity,actual_quantity').eq('branch_id',profile.branch_id),'sale_date',period,'id')
+    fetchManufacturingPeriodRows(()=>supabase.from('pos_sales_daily').select('id,sale_date,mapped_department,mapped_product,mapped_quantity,actual_quantity').eq('branch_id',profile.branch_id),'sale_date',period,'id'),
+    fetchOperationalInvoiceSales(supabase,profile.branch_id,period)
    ]);
-   const e=rr.error||ss.error||ii.error||oo.error||mm.error||pp.error;if(e)throw e;
+   const e=rr.error||ss.error||ii.error||oo.error||mm.error||pp.error||invoiceResult.error;if(e)throw e;
    const dbRecipes=(rr.data||[]).map(r=>({...r,department:departmentReportName(r.department),materials:r.manufacturing_recipe_materials||[]}));
    const breadRecipe={id:'bread-sales-item',department:'الخبز',product_name:'خبز عيش',output_quantity:1,output_unit:'كيس',materials:[{material_name:'خبز عيش',standard_quantity:1,standard_unit:'كيس'}]};
    const mapped=correctedDepartmentRecipes([...dbRecipes.filter(r=>!isFalafelDepartment(r.department)&&!isAddonsDepartment(r.department)&&!isColdDrinksDepartment(r.department)&&!(r.department==='الخبز'&&r.product_name==='خبز عيش')),...falafelRecipeCatalog(dbRecipes),...flavorAddonSales,...coldDrinksSales,breadRecipe],'',true);Recipes(mapped);
-   Sales(ss.data||[]);PosSales(pp.data||[]);Issues(ii.data||[]);OpeningBalances(oo.data||[]);Movements(mm.data||[]);
+   Sales([...(ss.data||[]),...operationalInvoiceSales(invoiceResult.data||[],rr.data||[])]);PosSales(pp.data||[]);Issues(ii.data||[]);OpeningBalances(oo.data||[]);Movements(mm.data||[]);
    if(!department&&mapped.length)Department(mapped[0].department);
    if(!mapped.length)ErrorMsg('لا توجد وصفات نشطة مسجلة حتى الآن.');
   }catch(e){Sales([]);PosSales([]);Issues([]);OpeningBalances([]);Movements([]);ErrorMsg(e.message||'تعذر تحميل بيانات الاستهلاك')}
